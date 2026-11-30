@@ -1,0 +1,482 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Coral (deal 1/3, seed b2b-agricultural-machinery-sprocket-83e0·a15fa8bc·2026-11-30·r0) · redesign: full
+ * nav: DDC warm-stone rail + unified command bar · signature: 5-group field sales register · states: loading, empty, error, full
+ * axes: light/grotesk-sans/warm · modes: light+dark · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · weakest: V, workspace rules previously added double borders and a logo box; replaced with single hairline sheets and bare brand mark */
+
+:where(
+  a,
+  button,
+  input,
+  textarea,
+  select,
+  summary,
+  [tabindex],
+  [role="button"]
+):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+[data-slot="sidebar"] :focus-visible {
+  outline-color: var(--sidebar-ring);
+}
+
+/* Sidebar brand lockup — crisp red DDC mark directly on neutral surface (no white box) */
+.ddc-nav-brand {
+  padding: var(--space-md) var(--space-sm) var(--space-sm);
+  border-block-end: 1px solid var(--sidebar-border);
+}
+
+.ddc-nav-brand-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: var(--radius-input);
+  text-decoration: none;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+.ddc-nav-brand-link:hover {
+  background: var(--sidebar-accent);
+}
+
+.ddc-nav-brand-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--sidebar-border);
+  flex-shrink: 0;
+}
+
+.ddc-nav-brand-sub {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Sidebar navigation typography and active indicator */
+[data-slot="sidebar-group-label"],
+[data-sidebar="group-label"] {
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0;
+  height: 28px;
+}
+
+[data-slot="sidebar-menu-button"],
+[data-sidebar="menu-button"] {
+  min-height: 36px;
+  border-radius: var(--radius-input);
+  color: var(--sidebar-foreground);
+  font-weight: 500;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+
+[data-slot="sidebar-menu-button"]:hover,
+[data-sidebar="menu-button"]:hover {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
+
+[data-slot="sidebar-menu-button"][data-active],
+[data-slot="sidebar-menu-button"][data-active="true"],
+[data-sidebar="menu-button"][data-active="true"] {
+  background: var(--color-brand-soft);
+  color: var(--color-brand-soft-ink);
+  font-weight: 600;
+  box-shadow: inset 2.5px 0 0 var(--color-brand);
+}
+
+[data-slot="sidebar-menu-button"][data-active] svg,
+[data-slot="sidebar-menu-button"][data-active="true"] svg,
+[data-sidebar="menu-button"][data-active="true"] svg {
+  color: var(--color-brand);
+}
+
+/* Top workbar */
+.ddc-workbar {
+  background: color-mix(in oklab, var(--background) 88%, transparent);
+  border-block-end: 1px solid var(--border);
+}
+
+/* Main workspace typography */
+#main-content h1 {
+  font-size: var(--text-2xl);
+  line-height: 1.24;
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+
+#main-content h2 {
+  text-wrap: balance;
+}
+
+/* Unified surface sheets — single 1px border, never double-ringed */
+#main-content [data-slot="card"] {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+
+/* Enterprise data tables — airy ruled ledger */
+#main-content [data-slot="table-container"] {
+  background: var(--card);
+  border-radius: var(--radius-card);
+}
+
+#main-content [data-slot="table-header"] {
+  background: var(--color-paper-2);
+}
+
+#main-content [data-slot="table-head"] {
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  height: 40px;
+  padding-inline: var(--space-md);
+  font-variant-numeric: tabular-nums;
+}
+
+#main-content [data-slot="table-cell"] {
+  padding: var(--space-sm) var(--space-md);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+#main-content [data-slot="table-body"] tr {
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+#main-content [data-slot="table-body"] tr:hover {
+  background: color-mix(in oklab, var(--color-paper-2) 65%, transparent);
+}
+
+/* Record show & entry form rhythms */
+.ddc-record-fields > div {
+  padding-block: var(--space-sm);
+  border-block-end: 1px solid var(--border);
+}
+
+.ddc-record-fields dt,
+.ddc-entry-grid label {
+  color: var(--color-ink-muted);
+  font-weight: 600;
+}
+
+.ddc-entry-grid > p {
+  padding-block-end: var(--space-sm);
+  border-block-end: 1px solid var(--border);
+}
+
+.ddc-entry-grid
+  :is(
+    input:not([type="checkbox"], [type="radio"]),
+    textarea,
+    [role="combobox"]
+  ) {
+  background-color: var(--card);
+}
+
+/* Dashboard Signature: Ruled 5-Group Field Register */
+.ddc-register-sheet {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.ddc-group-register {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.ddc-group-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  border-inline-end: 1px solid var(--border);
+  color: var(--foreground);
+  text-decoration: none;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+.ddc-group-cell:last-child {
+  border-inline-end: 0;
+}
+
+.ddc-group-cell:hover {
+  background: var(--color-paper-2);
+}
+
+.ddc-group-cell__count {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+  letter-spacing: -0.02em;
+}
+
+.ddc-group-cell:hover .ddc-group-cell__count {
+  color: var(--primary);
+}
+
+@media (max-width: 1023px) {
+  .ddc-group-register {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ddc-group-cell {
+    border-block-end: 1px solid var(--border);
+  }
+  .ddc-group-cell:nth-child(2n) {
+    border-inline-end: 0;
+  }
+  .ddc-group-cell:last-child {
+    grid-column: 1 / -1;
+    border-block-end: 0;
+    border-inline-end: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .ddc-group-register {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ddc-group-cell {
+    flex-direction: row;
+    align-items: center;
+    padding: var(--space-sm) var(--space-md);
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--border);
+  }
+  .ddc-group-cell:last-child {
+    border-block-end: 0;
+  }
+}
+
+/* Ruled KPI Ledger (Executive Metrics Grid) */
+.ddc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+@media (max-width: 1120px) {
+  .ddc-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .ddc-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ddc-kpi-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  text-decoration: none;
+  color: var(--foreground);
+  transition:
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+a.ddc-kpi-tile:hover {
+  border-color: var(--color-rule-2);
+  background: color-mix(in oklab, var(--card) 70%, var(--color-paper-2));
+}
+
+.ddc-kpi-tile--alert {
+  border-color: var(--color-warning-border);
+  background: color-mix(in oklab, var(--card) 86%, var(--color-warning-soft));
+}
+
+.ddc-kpi-tile__value {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.ddc-kpi-tile--alert .ddc-kpi-tile__value {
+  color: var(--color-warning);
+}
+
+/* Filter chips (5 groups, catalog families) */
+.ddc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 36px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  background: var(--card);
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+
+.ddc-chip:hover {
+  background: var(--color-paper-2);
+  color: var(--foreground);
+}
+
+.ddc-chip[data-active="true"] {
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand);
+  color: var(--color-brand-soft-ink);
+  font-weight: 600;
+}
+
+.ddc-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Native select styled cleanly to match Input height & edge */
+.ddc-select {
+  height: 36px;
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--radius-input);
+  border: 1px solid var(--input);
+  background-color: var(--card);
+  color: var(--foreground);
+  padding-inline: var(--space-sm);
+  font-size: var(--text-sm);
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+
+.ddc-select--inline {
+  width: auto;
+  min-width: 11.5rem;
+}
+
+.ddc-select:hover {
+  border-color: var(--color-ink-muted);
+}
+
+/* Cohesive OKLCH Customer 5-Group Badges */
+.ddc-group-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius-input);
+  border: 1px solid transparent;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  line-height: 1.45;
+}
+
+.ddc-group-badge--sugar_mill {
+  background: var(--group-mill-bg);
+  color: var(--group-mill-fg);
+  border-color: var(--group-mill-bd);
+}
+
+.ddc-group-badge--dealer {
+  background: var(--group-dealer-bg);
+  color: var(--group-dealer-fg);
+  border-color: var(--group-dealer-bd);
+}
+
+.ddc-group-badge--repair_shop {
+  background: var(--group-repair-bg);
+  color: var(--group-repair-fg);
+  border-color: var(--group-repair-bd);
+}
+
+.ddc-group-badge--parts_shop {
+  background: var(--group-parts-bg);
+  color: var(--group-parts-fg);
+  border-color: var(--group-parts-bd);
+}
+
+.ddc-group-badge--farm_owner {
+  background: var(--group-farm-bg);
+  color: var(--group-farm-fg);
+  border-color: var(--group-farm-bd);
+}
+
+/* Semantic banners & notices */
+.ddc-banner-info {
+  background: var(--color-info-soft);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info);
+}
+
+.ddc-banner-warning {
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning);
+}
+
+.ddc-banner-error {
+  background: var(--color-error-soft);
+  border: 1px solid var(--color-error-border);
+  color: var(--color-error);
+}
+
+.ddc-banner-success {
+  background: var(--color-success-soft);
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success);
+}
+
+/* Activity Calendar event pills */
+.ddc-cal-today {
+  box-shadow: inset 0 0 0 1.5px var(--color-brand);
+  background: color-mix(in oklab, var(--card) 92%, var(--color-brand-soft));
+}
+
+.ddc-cal-event-done {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.ddc-cal-event-open {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.ddc-cal-event-cancelled {
+  background: var(--color-paper-2);
+  color: var(--color-ink-2);
+  text-decoration: line-through;
+}
+
+.ddc-workbar button:active {
+  opacity: 0.85;
+}

@@ -1,0 +1,401 @@
+{
+  "version": "b44b0f88c2fc63637da7d5940af0a0218287cb4169c0e62079d37ca356235eb3",
+  "source_files": 20,
+  "source_records": 541,
+  "model_source_rows": 171,
+  "model_families": 62,
+  "brands": 29,
+  "sources": [
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/02_brand_master.csv",
+      "sha256": "7460bdf6b200e88548a8be08842a3b7448399d5c85f81341d53ac51549aa8a75",
+      "rows": 20,
+      "kind": "brand",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/02_brand_master.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/03_model_master.csv",
+      "sha256": "b548abc4dfb8f2375c71b28ac29431215fe7b697d75c1ed887958e23563fed0a",
+      "rows": 27,
+      "kind": "model",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/03_model_master.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/04_thailand_model_evidence.csv",
+      "sha256": "bfd9a2d130d0272b5a1915e3dafb6ba615717b2bdbbaa136fa94b09a6019e6c3",
+      "rows": 24,
+      "kind": "evidence",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/04_thailand_model_evidence.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/05_thailand_fleet_evidence.csv",
+      "sha256": "619d54718d0324fd0bbb1670a3b19a6ef8a14b74225edfcb79460f77e460f628",
+      "rows": 135,
+      "kind": "fleet",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/05_thailand_fleet_evidence.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/06_dealer_importer_master.csv",
+      "sha256": "38a78bbff50b2b954686d56c7cfb3afad6b7c91d7227a5e44d45e6b7e80ae2c3",
+      "rows": 15,
+      "kind": "dealer",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/06_dealer_importer_master.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/07_spare_parts_market_signal.csv",
+      "sha256": "9441de634ded25f525f350a0f0db35307b2e49a69244bd50e24d037f1a5f0287",
+      "rows": 37,
+      "kind": "part",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/07_spare_parts_market_signal.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/08_technical_specs.csv",
+      "sha256": "9317a866809084009ea079ef659d952dc924826508d68dba7180fa20185470a0",
+      "rows": 12,
+      "kind": "subsystem",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/08_technical_specs.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/09_historical_models.csv",
+      "sha256": "ce24e68bb8081715a297980c54d6e6162c98c3729ed38292daf1ab71e62b295c",
+      "rows": 7,
+      "kind": "history",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/09_historical_models.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/10_unresolved_identity.csv",
+      "sha256": "ccdf72f8a16b697db262ac0ce6f81175df24aeb90d7ff400c664692f31500101",
+      "rows": 9,
+      "kind": "issue",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/10_unresolved_identity.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/11_source_registry.csv",
+      "sha256": "6ad1c6fcf5f9aea5101da836c7b27beeed0b8f6ed8b97d8a5260daaedf5d1938",
+      "rows": 27,
+      "kind": "reference",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/11_source_registry.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/CONFLICTS.csv",
+      "sha256": "7c3619b8a1aec54e6844d9bd83c3e908fa1ae285f017d9107743439f2f64e31e",
+      "rows": 8,
+      "kind": "issue",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/CONFLICTS.csv"
+    },
+    {
+      "file": "output/sugarcane_harvester_thailand/phase2/DATA_GAPS.md",
+      "sha256": "38604b0540445a39fec40d1cd4bfa7b48bf3a5a4c01eddcc098fe6d826c39ea0",
+      "rows": 1,
+      "kind": "document",
+      "url": "/agriculture-machines/sources/output/sugarcane_harvester_thailand/phase2/DATA_GAPS.md"
+    },
+    {
+      "file": "output/ddc_agriculture_business_plan/stage01/01_machine_master.csv",
+      "sha256": "37cd3a3c5a27250b6bf5e1f0012b0453414ece14082bc0bb15ffda5048980479",
+      "rows": 31,
+      "kind": "model",
+      "url": "/agriculture-machines/sources/output/ddc_agriculture_business_plan/stage01/01_machine_master.csv"
+    },
+    {
+      "file": "output/ddc_agriculture_business_plan/stage01/04_machine_part_fitment.csv",
+      "sha256": "33844cdf58112cd67416e61e6d75d2d6b5a8330210e828f4d7b460ad90e76674",
+      "rows": 63,
+      "kind": "part",
+      "url": "/agriculture-machines/sources/output/ddc_agriculture_business_plan/stage01/04_machine_part_fitment.csv"
+    },
+    {
+      "file": "output/ddc_agriculture_business_plan/stage01/SOURCE_REGISTRY.csv",
+      "sha256": "6a1e281dff73d27d1278f67d42c13f2b0e4b12e4cec086783ff5d105e492d812",
+      "rows": 8,
+      "kind": "reference",
+      "url": "/agriculture-machines/sources/output/ddc_agriculture_business_plan/stage01/SOURCE_REGISTRY.csv"
+    },
+    {
+      "file": "output/ddc_agriculture_business_plan/stage01/CONFLICTS.csv",
+      "sha256": "505f2d4dcf87f4b1637139587b64b14f32cacb817db60b9cce4bf80fa41d0954",
+      "rows": 3,
+      "kind": "issue",
+      "url": "/agriculture-machines/sources/output/ddc_agriculture_business_plan/stage01/CONFLICTS.csv"
+    },
+    {
+      "file": "output/ddc_agriculture_business_plan/stage01/DATA_GAPS.md",
+      "sha256": "9330a6364ca18c6d1ff13c811bec815cf7dc8d42cc84db70991cf57e9ccd0df0",
+      "rows": 1,
+      "kind": "document",
+      "url": "/agriculture-machines/sources/output/ddc_agriculture_business_plan/stage01/DATA_GAPS.md"
+    },
+    {
+      "file": "model_master.csv",
+      "sha256": "b548abc4dfb8f2375c71b28ac29431215fe7b697d75c1ed887958e23563fed0a",
+      "rows": 27,
+      "kind": "model",
+      "url": "/agriculture-machines/sources/model_master.csv"
+    },
+    {
+      "file": "models_database.csv",
+      "sha256": "e4648dc925da68e983a2c9737cc704523b95f07d1482fa530eb383857fd2404d",
+      "rows": 38,
+      "kind": "model",
+      "url": "/agriculture-machines/sources/models_database.csv"
+    },
+    {
+      "file": "machine_variants_thailand.csv",
+      "sha256": "d6c8338ab0c8798f2238fae037b71a56bde5a84c0a40b8b2b49f631a2fdb2936",
+      "rows": 48,
+      "kind": "model",
+      "url": "/agriculture-machines/sources/machine_variants_thailand.csv"
+    }
+  ],
+  "source_drift": [],
+  "model_keys": [
+    {
+      "id": 949852067366,
+      "name": "ไทยเส็ง / ช้าง · รถตัดอ้อยช้างศึก"
+    },
+    {
+      "id": 1402238154604,
+      "name": "มหาวิทยาลัยเกษตรศาสตร์ (KU) · KU Mini Cane Harvester"
+    },
+    {
+      "id": 759483299205,
+      "name": "Austoft (Historical) · Austoft 7000 / 7700"
+    },
+    {
+      "id": 1241750035619,
+      "name": "Austoft (Legacy) · Austoft 7000 / 7700"
+    },
+    {
+      "id": 1571700366112,
+      "name": "Cameco · CH2500"
+    },
+    {
+      "id": 1615657242982,
+      "name": "Cameco · CH2500 / 2500B"
+    },
+    {
+      "id": 1123044287229,
+      "name": "Cameco · CH2500 Tracked"
+    },
+    {
+      "id": 960405574650,
+      "name": "Cameco · CH3500 / 3500B"
+    },
+    {
+      "id": 1571673095874,
+      "name": "Case IH · Austoft 4000"
+    },
+    {
+      "id": 1424916763341,
+      "name": "Case IH · Austoft 4010"
+    },
+    {
+      "id": 1611050821976,
+      "name": "Case IH · Austoft 8000"
+    },
+    {
+      "id": 1141679374923,
+      "name": "Case IH · Austoft 8010"
+    },
+    {
+      "id": 790799198835,
+      "name": "Case IH · Austoft 8800"
+    },
+    {
+      "id": 1400057900738,
+      "name": "Case IH · Austoft 8810"
+    },
+    {
+      "id": 1128597984305,
+      "name": "Case IH · Austoft 9000"
+    },
+    {
+      "id": 757696233192,
+      "name": "Case IH · Austoft 9900"
+    },
+    {
+      "id": 929820370803,
+      "name": "Case IH / Austoft · Austoft 8000 / 8800"
+    },
+    {
+      "id": 1198004786292,
+      "name": "DOA · เครื่องตัดอ้อยต้นแบบ กวก."
+    },
+    {
+      "id": 1132080964212,
+      "name": "FM World · 4GQ-130"
+    },
+    {
+      "id": 1466055168760,
+      "name": "FM World · 4GQ-1 / 4GQ-130 / 4GQ-180"
+    },
+    {
+      "id": 870740075781,
+      "name": "FM World · 4GQ-180"
+    },
+    {
+      "id": 1219964025116,
+      "name": "John Deere · 3510"
+    },
+    {
+      "id": 900002072734,
+      "name": "John Deere · 3520"
+    },
+    {
+      "id": 1178699491209,
+      "name": "John Deere · 3522"
+    },
+    {
+      "id": 1037345846405,
+      "name": "John Deere · 3522 Dual-Row / 3510"
+    },
+    {
+      "id": 918835109624,
+      "name": "John Deere · CH330"
+    },
+    {
+      "id": 741977597631,
+      "name": "John Deere · CH530"
+    },
+    {
+      "id": 1679189737510,
+      "name": "John Deere · CH570"
+    },
+    {
+      "id": 1501677005456,
+      "name": "LiuGong · 4GQ-130"
+    },
+    {
+      "id": 1638519326079,
+      "name": "LiuGong · S935 / S935T"
+    },
+    {
+      "id": 918336017306,
+      "name": "Lovol · 4GQ-1 / 4GQ-1B"
+    },
+    {
+      "id": 929905504100,
+      "name": "PAT · PAT3508 / 3510"
+    },
+    {
+      "id": 1010440773050,
+      "name": "PAT · PAT3508 (รุ่นปี 62/63)"
+    },
+    {
+      "id": 1026036603316,
+      "name": "PAT · PAT3508 (รุ่นปี 62 / 63)"
+    },
+    {
+      "id": 1384865813856,
+      "name": "Samart · SM200 PREDATOR"
+    },
+    {
+      "id": 1713398848020,
+      "name": "Samart · SM-300 / SM-400"
+    },
+    {
+      "id": 1039454324743,
+      "name": "Santal (AGCO / Valtra) · Santal 115 / 116 / Solis"
+    },
+    {
+      "id": 881469509254,
+      "name": "Santal · Santal 115 / 116 (Now Valtra A9000)"
+    },
+    {
+      "id": 755529750954,
+      "name": "Shaktiman · 3737"
+    },
+    {
+      "id": 1583838491901,
+      "name": "Siam Kubota · SH-K1"
+    },
+    {
+      "id": 954933376036,
+      "name": "Siam Kubota · SR75 / KJ150"
+    },
+    {
+      "id": 1444861636463,
+      "name": "TAGRM · 4GQ-130 / SH15"
+    },
+    {
+      "id": 1145657526591,
+      "name": "TDM · TDM Compact Harvester"
+    },
+    {
+      "id": 917257175662,
+      "name": "Thai Dynamic Master · TDM Compact Harvester"
+    },
+    {
+      "id": 755938710590,
+      "name": "Thai Seng · รถตัดอ้อยช้างเพชร"
+    },
+    {
+      "id": 1526895216692,
+      "name": "Thai Seng · รถตัดอ้อยช้างศึก"
+    },
+    {
+      "id": 867853315837,
+      "name": "Thanathon · ธนทร 380k"
+    },
+    {
+      "id": 1485688413793,
+      "name": "TIGER · TIGER AX5000"
+    },
+    {
+      "id": 943421831114,
+      "name": "TIGER · TIGER W250"
+    },
+    {
+      "id": 1663629674265,
+      "name": "TMA Máquinas · TMA Transshipment / VDT Series"
+    },
+    {
+      "id": 1507018713733,
+      "name": "TRM · TR5"
+    },
+    {
+      "id": 1420493970066,
+      "name": "TRM · TR5 / TR6"
+    },
+    {
+      "id": 1138643417344,
+      "name": "TRM · TR6"
+    },
+    {
+      "id": 979919065832,
+      "name": "TRM · TRM M8"
+    },
+    {
+      "id": 1690059641928,
+      "name": "Yanmar · Yanmar Prototype"
+    },
+    {
+      "id": 1062768096172,
+      "name": "YTO · 4GQ-130"
+    },
+    {
+      "id": 1745199978965,
+      "name": "Zoomlion · AC60B"
+    },
+    {
+      "id": 1208418054915,
+      "name": "Zoomlion · AC60B / AC60E / AS60T"
+    },
+    {
+      "id": 1245342791170,
+      "name": "Zoomlion · AS60T"
+    },
+    {
+      "id": 1663715097955,
+      "name": "Zoomlion · C600"
+    },
+    {
+      "id": 1238499740740,
+      "name": "Zoomlion · C610"
+    },
+    {
+      "id": 1097564000543,
+      "name": "Zoomlion · C620"
+    }
+  ]
+}

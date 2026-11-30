@@ -1,0 +1,280 @@
+@font-face {
+  font-family: "IBM Plex Sans Thai";
+  src: url("./assets/login/IBMPlexSansThai-Regular.ttf") format("truetype");
+  font-weight: 300 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Thai";
+  src: url("./assets/login/IBMPlexSansThai-SemiBold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Hallmark spacing & motion scale */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.625rem;
+  --text-3xl: 1.95rem;
+  --text-display-s: 1.375rem;
+  --text-display: 1.625rem;
+  --text-section: 1.125rem;
+  --text-title: 0.9375rem;
+  --text-lead: 0.9375rem;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --dur-long: 340ms;
+
+  --container: 1440px;
+  --gutter: 32px;
+  --gap-columns: 24px;
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+
+  /* Typography — IBM Plex Sans Thai first for native Thai legibility, Inter Variable for crisp Latin & tabular numerals */
+  --font-display:
+    "IBM Plex Sans Thai", "Inter Variable", system-ui, -apple-system, sans-serif;
+  --font-body:
+    "IBM Plex Sans Thai", "Inter Variable", system-ui, -apple-system, sans-serif;
+  --font-outlier: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --tracking-display: -0.02em;
+  --display-weight: 600;
+
+  /* Coral warm-stone light surfaces + DDC Agriculture Emerald restrained brand accent */
+  --color-paper: oklch(96.6% 0.005 68);
+  --color-paper-2: oklch(94.4% 0.006 66);
+  --color-paper-3: oklch(91.6% 0.008 65);
+  --color-cotton: oklch(99.2% 0.0025 75);
+
+  --color-ink: oklch(20.5% 0.011 55);
+  --color-ink-2: oklch(31% 0.012 58);
+  --color-ink-muted: oklch(46.5% 0.011 60);
+
+  --color-rule: oklch(88.2% 0.008 64);
+  --color-rule-2: oklch(78% 0.01 62);
+  --color-field-edge: oklch(73.5% 0.011 62);
+
+  /* Brand signal: DDC Agriculture Emerald (#0f4c3a) — kept strictly under 5% viewport footprint */
+  --color-brand: oklch(37.5% 0.082 162);
+  --color-brand-hover: oklch(32.5% 0.082 162);
+  --color-brand-ink: oklch(98.5% 0.004 80);
+  --color-brand-soft: oklch(93.8% 0.022 162);
+  --color-brand-soft-ink: oklch(31% 0.078 162);
+  --color-focus: oklch(43% 0.11 162);
+
+  /* Semantic states (OKLCH, high contrast) */
+  --color-success: oklch(43% 0.105 154);
+  --color-success-soft: oklch(94% 0.026 154);
+  --color-success-border: oklch(83% 0.055 154);
+  --color-warning: oklch(52% 0.13 70);
+  --color-warning-soft: oklch(95% 0.032 76);
+  --color-warning-border: oklch(84% 0.068 74);
+  --color-error: oklch(51% 0.175 26);
+  --color-error-soft: oklch(95% 0.028 26);
+  --color-error-border: oklch(84% 0.065 26);
+  --color-info: oklch(46% 0.095 232);
+  --color-info-soft: oklch(94.5% 0.022 232);
+  --color-info-border: oklch(84% 0.048 232);
+
+  /* Customer 5-group muted editorial badge tokens */
+  --group-mill-bg: oklch(94.5% 0.02 252);
+  --group-mill-fg: oklch(37% 0.075 252);
+  --group-mill-bd: oklch(84.5% 0.04 252);
+
+  --group-dealer-bg: oklch(94.5% 0.022 222);
+  --group-dealer-fg: oklch(37% 0.075 222);
+  --group-dealer-bd: oklch(84.5% 0.042 222);
+
+  --group-repair-bg: oklch(95% 0.03 74);
+  --group-repair-fg: oklch(41% 0.095 66);
+  --group-repair-bd: oklch(85% 0.055 72);
+
+  --group-parts-bg: oklch(94.5% 0.024 188);
+  --group-parts-fg: oklch(36% 0.072 188);
+  --group-parts-bd: oklch(84% 0.044 188);
+
+  --group-farm-bg: oklch(94.2% 0.026 156);
+  --group-farm-fg: oklch(35% 0.08 158);
+  --group-farm-bd: oklch(83.5% 0.048 156);
+
+  /* Radii & quiet tactile light-mode card elevation */
+  --radius: 0.5rem;
+  --radius-card: 10px;
+  --radius-input: 7px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-card:
+    0 1px 2px oklch(22% 0.01 55 / 0.045), 0 1px 0 oklch(22% 0.01 55 / 0.025);
+  --shadow-popover:
+    0 10px 28px -8px oklch(22% 0.012 55 / 0.12),
+    0 2px 6px -2px oklch(22% 0.01 55 / 0.06);
+
+  /* shadcn/ui semantic mapping -> Hallmark tokens */
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-cotton);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-cotton);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-brand);
+  --primary-foreground: var(--color-brand-ink);
+  --secondary: var(--color-paper-2);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-paper-2);
+  --muted-foreground: var(--color-ink-muted);
+  --accent: var(--color-paper-3);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-error);
+  --border: var(--color-rule);
+  --input: var(--color-field-edge);
+  --ring: var(--color-focus);
+
+  /* Sidebar: calm warm-stone architectural rail (red DDC logo sits directly on surface, no box) */
+  --sidebar: var(--color-paper-2);
+  --sidebar-foreground: var(--color-ink-2);
+  --sidebar-primary: var(--color-brand);
+  --sidebar-primary-foreground: var(--color-brand-ink);
+  --sidebar-accent: var(--color-cotton);
+  --sidebar-accent-foreground: var(--color-ink);
+  --sidebar-border: var(--color-rule);
+  --sidebar-ring: var(--color-focus);
+
+  /* Data-viz restrained ramp: quiet stone context -> mid sage -> DDC Emerald emphasis */
+  --chart-1: oklch(64% 0.012 62);
+  --chart-2: oklch(56% 0.068 162);
+  --chart-3: oklch(37.5% 0.082 162);
+  --chart-4: oklch(63% 0.115 72);
+  --chart-5: oklch(52% 0.072 232);
+
+  /* Avatar pastel tokens */
+  --avatar-0: oklch(88% 0.055 240);
+  --avatar-1: oklch(89% 0.06 340);
+  --avatar-2: oklch(88% 0.055 180);
+  --avatar-3: oklch(90% 0.06 50);
+  --avatar-4: oklch(88% 0.055 295);
+  --avatar-5: oklch(88% 0.055 155);
+  --avatar-6: oklch(88% 0.055 205);
+  --avatar-7: oklch(89% 0.06 18);
+  --avatar-8: oklch(91% 0.055 82);
+  --avatar-9: oklch(88% 0.055 268);
+}
+
+/* Dark mode: derived warm-graphite parity (never muddy green, never inverted, zero drop shadows) */
+.dark,
+[data-mode="dark"] {
+  color-scheme: dark;
+
+  --color-paper: oklch(14.5% 0.005 60);
+  --color-paper-2: oklch(18.5% 0.006 60);
+  --color-paper-3: oklch(23% 0.007 60);
+  --color-cotton: oklch(18.2% 0.006 60);
+
+  --color-ink: oklch(93.5% 0.005 72);
+  --color-ink-2: oklch(83% 0.007 68);
+  --color-ink-muted: oklch(69% 0.008 65);
+
+  --color-rule: oklch(27.5% 0.007 60);
+  --color-rule-2: oklch(34% 0.008 62);
+  --color-field-edge: oklch(38% 0.009 62);
+
+  /* Re-derived DDC Emerald: same hue 162deg, lightness raised, comfortable chroma */
+  --color-brand: oklch(69% 0.112 162);
+  --color-brand-hover: oklch(74% 0.112 162);
+  --color-brand-ink: oklch(15% 0.018 162);
+  --color-brand-soft: oklch(23.5% 0.032 162);
+  --color-brand-soft-ink: oklch(77% 0.095 162);
+  --color-focus: oklch(73% 0.125 162);
+
+  --color-success: oklch(72% 0.11 154);
+  --color-success-soft: oklch(23% 0.034 154);
+  --color-success-border: oklch(35% 0.06 154);
+  --color-warning: oklch(78% 0.125 76);
+  --color-warning-soft: oklch(24% 0.036 72);
+  --color-warning-border: oklch(38% 0.065 72);
+  --color-error: oklch(70% 0.165 25);
+  --color-error-soft: oklch(23.5% 0.042 25);
+  --color-error-border: oklch(37% 0.08 25);
+  --color-info: oklch(73% 0.095 232);
+  --color-info-soft: oklch(23% 0.032 232);
+  --color-info-border: oklch(36% 0.058 232);
+
+  --group-mill-bg: oklch(23% 0.032 252);
+  --group-mill-fg: oklch(81% 0.068 252);
+  --group-mill-bd: oklch(34% 0.052 252);
+
+  --group-dealer-bg: oklch(23% 0.032 222);
+  --group-dealer-fg: oklch(81% 0.07 222);
+  --group-dealer-bd: oklch(34% 0.052 222);
+
+  --group-repair-bg: oklch(24% 0.036 72);
+  --group-repair-fg: oklch(83% 0.09 76);
+  --group-repair-bd: oklch(36% 0.062 72);
+
+  --group-parts-bg: oklch(23% 0.032 188);
+  --group-parts-fg: oklch(81% 0.072 188);
+  --group-parts-bd: oklch(34% 0.052 188);
+
+  --group-farm-bg: oklch(23.5% 0.034 158);
+  --group-farm-fg: oklch(80% 0.085 158);
+  --group-farm-bd: oklch(35% 0.058 158);
+
+  /* Dark discipline: zero drop shadows, elevation by lightness + hairline */
+  --shadow-card: none;
+  --shadow-popover: 0 0 0 1px var(--color-rule-2);
+
+  --sidebar: oklch(12.6% 0.005 60);
+  --sidebar-foreground: var(--color-ink-2);
+  --sidebar-primary: var(--color-brand);
+  --sidebar-primary-foreground: var(--color-brand-ink);
+  --sidebar-accent: oklch(20.5% 0.007 60);
+  --sidebar-accent-foreground: var(--color-ink);
+  --sidebar-border: var(--color-rule);
+  --sidebar-ring: var(--color-focus);
+
+  --chart-1: oklch(54% 0.012 62);
+  --chart-2: oklch(62% 0.078 162);
+  --chart-3: oklch(72% 0.115 162);
+  --chart-4: oklch(75% 0.115 74);
+  --chart-5: oklch(70% 0.088 232);
+
+  --avatar-0: oklch(36% 0.095 240);
+  --avatar-1: oklch(38% 0.105 340);
+  --avatar-2: oklch(36% 0.09 180);
+  --avatar-3: oklch(39% 0.095 50);
+  --avatar-4: oklch(37% 0.095 295);
+  --avatar-5: oklch(36% 0.09 155);
+  --avatar-6: oklch(37% 0.095 205);
+  --avatar-7: oklch(38% 0.105 18);
+  --avatar-8: oklch(40% 0.09 82);
+  --avatar-9: oklch(37% 0.095 268);
+}

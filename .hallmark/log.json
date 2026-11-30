@@ -1,0 +1,28 @@
+[
+  {
+    "mode": "redesign",
+    "depth": "full",
+    "scope": "app",
+    "shape": "app screen",
+    "theme": "coral",
+    "axes": "light/grotesk-sans/warm",
+    "hero": "none",
+    "nav": "DDC warm-stone rail + unified command bar",
+    "footer": "mobile bottom bar",
+    "imagery": "bare DDC logo + existing harvester login photo",
+    "photos": [],
+    "entry": "ddc-crm/src/index.css",
+    "fingerprint": "app-screen/coral/warm-stone/light+dark/emerald-brand/ruled-register",
+    "sections": [
+      "dashboard-header",
+      "field-sales-register",
+      "inline-filter-bar",
+      "kpi-ledger",
+      "trend-and-product-charts"
+    ],
+    "signature": "5-group field sales ruled register",
+    "waived": [],
+    "prompt": "DDC Agriculture CRM full web app redesign",
+    "date": "2026-11-30"
+  }
+]

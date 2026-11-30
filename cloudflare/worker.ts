@@ -1,0 +1,766 @@
+import { DEFAULT_ROLE_KEYS } from "../src/ddc/domain/defaultPermissions.ts";
+import { serveLoginPage } from "./loginPage.ts";
+
+const SESSION_SECONDS = 8 * 60 * 60;
+const PBKDF2_ITERATIONS = 100_000;
+const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+const COLLECTION_PATTERN = /^[a-z0-9_]{1,64}$/;
+const EMPLOYEE_ROLES = new Set(
+  DEFAULT_ROLE_KEYS.filter((role) => role !== "super_admin"),
+);
+
+const encoder = new TextEncoder();
+const DUMMY_SALT = "00112233445566778899aabbccddeeff";
+const DUMMY_HASH = "00".repeat(32);
+
+interface AccountRow {
+  id: number;
+  username: string;
+  role_key: string;
+  salt: string;
+  hash: string;
+  disabled: number;
+}
+
+const SECURITY_HEADERS: Record<string, string> = {
+  "Cache-Control": "private, no-store",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+
+function toHex(bytes: ArrayBuffer | Uint8Array): string {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  return Array.from(view, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function randomHex(byteLength: number): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return toHex(bytes);
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
+  return toHex(digest);
+}
+
+async function derivePasswordHash(
+  password: string,
+  saltHex: string,
+): Promise<string> {
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      hash: "SHA-256",
+      iterations: PBKDF2_ITERATIONS,
+      salt: encoder.encode(saltHex),
+    },
+    keyMaterial,
+    256,
+  );
+  return toHex(bits);
+}
+
+async function verifyPassword(
+  password: string,
+  saltHex: string,
+  expectedHashHex: string,
+): Promise<boolean> {
+  const derivedHex = await derivePasswordHash(password, saltHex);
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(derivedHex)),
+    crypto.subtle.digest("SHA-256", encoder.encode(expectedHashHex)),
+  ]);
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+
+const normalizeUsername = (value: unknown): string =>
+  typeof value === "string" ? value.trim().toLowerCase() : "";
+
+const isValidPassword = (value: unknown, minLength = 1): value is string =>
+  typeof value === "string" && value.length >= minLength && value.length <= 128;
+
+const nowSeconds = (): number => Math.floor(Date.now() / 1000);
+
+function cookieNameFor(url: URL): string {
+  return url.protocol === "https:"
+    ? "__Host-ddc_crm_session"
+    : "ddc_crm_session";
+}
+
+function buildCookieHeader(
+  name: string,
+  token: string,
+  maxAge: number,
+  isHttps: boolean,
+): string {
+  return `${name}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${isHttps ? "; Secure" : ""}`;
+}
+
+function extractCookie(request: Request, name: string): string | null {
+  const header = request.headers.get("Cookie");
+  if (!header) return null;
+  for (const part of header.split(/;\s*/)) {
+    if (part.startsWith(name + "=")) {
+      const value = part.slice(name.length + 1);
+      return /^[0-9a-f]{64}$/.test(value) ? value : null;
+    }
+  }
+  return null;
+}
+
+function publicAccount(
+  row: Pick<AccountRow, "id" | "username" | "role_key" | "disabled">,
+) {
+  return {
+    id: 1_000_000 + row.id,
+    username: row.username,
+    roleKey: row.role_key,
+    disabled: Boolean(row.disabled),
+  };
+}
+
+function jsonResponse(
+  status: number,
+  payload: unknown,
+  extraHeaders?: Record<string, string>,
+): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...SECURITY_HEADERS,
+      ...extraHeaders,
+    },
+  });
+}
+
+async function readJsonObject(
+  request: Request,
+  maxBytes: number,
+): Promise<Record<string, unknown> | Response> {
+  const text = await request.text();
+  if (encoder.encode(text).length > maxBytes) {
+    return jsonResponse(413, { error: "Payload too large" });
+  }
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonResponse(400, { error: "Invalid JSON body" });
+    }
+    return parsed as Record<string, unknown>;
+  } catch {
+    return jsonResponse(400, { error: "Malformed JSON body" });
+  }
+}
+
+async function findAuthenticatedAccount(
+  env: Env,
+  tokenHash: string | null,
+): Promise<AccountRow | null> {
+  if (!tokenHash) return null;
+  const row = await env.DB.prepare(
+    `SELECT a.id, a.username, a.role_key, a.salt, a.hash, a.disabled
+     FROM crm_sessions s
+     JOIN crm_accounts a ON a.id = s.account_id
+     WHERE s.token = ? AND s.expires > ? AND a.disabled = 0`,
+  )
+    .bind(tokenHash, nowSeconds())
+    .first<AccountRow>();
+  return row ?? null;
+}
+
+async function handleAccountApi(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  url: URL,
+  action: string,
+  account: AccountRow | null,
+  tokenHash: string | null,
+  cookieName: string,
+): Promise<Response> {
+  const isHttps = url.protocol === "https:";
+
+  if (action === "login" && request.method === "POST") {
+    const body = await readJsonObject(request, 8192);
+    if (body instanceof Response) return body;
+
+    const username = normalizeUsername(body.username);
+    const password = body.password;
+    const clientIp =
+      "cf:" + (request.headers.get("CF-Connecting-IP") || "unknown");
+    const now = nowSeconds();
+
+    const limit = await env.DB.prepare(
+      "SELECT attempts, expires FROM crm_login_limits WHERE client = ?",
+    )
+      .bind(clientIp)
+      .first<{ attempts: number; expires: number }>();
+
+    if (limit && limit.expires > now && limit.attempts >= 15) {
+      console.log(
+        JSON.stringify({
+          event: "auth_rate_limited",
+          username,
+          client: clientIp,
+        }),
+      );
+      return jsonResponse(429, {
+        error:
+          "ลองเข้าสู่ระบบใหม่ในอีกสักครู่ / Too many attempts, try again shortly",
+      });
+    }
+
+    const candidate = username
+      ? await env.DB.prepare(
+          "SELECT id, username, role_key, salt, hash, disabled FROM crm_accounts WHERE username = ?",
+        )
+          .bind(username)
+          .first<AccountRow>()
+      : null;
+
+    const passwordMatches = isValidPassword(password, 1)
+      ? await verifyPassword(
+          password,
+          candidate?.salt ?? DUMMY_SALT,
+          candidate?.hash ?? DUMMY_HASH,
+        )
+      : false;
+
+    if (!candidate || candidate.disabled || !passwordMatches) {
+      const stillActive = Boolean(limit && limit.expires > now);
+      await env.DB.prepare(
+        "INSERT OR REPLACE INTO crm_login_limits (client, attempts, expires) VALUES (?, ?, ?)",
+      )
+        .bind(
+          clientIp,
+          stillActive && limit ? limit.attempts + 1 : 1,
+          stillActive && limit ? limit.expires : now + 300,
+        )
+        .run();
+      console.log(
+        JSON.stringify({
+          event: "auth_login_failed",
+          username,
+          disabled: Boolean(candidate?.disabled),
+        }),
+      );
+      return jsonResponse(401, {
+        error:
+          "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง / Invalid username or password",
+      });
+    }
+
+    const sessionToken = randomHex(32);
+    const sessionTokenHash = await sha256Hex(sessionToken);
+
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM crm_login_limits WHERE client = ?").bind(
+        clientIp,
+      ),
+      ...(tokenHash
+        ? [
+            env.DB.prepare("DELETE FROM crm_sessions WHERE token = ?").bind(
+              tokenHash,
+            ),
+          ]
+        : []),
+      env.DB.prepare(
+        "INSERT INTO crm_sessions (token, account_id, expires) VALUES (?, ?, ?)",
+      ).bind(sessionTokenHash, candidate.id, now + SESSION_SECONDS),
+    ]);
+
+    ctx.waitUntil(
+      env.DB.prepare("DELETE FROM crm_sessions WHERE expires <= ?")
+        .bind(now)
+        .run()
+        .catch((err) =>
+          console.error(
+            JSON.stringify({
+              event: "session_cleanup_failed",
+              error: err instanceof Error ? err.message : String(err),
+            }),
+          ),
+        ),
+    );
+
+    console.log(
+      JSON.stringify({
+        event: "auth_login_success",
+        username: candidate.username,
+        roleKey: candidate.role_key,
+      }),
+    );
+
+    return jsonResponse(200, publicAccount(candidate), {
+      "Set-Cookie": buildCookieHeader(
+        cookieName,
+        sessionToken,
+        SESSION_SECONDS,
+        isHttps,
+      ),
+    });
+  }
+
+  if (action === "logout" && request.method === "POST") {
+    if (tokenHash) {
+      await env.DB.prepare("DELETE FROM crm_sessions WHERE token = ?")
+        .bind(tokenHash)
+        .run();
+    }
+    return jsonResponse(
+      200,
+      {},
+      {
+        "Set-Cookie": buildCookieHeader(cookieName, "", 0, isHttps),
+      },
+    );
+  }
+
+  if (!account) {
+    return jsonResponse(401, {
+      error: "กรุณาเข้าสู่ระบบ / Sign in required",
+    });
+  }
+
+  if (action === "session" && request.method === "GET") {
+    return jsonResponse(200, publicAccount(account));
+  }
+
+  if (action === "password" && request.method === "POST") {
+    const body = await readJsonObject(request, 8192);
+    if (body instanceof Response) return body;
+
+    const { currentPassword, newPassword } = body;
+    if (
+      !isValidPassword(currentPassword, 1) ||
+      !isValidPassword(newPassword, 1)
+    ) {
+      return jsonResponse(400, {
+        error: "กรุณากรอกรหัสผ่านให้ครบถ้วน / Password cannot be empty",
+      });
+    }
+    const matchesCurrent = await verifyPassword(
+      currentPassword,
+      account.salt,
+      account.hash,
+    );
+    if (!matchesCurrent) {
+      return jsonResponse(400, {
+        error: "รหัสผ่านปัจจุบันไม่ถูกต้อง / Current password is incorrect",
+      });
+    }
+
+    const nextSalt = randomHex(16);
+    const nextHash = await derivePasswordHash(newPassword, nextSalt);
+    const now = nowSeconds();
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE crm_accounts SET salt = ?, hash = ?, updated_at = ? WHERE id = ?",
+      ).bind(nextSalt, nextHash, now, account.id),
+      env.DB.prepare(
+        "DELETE FROM crm_sessions WHERE account_id = ? AND token != ?",
+      ).bind(account.id, tokenHash ?? ""),
+    ]);
+
+    console.log(
+      JSON.stringify({
+        event: "password_changed",
+        username: account.username,
+      }),
+    );
+    return jsonResponse(200, {});
+  }
+
+  if (account.role_key !== "super_admin") {
+    return jsonResponse(403, { error: "Super Admin access required" });
+  }
+
+  if (action === "users" && request.method === "GET") {
+    const { results } = await env.DB.prepare(
+      "SELECT id, username, role_key, disabled FROM crm_accounts ORDER BY username",
+    ).all<Pick<AccountRow, "id" | "username" | "role_key" | "disabled">>();
+    return jsonResponse(200, results.map(publicAccount));
+  }
+
+  if (action === "users" && request.method === "POST") {
+    const body = await readJsonObject(request, 8192);
+    if (body instanceof Response) return body;
+
+    const username = normalizeUsername(body.username);
+    const roleKey = typeof body.roleKey === "string" ? body.roleKey : "";
+    const password = body.password;
+    if (!USERNAME_PATTERN.test(username) || !EMPLOYEE_ROLES.has(roleKey)) {
+      return jsonResponse(400, {
+        error:
+          "ชื่อผู้ใช้ (a-z, 0-9, ., _, - อย่างน้อย 3 ตัว) หรือสิทธิ์ไม่ถูกต้อง / Invalid username or role",
+      });
+    }
+    if (!isValidPassword(password, 1)) {
+      return jsonResponse(400, {
+        error: "กรุณากำหนดรหัสผ่านเริ่มต้น / Initial password cannot be empty",
+      });
+    }
+
+    const existing = await env.DB.prepare(
+      "SELECT id FROM crm_accounts WHERE username = ?",
+    )
+      .bind(username)
+      .first<{ id: number }>();
+    if (existing) {
+      return jsonResponse(409, {
+        error: "ชื่อผู้ใช้นี้มีอยู่แล้ว / Username already exists",
+      });
+    }
+
+    const salt = randomHex(16);
+    const hash = await derivePasswordHash(password, salt);
+    const now = nowSeconds();
+    await env.DB.prepare(
+      "INSERT INTO crm_accounts (username, role_key, salt, hash, disabled, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
+    )
+      .bind(username, roleKey, salt, hash, now, now)
+      .run();
+
+    console.log(
+      JSON.stringify({
+        event: "admin_created_user",
+        actor: account.username,
+        target: username,
+        roleKey,
+      }),
+    );
+    return jsonResponse(201, {});
+  }
+
+  if (action === "manage" && request.method === "POST") {
+    const body = await readJsonObject(request, 8192);
+    if (body instanceof Response) return body;
+
+    const id = body.id;
+    const operation = body.operation;
+    const roleKey = typeof body.roleKey === "string" ? body.roleKey : "";
+
+    const target =
+      typeof id === "number" && Number.isSafeInteger(id)
+        ? await env.DB.prepare(
+            "SELECT id, username, role_key FROM crm_accounts WHERE id = ?",
+          )
+            .bind(id - 1_000_000)
+            .first<{ id: number; username: string; role_key: string }>()
+        : null;
+
+    if (!target || target.role_key === "super_admin") {
+      return jsonResponse(404, { error: "Account unavailable" });
+    }
+
+    const now = nowSeconds();
+    if (operation === "reset") {
+      if (!isValidPassword(body.newPassword, 1)) {
+        return jsonResponse(400, {
+          error: "กรุณากรอกรหัสผ่านใหม่ / New password cannot be empty",
+        });
+      }
+      const salt = randomHex(16);
+      const hash = await derivePasswordHash(body.newPassword, salt);
+      await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE crm_accounts SET salt = ?, hash = ?, updated_at = ? WHERE id = ?",
+        ).bind(salt, hash, now, target.id),
+        env.DB.prepare("DELETE FROM crm_sessions WHERE account_id = ?").bind(
+          target.id,
+        ),
+      ]);
+    } else if (operation === "disable" || operation === "enable") {
+      await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE crm_accounts SET disabled = ?, updated_at = ? WHERE id = ?",
+        ).bind(operation === "disable" ? 1 : 0, now, target.id),
+        env.DB.prepare("DELETE FROM crm_sessions WHERE account_id = ?").bind(
+          target.id,
+        ),
+      ]);
+    } else if (operation === "role" && EMPLOYEE_ROLES.has(roleKey)) {
+      await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE crm_accounts SET role_key = ?, updated_at = ? WHERE id = ?",
+        ).bind(roleKey, now, target.id),
+        env.DB.prepare("DELETE FROM crm_sessions WHERE account_id = ?").bind(
+          target.id,
+        ),
+      ]);
+    } else {
+      return jsonResponse(400, { error: "Invalid account operation" });
+    }
+
+    console.log(
+      JSON.stringify({
+        event: "admin_managed_user",
+        actor: account.username,
+        target: target.username,
+        operation,
+      }),
+    );
+    return jsonResponse(200, {});
+  }
+
+  return jsonResponse(404, { error: "Account endpoint unavailable" });
+}
+
+async function readMetaMap(env: Env): Promise<Map<string, string>> {
+  const { results } = await env.DB.prepare(
+    "SELECT key, value FROM crm_meta",
+  ).all<{ key: string; value: string }>();
+  return new Map(results.map((r) => [r.key, r.value]));
+}
+
+async function handleWorkspaceApi(
+  request: Request,
+  env: Env,
+  url: URL,
+  account: AccountRow | null,
+): Promise<Response> {
+  if (!account) {
+    return jsonResponse(401, {
+      error: "กรุณาเข้าสู่ระบบ / Sign in required",
+    });
+  }
+
+  if (url.pathname === "/api/crm/workspace" && request.method === "GET") {
+    const meta = await readMetaMap(env);
+    if (meta.get("seeded") !== "true") {
+      return jsonResponse(200, {
+        seeded: false,
+        revision: 0,
+        sourceVersion: null,
+        db: {},
+      });
+    }
+    const { results } = await env.DB.prepare(
+      "SELECT name, body FROM crm_collections ORDER BY name",
+    ).all<{ name: string; body: string }>();
+    const db: Record<string, unknown[]> = {};
+    for (const row of results) {
+      db[row.name] = JSON.parse(row.body) as unknown[];
+    }
+    return jsonResponse(200, {
+      seeded: true,
+      revision: Number(meta.get("revision") ?? "1"),
+      sourceVersion: meta.get("source_version") ?? null,
+      db,
+    });
+  }
+
+  if (url.pathname === "/api/crm/workspace/seed" && request.method === "POST") {
+    const meta = await readMetaMap(env);
+    if (meta.get("seeded") === "true") {
+      return jsonResponse(409, { error: "Workspace already seeded" });
+    }
+    const body = await readJsonObject(request, 8 * 1024 * 1024);
+    if (body instanceof Response) return body;
+
+    const sourceVersion =
+      typeof body.sourceVersion === "string" ? body.sourceVersion : "";
+    const collections = body.collections;
+    const isFinal = Boolean(body.final);
+    if (
+      !sourceVersion ||
+      !collections ||
+      typeof collections !== "object" ||
+      Array.isArray(collections)
+    ) {
+      return jsonResponse(400, { error: "Invalid seed payload" });
+    }
+
+    const now = nowSeconds();
+    const statements: D1PreparedStatement[] = [];
+    for (const [name, rows] of Object.entries(
+      collections as Record<string, unknown>,
+    )) {
+      if (!COLLECTION_PATTERN.test(name) || !Array.isArray(rows)) {
+        return jsonResponse(400, {
+          error: `Invalid collection in seed: ${name}`,
+        });
+      }
+      statements.push(
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO crm_collections (name, body, updated_at, updated_by) VALUES (?, ?, ?, ?)",
+        ).bind(name, JSON.stringify(rows), now, account.username),
+      );
+    }
+
+    if (isFinal) {
+      statements.push(
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO crm_meta (key, value) VALUES ('source_version', ?)",
+        ).bind(sourceVersion),
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO crm_meta (key, value) VALUES ('revision', '1')",
+        ),
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO crm_meta (key, value) VALUES ('seeded', 'true')",
+        ),
+      );
+    }
+
+    if (statements.length > 0) {
+      await env.DB.batch(statements);
+    }
+
+    console.log(
+      JSON.stringify({
+        event: "workspace_seed_batch",
+        actor: account.username,
+        collections: Object.keys(collections as Record<string, unknown>).length,
+        final: isFinal,
+      }),
+    );
+    return jsonResponse(200, { ok: true });
+  }
+
+  if (url.pathname === "/api/crm/workspace" && request.method === "PATCH") {
+    const body = await readJsonObject(request, 8 * 1024 * 1024);
+    if (body instanceof Response) return body;
+
+    const expectedRevision = body.expectedRevision;
+    const changes = body.changes;
+    if (
+      typeof expectedRevision !== "number" ||
+      !Number.isSafeInteger(expectedRevision) ||
+      expectedRevision < 1 ||
+      !changes ||
+      typeof changes !== "object" ||
+      Array.isArray(changes)
+    ) {
+      return jsonResponse(400, { error: "Invalid workspace patch payload" });
+    }
+
+    const entries = Object.entries(changes as Record<string, unknown>);
+    if (entries.length === 0) {
+      return jsonResponse(200, { revision: expectedRevision });
+    }
+    for (const [name, rows] of entries) {
+      if (!COLLECTION_PATTERN.test(name) || !Array.isArray(rows)) {
+        return jsonResponse(400, { error: `Invalid collection: ${name}` });
+      }
+    }
+
+    const nextRevision = expectedRevision + 1;
+    const revUpdate = await env.DB.prepare(
+      "UPDATE crm_meta SET value = ? WHERE key = 'revision' AND value = ?",
+    )
+      .bind(String(nextRevision), String(expectedRevision))
+      .run();
+
+    if (!revUpdate.meta.changes) {
+      return jsonResponse(409, {
+        error: "Workspace revision conflict",
+      });
+    }
+
+    const now = nowSeconds();
+    const statements = entries.map(([name, rows]) =>
+      env.DB.prepare(
+        "INSERT OR REPLACE INTO crm_collections (name, body, updated_at, updated_by) VALUES (?, ?, ?, ?)",
+      ).bind(name, JSON.stringify(rows), now, account.username),
+    );
+    await env.DB.batch(statements);
+
+    console.log(
+      JSON.stringify({
+        event: "workspace_updated",
+        actor: account.username,
+        collections: entries.map(([name]) => name),
+        revision: nextRevision,
+      }),
+    );
+    return jsonResponse(200, { revision: nextRevision });
+  }
+
+  return jsonResponse(404, { error: "Workspace endpoint unavailable" });
+}
+
+export default {
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Promise<Response> {
+    const url = new URL(request.url);
+    try {
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
+        if (request.headers.get("Origin") !== url.origin) {
+          return jsonResponse(403, { error: "Request origin not allowed" });
+        }
+      }
+
+      const cookieName = cookieNameFor(url);
+      const token = extractCookie(request, cookieName);
+      const tokenHash = token ? await sha256Hex(token) : null;
+      const account = await findAuthenticatedAccount(env, tokenHash);
+
+      if (url.pathname.startsWith("/api/lan-accounts/")) {
+        const action = url.pathname.slice("/api/lan-accounts/".length);
+        return await handleAccountApi(
+          request,
+          env,
+          ctx,
+          url,
+          action,
+          account,
+          tokenHash,
+          cookieName,
+        );
+      }
+
+      if (url.pathname.startsWith("/api/crm/")) {
+        return await handleWorkspaceApi(request, env, url, account);
+      }
+
+      if (url.pathname.startsWith("/api/")) {
+        return jsonResponse(404, { error: "API route not found" });
+      }
+
+      if (!account) {
+        if (
+          request.method === "GET" &&
+          (url.pathname === "/" || url.pathname === "/index.html")
+        ) {
+          return serveLoginPage();
+        }
+        return jsonResponse(401, {
+          error: "กรุณาเข้าสู่ระบบ / Sign in required",
+        });
+      }
+
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: SECURITY_HEADERS });
+      }
+
+      const assetResponse = await env.ASSETS.fetch(request);
+      const output = new Response(assetResponse.body, assetResponse);
+      for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+        output.headers.set(key, value);
+      }
+      return output;
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: "worker_unhandled_error",
+          path: url.pathname,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return jsonResponse(500, { error: "Internal server error" });
+    }
+  },
+} satisfies ExportedHandler<Env>;

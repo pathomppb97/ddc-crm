@@ -1,0 +1,16 @@
+{
+  "base": "http://127.0.0.1:5180",
+  "source_version": "b44b0f88c2fc63637da7d5940af0a0218287cb4169c0e62079d37ca356235eb3",
+  "source_files": 20,
+  "source_records": 541,
+  "model_source_rows": 171,
+  "model_families": 62,
+  "brands": 29,
+  "all_model_rows_rendered": true,
+  "model_source_documents_visible": true,
+  "legacy_saved_photo_preserved": true,
+  "legacy_part_edit_preserved": true,
+  "preserved_after_reload": true,
+  "source_hashes_verified": 20,
+  "page_errors": []
+}

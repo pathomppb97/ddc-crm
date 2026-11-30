@@ -1,0 +1,262 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Coral (deal 1/3) · redesign: full · signature: existing harvester photograph · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E5 S5 R5 V4 · weakest: V, aligned sign-in palette and borders with the Coral warm-stone workspace */
+:root {
+  --login-ground: var(--color-paper);
+  --login-panel: var(--color-cotton);
+  --login-ink: var(--color-ink);
+  --login-rule: var(--color-rule);
+  --login-control: var(--color-field-edge);
+  --login-brand: var(--color-brand);
+  --login-hover: var(--color-brand-hover);
+  --login-muted: var(--color-ink-muted);
+  --login-error: var(--color-error);
+  --login-photo: url("../../../assets/login/sugarcane-harvester.png");
+}
+.ag-login {
+  --page: var(--login-panel);
+  --surface: var(--login-panel);
+  --border: var(--login-rule);
+  --control-border: var(--login-control);
+  --accent: var(--login-brand);
+  --hover: var(--login-hover);
+  --text: var(--login-ink);
+  --secondary: var(--login-muted);
+  --error: var(--login-error);
+  display: grid;
+  min-height: 100dvh;
+  color-scheme: light;
+  color: var(--text);
+  background: var(--login-ground);
+  font-family: var(--font-body);
+}
+.ag-login::before {
+  content: "";
+  min-height: 9rem;
+  background: var(--login-photo) center 65% / cover no-repeat;
+}
+@media (min-width: 768px) {
+  .ag-login {
+    grid-template-columns: minmax(0, 1.2fr) minmax(23rem, 1fr);
+  }
+  .ag-login::before {
+    order: 2;
+  }
+}
+.ag-login__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.ag-login__brand img {
+  width: 88px;
+  height: auto;
+}
+
+.ag-login__system {
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 12px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.ag-login__auth {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top))
+    max(24px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
+}
+
+.ag-login__content {
+  width: 100%;
+  max-width: 440px;
+  padding: clamp(24px, 4vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--page);
+  box-shadow: var(--shadow-card);
+}
+.ag-login__intro h1 {
+  margin-top: var(--space-lg);
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+
+.ag-login__form {
+  display: grid;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.ag-login__form input[data-slot="form-control"] {
+  height: 50px;
+  padding-inline: 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.ag-login__form input[data-slot="form-control"]::placeholder {
+  color: var(--secondary);
+}
+
+.ag-login__form input[data-slot="form-control"][aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.ag-login__form [data-slot="form-label"] {
+  color: var(--text);
+}
+
+.ag-login__form [data-slot="form-label"][data-error="true"],
+.ag-login [data-slot="form-message"],
+.ag-login__error {
+  color: var(--error);
+}
+
+.ag-login__password {
+  position: relative;
+}
+
+.ag-login__password input[data-slot="form-control"] {
+  padding-inline-end: 54px;
+}
+
+.ag-login .ag-login__reveal {
+  position: absolute;
+  inset-block-start: 25px;
+  inset-inline-end: 3px;
+  width: 44px;
+  height: 44px;
+  color: var(--secondary);
+  cursor: pointer;
+}
+
+.ag-login .ag-login__reveal:hover {
+  color: var(--text);
+  background: var(--border);
+}
+
+.ag-login__recovery {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-self: end;
+  margin-block: -8px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  text-underline-offset: 4px;
+}
+
+.ag-login__recovery:hover {
+  text-decoration: underline;
+}
+
+.ag-login .ag-login__submit {
+  height: 50px;
+  border-radius: 10px;
+  color: var(--page);
+  background: var(--accent);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ag-login .ag-login__submit:hover {
+  background: var(--hover);
+}
+
+.ag-login .ag-login__submit:active {
+  transform: translateY(1px);
+}
+
+.ag-login .ag-login__submit:disabled {
+  cursor: wait;
+}
+
+.ag-login :is(input, button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ag-login__spinner {
+  animation: ag-login-spin 850ms linear infinite;
+}
+
+.ag-login__error {
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--surface);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  animation: ag-login-appear 240ms ease-out;
+}
+
+.ag-login__footer {
+  margin-top: var(--space-md);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-sm);
+  color: var(--secondary);
+  font-size: 0.75rem;
+}
+
+@keyframes ag-login-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ag-login-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 767px) {
+  .ag-login {
+    grid-template-rows: minmax(8rem, 22dvh) 1fr;
+  }
+  .ag-login__auth {
+    padding-inline: max(16px, env(safe-area-inset-left))
+      max(16px, env(safe-area-inset-right));
+  }
+}
+
+@media (max-height: 560px) {
+  .ag-login__content {
+    padding-block: 20px;
+  }
+
+  .ag-login__form,
+  .ag-login__footer {
+    margin-top: var(--space-sm);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-login *,
+  .ag-login *::before,
+  .ag-login *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .ag-login .ag-login__submit:active {
+    transform: none;
+  }
+}

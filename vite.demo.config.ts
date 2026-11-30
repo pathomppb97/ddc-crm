@@ -1,0 +1,76 @@
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import path from "node:path";
+import { visualizer } from "rollup-plugin-visualizer";
+import { defineConfig } from "vite";
+import createHtmlPlugin from "vite-plugin-simple-html";
+import { lanAccountsPlugin } from "./demo/lan-accounts.mjs";
+
+const configuredTunnelOrigin = process.env.DDC_LAN_TUNNEL_ORIGIN;
+const tunnelOrigin = configuredTunnelOrigin
+  ? new URL(configuredTunnelOrigin)
+  : undefined;
+if (
+  tunnelOrigin &&
+  (tunnelOrigin.protocol !== "https:" ||
+    tunnelOrigin.origin !== configuredTunnelOrigin)
+) {
+  throw new Error("DDC_LAN_TUNNEL_ORIGIN must be an exact HTTPS origin");
+}
+
+// https://vitejs.dev/config/
+export default defineConfig({
+  server: {
+    port: 5174,
+    host: true,
+    fs: {
+      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.lan-demo/**"],
+    },
+  },
+  preview: tunnelOrigin ? { allowedHosts: [tunnelOrigin.hostname] } : {},
+  plugins: [
+    lanAccountsPlugin(tunnelOrigin),
+    react(),
+    tailwindcss(),
+    visualizer({
+      open: process.env.NODE_ENV !== "CI",
+      filename: "./dist/stats.html",
+    }),
+    createHtmlPlugin({
+      minify: true,
+      inject: {
+        data: {
+          mainScript: `demo/main.tsx`,
+        },
+      },
+    }),
+  ],
+  define: {
+    "import.meta.env.VITE_LAN_ACCOUNTS": JSON.stringify(
+      process.env.VITE_LAN_ACCOUNTS ?? "true",
+    ),
+    "import.meta.env.VITE_IS_DEMO": JSON.stringify("true"),
+    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(
+      process.env.VITE_SUPABASE_URL ?? "https://demo.example.org",
+    ),
+    "import.meta.env.VITE_SB_PUBLISHABLE_KEY": JSON.stringify(
+      process.env.VITE_SB_PUBLISHABLE_KEY ?? "https://demo.example.org",
+    ),
+  },
+  base: "./",
+  build: {
+    rolldownOptions: {
+      output: {
+        keepNames: true,
+      },
+    },
+    sourcemap: true,
+  },
+  resolve: {
+    preserveSymlinks: true,
+    dedupe: ["react-router", "react-router-dom"],
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
+});

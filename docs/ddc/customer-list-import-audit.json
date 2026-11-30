@@ -1,0 +1,230 @@
+{
+  "source_file": "C:\\Users\\peace\\Downloads\\Customer List.xlsx",
+  "source_sha256": "c4aea99f41e18acf0457bcdbeeaf3e3767c75a4d3c8a88521ecdf2947749ca4d",
+  "sheet": "Requirement",
+  "counts": {
+    "companies": 129,
+    "contacts": 157,
+    "territories": 3,
+    "customer_source_rows": 129,
+    "customer_fleets": 66,
+    "customer_requirements": 97,
+    "customer_samples": 39,
+    "customer_purchase_history": 57
+  },
+  "issues": [
+    {
+      "row": 5,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 8,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 9,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 12,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 16,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 25,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 26,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 32,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 34,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 39,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 57,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 67,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 70,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 71,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 86,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 92,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 103,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 104,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 111,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 117,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 118,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 119,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 121,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 129,
+      "kind": "contact_alignment",
+      "message": "Contact fields have unequal lengths; names imported, unmatched fields retained only in source row."
+    },
+    {
+      "row": 70,
+      "kind": "nonnumeric_Q",
+      "message": ">2,500"
+    }
+  ],
+  "reconciliation": {
+    "Q": {
+      "imported_sum": 513200.0,
+      "source_total": 513200
+    },
+    "X": {
+      "imported_sum": 15030.0,
+      "source_total": 14240
+    },
+    "Y": {
+      "imported_sum": 118400.0,
+      "source_total": 118400
+    }
+  },
+  "excluded_rows": [
+    {
+      "row": 134,
+      "cells": {
+        "H": 1511,
+        "Q": 513200,
+        "X": 14240,
+        "Y": 118400
+      }
+    },
+    {
+      "row": 136,
+      "cells": {
+        "Y": "4.0 mm.",
+        "Z": "2000+2000+5000+1000+1000+250+1000+200+7500+2000+1000+250+7500+1000+1000"
+      }
+    },
+    {
+      "row": 137,
+      "cells": {
+        "Y": "4.5 mm.",
+        "Z": "2000+5000+5000+250+1000+4000+3000+1000+1000+500+1000+5000"
+      }
+    },
+    {
+      "row": 138,
+      "cells": {
+        "Y": "5.0 mm.",
+        "Z": "3000+1000+2000+1000+250+3000+500+250+200+5000+5000+2000+7500+4000+1000+250+5000+500+7500+5000+1000+1000+1000"
+      }
+    },
+    {
+      "row": 139,
+      "cells": {
+        "Y": "4.0 mm.",
+        "Z": 32700,
+        "AA": 30000,
+        "AB": "pcs",
+        "AC": 3300000,
+        "AD": "฿"
+      }
+    },
+    {
+      "row": 140,
+      "cells": {
+        "Y": "4.5 mm.",
+        "Z": 28750,
+        "AA": 40000,
+        "AB": "pcs",
+        "AC": 4520000,
+        "AD": "฿"
+      }
+    },
+    {
+      "row": 141,
+      "cells": {
+        "Y": "5.0 mm.",
+        "Z": 56950,
+        "AA": 60000,
+        "AB": "pcs",
+        "AC": 6900000,
+        "AD": "฿"
+      }
+    },
+    {
+      "row": 142,
+      "cells": {
+        "AA": 130000,
+        "AB": "pcs",
+        "AC": 14720000,
+        "AD": "฿"
+      }
+    }
+  ]
+}

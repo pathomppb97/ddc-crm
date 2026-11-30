@@ -1,0 +1,37 @@
+CREATE TABLE IF NOT EXISTS crm_accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT UNIQUE NOT NULL,
+  role_key TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  disabled INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS crm_sessions (
+  token TEXT PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES crm_accounts(id) ON DELETE CASCADE,
+  expires INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS crm_login_limits (
+  client TEXT PRIMARY KEY,
+  attempts INTEGER NOT NULL,
+  expires INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS crm_collections (
+  name TEXT PRIMARY KEY,
+  body TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT
+);
+
+CREATE TABLE IF NOT EXISTS crm_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_crm_sessions_expires ON crm_sessions(expires);
+CREATE INDEX IF NOT EXISTS idx_crm_sessions_account ON crm_sessions(account_id);

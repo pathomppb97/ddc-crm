@@ -1,0 +1,33 @@
+{
+  "base": "http://127.0.0.1:5180",
+  "checks": [
+    {
+      "resource": "companies",
+      "rendered_rows": 177
+    },
+    {
+      "resource": "products",
+      "rendered_rows": 47
+    },
+    {
+      "resource": "action_items",
+      "rendered_rows": 36
+    },
+    {
+      "product_source_and_budget_references": "passed"
+    },
+    {
+      "actual_form_save_and_browser_reload": "passed",
+      "categories": ["photo_images", "cad_images"]
+    },
+    {
+      "served_source_hashes_verified": 45
+    },
+    {
+      "simulated_mobile_part_gallery": "passed"
+    }
+  ],
+  "source_version": "18fde6eea0e6b8745d815622fac1a17ca287b9dae619487c8fc171c8082f2135",
+  "edit_form_snapshot": "สินค้า 1DD05011\nดู\nลบ\nรหัสชิ้นส่วน DDC *\nชื่อสินค้า *\nชื่อ (อังกฤษ)\nตำแหน่งในโครงสร้างสินค้า\nใบมีดตัดโคน\nแบรนด์\nค้นหา\nสถานะสินค้า\n \nวัสดุ\nหน่วย\nRevision ปัจจุบัน\nรายละเอียด\n\nกดบันทึกเพื่อใช้รูปกับ Part นี้ ภาพ 3D ใช้ภาพ Export/Render จาก CAD; ไฟล์แบบต้นฉบับแนบในเอกสารอ้างอิง Local workspace: กดบันทึกแล้วรูปจะเก็บในเบราว์เซอร์นี้ ไม่แชร์ข้ามเครื่อง\n\nรูปถ่ายชิ้นงาน / Part photos\n\nJPG / PNG / WebP · ≤ 1 MB · 0/3\n\nเลือกรูป\nภาพ 3D จาก CAD / 3D images\n\nJPG / PNG / WebP · ≤ 1 MB · 0/3\n\nเลือกรูป\nยกเลิก\nบันทึก",
+  "page_errors": []
+}

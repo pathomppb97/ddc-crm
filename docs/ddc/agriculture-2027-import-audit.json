@@ -1,0 +1,516 @@
+{
+  "original_customers_preserved": 129,
+  "survey_accounts": 129,
+  "companies": 177,
+  "erp_accounts": 52,
+  "sku": 47,
+  "actual_lines": 125,
+  "open_so_lines": 47,
+  "actual_revenue": 6285889.6,
+  "actual_quantity": 49473,
+  "scenario_totals": {
+    "60M": 60000003.3,
+    "80M": 79999969.05,
+    "100M": 100000046.15
+  },
+  "matched_erp_to_survey": 4,
+  "new_erp_accounts": 48,
+  "packing_checks": 756,
+  "packing_failures": 0,
+  "unlinked_transactions": 0,
+  "duplicate_so_keys": 0,
+  "source_snapshot_hashes_verified": 45,
+  "source_version": "18fde6eea0e6b8745d815622fac1a17ca287b9dae619487c8fc171c8082f2135",
+  "account_matches": [
+    {
+      "erp_code": "DBE3104021",
+      "source_name": "บริษัท อวยชัยแทรคเตอร์ อุดรธานี จำกัด",
+      "company_id": 1001,
+      "crm_name": "บริษัท อวยชัยแทรคเตอร์ อุดรธานี จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 2
+    },
+    {
+      "erp_code": "DEB0141011",
+      "source_name": "บริษัท ที. เค. อีควิปเมนท์ จำกัด",
+      "company_id": 61,
+      "crm_name": "บริษัท ที.เค. อีควิปเมนท์ จำกัด",
+      "method": "unique_normalized_name",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 3
+    },
+    {
+      "erp_code": "DBC5705011",
+      "source_name": "บริษัท อุตสาหกรรมมิตรเกษตร จำกัด",
+      "company_id": 1002,
+      "crm_name": "บริษัท อุตสาหกรรมมิตรเกษตร จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 4
+    },
+    {
+      "erp_code": "DDN5508032",
+      "source_name": "อำนาจ ศรีกล่ำพึ่ง",
+      "company_id": 1003,
+      "crm_name": "อำนาจ ศรีกล่ำพึ่ง",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 5
+    },
+    {
+      "erp_code": "DBB0112021",
+      "source_name": "บริษัท น้ำตาลพิษณุโลก จำกัด",
+      "company_id": 1004,
+      "crm_name": "บริษัท น้ำตาลพิษณุโลก จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 6
+    },
+    {
+      "erp_code": "DBE2205032",
+      "source_name": "บริษัท น้ำตาลสุรินทร์ จำกัด",
+      "company_id": 1005,
+      "crm_name": "บริษัท น้ำตาลสุรินทร์ จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 7
+    },
+    {
+      "erp_code": "DDC5803022",
+      "source_name": "บริษัท พาวเวอร์ทีม โปรดักส์ชั่น จำกัด",
+      "company_id": 1006,
+      "crm_name": "บริษัท พาวเวอร์ทีม โปรดักส์ชั่น จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 8
+    },
+    {
+      "erp_code": "DDN4907011",
+      "source_name": "บริษัท เกษตรไทย อินเตอร์เนชั่นแนล ชูการ์ คอร์ปอเรชั่น จำกัด",
+      "company_id": 1007,
+      "crm_name": "บริษัท เกษตรไทย อินเตอร์เนชั่นแนล ชูการ์ คอร์ปอเรชั่น จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 9
+    },
+    {
+      "erp_code": "DDN5010011",
+      "source_name": "บริษัท น้ำตาลทิพย์กำแพงเพชร จำกัด",
+      "company_id": 1008,
+      "crm_name": "บริษัท น้ำตาลทิพย์กำแพงเพชร จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 10
+    },
+    {
+      "erp_code": "DBC1103011",
+      "source_name": "บริษัท มิตรเกษตร อุทัยธานี จำกัด",
+      "company_id": 1009,
+      "crm_name": "บริษัท มิตรเกษตร อุทัยธานี จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 11
+    },
+    {
+      "erp_code": "DDN4901011",
+      "source_name": "บริษัท เกษตรไทย อินเตอร์เนชั่นแนล ชูการ์ คอร์ปอเรชั่น จำกัด",
+      "company_id": 1007,
+      "crm_name": "บริษัท เกษตรไทย อินเตอร์เนชั่นแนล ชูการ์ คอร์ปอเรชั่น จำกัด",
+      "method": "unique_normalized_name",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 12
+    },
+    {
+      "erp_code": "DBC5705161",
+      "source_name": "บริษัท เค.ซี.อะกริเวนเจอร์ จำกัด",
+      "company_id": 60,
+      "crm_name": "บริษัท เค.ซี.อะกริเวนเจอร์ จำกัด",
+      "method": "unique_normalized_name",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 13
+    },
+    {
+      "erp_code": "DDE2001011",
+      "source_name": "ห้างหุ้นส่วนจำกัด เอสเอ็นพี นิวเจน (2022 )",
+      "company_id": 1010,
+      "crm_name": "ห้างหุ้นส่วนจำกัด เอสเอ็นพี นิวเจน (2022 )",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 14
+    },
+    {
+      "erp_code": "DDN4907021",
+      "source_name": "บริษัท มนัสชัยเซอร์วิส จำกัด",
+      "company_id": 8,
+      "crm_name": "บริษัท มนัสชัย เซอร์วิส จำกัด",
+      "method": "unique_normalized_name",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 15
+    },
+    {
+      "erp_code": "DDE3016011",
+      "source_name": "บริษัท เอส.พี.พัฒนา พาร์ท แอนด์ เซอร์วิส จำกัด",
+      "company_id": 1011,
+      "crm_name": "บริษัท เอส.พี.พัฒนา พาร์ท แอนด์ เซอร์วิส จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 16
+    },
+    {
+      "erp_code": "DDE2610011",
+      "source_name": "ห้างหุ้นส่วนจำกัด ดับบลิว.เอ.เซลส์ แอนด์ เซอร์วิส 2018",
+      "company_id": 1012,
+      "crm_name": "ห้างหุ้นส่วนจำกัด ดับบลิว.เอ.เซลส์ แอนด์ เซอร์วิส 2018",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 17
+    },
+    {
+      "erp_code": "DDC5602011",
+      "source_name": "บริษัท อ.ยานยนต์ จำกัด",
+      "company_id": 1013,
+      "crm_name": "บริษัท อ.ยานยนต์ จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 18
+    },
+    {
+      "erp_code": "DBC5605231",
+      "source_name": "บริษัท เอส.เค.ที.นิคาซิโอ้ จำกัด",
+      "company_id": 1014,
+      "crm_name": "บริษัท เอส.เค.ที.นิคาซิโอ้ จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 19
+    },
+    {
+      "erp_code": "DDB0108011",
+      "source_name": "บริษัท ไทยรุ่งเรืองเพิ่มพูนอุตสาหกรรม จำกัด",
+      "company_id": 1015,
+      "crm_name": "บริษัท ไทยรุ่งเรืองเพิ่มพูนอุตสาหกรรม จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 20
+    },
+    {
+      "erp_code": "DDB0112021",
+      "source_name": "บริษัท ไทยรุ่งเรือง คอร์ปอเรชั่น จำกัด",
+      "company_id": 1016,
+      "crm_name": "บริษัท ไทยรุ่งเรือง คอร์ปอเรชั่น จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 21
+    },
+    {
+      "erp_code": "DDC5802011",
+      "source_name": "พรชัย โฆษิตเจริญกุล",
+      "company_id": 1017,
+      "crm_name": "พรชัย โฆษิตเจริญกุล",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 22
+    },
+    {
+      "erp_code": "DDN5508033",
+      "source_name": "ธนภร กรทองทวีลาภ",
+      "company_id": 1018,
+      "crm_name": "ธนภร กรทองทวีลาภ",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 23
+    },
+    {
+      "erp_code": "DDN4910012",
+      "source_name": "สมพงษ์ ฉัตรชัยรัตนเวช",
+      "company_id": 1019,
+      "crm_name": "สมพงษ์ ฉัตรชัยรัตนเวช",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 24
+    },
+    {
+      "erp_code": "DBN5007011",
+      "source_name": "ลานกระบือไฮโดรลิค",
+      "company_id": 1020,
+      "crm_name": "ลานกระบือไฮโดรลิค",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 25
+    },
+    {
+      "erp_code": "DBN5304041",
+      "source_name": "ทัศนัย เชยอักษร",
+      "company_id": 1021,
+      "crm_name": "ทัศนัย เชยอักษร",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 26
+    },
+    {
+      "erp_code": "DDN4907032",
+      "source_name": "พิษณุ กลิ่นโตนด",
+      "company_id": 1022,
+      "crm_name": "พิษณุ กลิ่นโตนด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 27
+    },
+    {
+      "erp_code": "DDN5508021",
+      "source_name": "กฤษณะการช่าง",
+      "company_id": 1023,
+      "crm_name": "กฤษณะการช่าง",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 28
+    },
+    {
+      "erp_code": "DBE3104031",
+      "source_name": "นพพล ด่านวัฒนาพงษ์",
+      "company_id": 1024,
+      "crm_name": "นพพล ด่านวัฒนาพงษ์",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 29
+    },
+    {
+      "erp_code": "DDC5807022",
+      "source_name": "พรพิมล นิ่มน้อย",
+      "company_id": 1025,
+      "crm_name": "พรพิมล นิ่มน้อย",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 30
+    },
+    {
+      "erp_code": "DDC5807011",
+      "source_name": "บริษัท ซีเอสซี แมชชินเนอรี่ แอนด์ เซอร์วิส จำกัด",
+      "company_id": 1026,
+      "crm_name": "บริษัท ซีเอสซี แมชชินเนอรี่ แอนด์ เซอร์วิส จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 31
+    },
+    {
+      "erp_code": "DDN4912011",
+      "source_name": "ปราณี ดีสาระ",
+      "company_id": 1027,
+      "crm_name": "ปราณี ดีสาระ",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 32
+    },
+    {
+      "erp_code": "DBB0137011",
+      "source_name": "บริษัท น้ำตาลท่ามะกา จำกัด",
+      "company_id": 1028,
+      "crm_name": "บริษัท น้ำตาลท่ามะกา จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 33
+    },
+    {
+      "erp_code": "DDN5508042",
+      "source_name": "อำนาจ กระบวนรัตน์",
+      "company_id": 1029,
+      "crm_name": "อำนาจ กระบวนรัตน์",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 34
+    },
+    {
+      "erp_code": "DDC5807031",
+      "source_name": "สราวุธ เจนวุฒิพาณิชย์",
+      "company_id": 1030,
+      "crm_name": "สราวุธ เจนวุฒิพาณิชย์",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 35
+    },
+    {
+      "erp_code": "DDC5705021",
+      "source_name": "สมโภชน์ เหล่าทรัพย์เจริญ",
+      "company_id": 1031,
+      "crm_name": "สมโภชน์ เหล่าทรัพย์เจริญ",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 36
+    },
+    {
+      "erp_code": "DDB0203011",
+      "source_name": "บริษัท จีอาร์ ไบโอเอนเนอร์จี จำกัด",
+      "company_id": 1032,
+      "crm_name": "บริษัท จีอาร์ ไบโอเอนเนอร์จี จำกัด",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 37
+    },
+    {
+      "erp_code": "DDC5605071",
+      "source_name": "บริษัท เอส เอ็น พี เอ็น (2019) แมชชีนเนอรี่ เซลล์ แอนด์ เซอร",
+      "company_id": 1033,
+      "crm_name": "บริษัท เอส เอ็น พี เอ็น (2019) แมชชีนเนอรี่ เซลล์ แอนด์ เซอร",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 38
+    },
+    {
+      "erp_code": "DBN5304032",
+      "source_name": "รณชัย รื่นรมณ์",
+      "company_id": 1034,
+      "crm_name": "รณชัย รื่นรมณ์",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 39
+    },
+    {
+      "erp_code": "DBE2004022",
+      "source_name": "รัตน์ กว้างนอก",
+      "company_id": 1035,
+      "crm_name": "รัตน์ กว้างนอก",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 40
+    },
+    {
+      "erp_code": "DBN5009012",
+      "source_name": "คุณ วิโรจน์ วิเวก",
+      "company_id": 1036,
+      "crm_name": "คุณ วิโรจน์ วิเวก",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 41
+    },
+    {
+      "erp_code": "DBE3111031",
+      "source_name": "ร้าน ทวีเจริญยนต์",
+      "company_id": 1037,
+      "crm_name": "ร้าน ทวีเจริญยนต์",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 42
+    },
+    {
+      "erp_code": "DBZ5605011",
+      "source_name": "ญณันธา โลหิตเสถียร",
+      "company_id": 1038,
+      "crm_name": "ญณันธา โลหิตเสถียร",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 43
+    },
+    {
+      "erp_code": "DBC5601011",
+      "source_name": "คุณ สมปรารถนา ชุณหมุกดา",
+      "company_id": 1039,
+      "crm_name": "คุณ สมปรารถนา ชุณหมุกดา",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 44
+    },
+    {
+      "erp_code": "DDC5803021",
+      "source_name": "ERP_Code_DDC5803021",
+      "company_id": 1040,
+      "crm_name": "ERP_Code_DDC5803021",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 45
+    },
+    {
+      "erp_code": "DBN5205031",
+      "source_name": "ERP_Code_DBN5205031",
+      "company_id": 1041,
+      "crm_name": "ERP_Code_DBN5205031",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 46
+    },
+    {
+      "erp_code": "DBC5803031",
+      "source_name": "ERP_Code_DBC5803031",
+      "company_id": 1042,
+      "crm_name": "ERP_Code_DBC5803031",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 47
+    },
+    {
+      "erp_code": "DBE2205031",
+      "source_name": "ERP_Code_DBE2205031",
+      "company_id": 1043,
+      "crm_name": "ERP_Code_DBE2205031",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 48
+    },
+    {
+      "erp_code": "DBC5807041",
+      "source_name": "ERP_Code_DBC5807041",
+      "company_id": 1044,
+      "crm_name": "ERP_Code_DBC5807041",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 49
+    },
+    {
+      "erp_code": "DBE3105011",
+      "source_name": "ERP_Code_DBE3105011",
+      "company_id": 1045,
+      "crm_name": "ERP_Code_DBE3105011",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 50
+    },
+    {
+      "erp_code": "DBE2102051",
+      "source_name": "ERP_Code_DBE2102051",
+      "company_id": 1046,
+      "crm_name": "ERP_Code_DBE2102051",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 51
+    },
+    {
+      "erp_code": "DDC5803011",
+      "source_name": "ERP_Code_DDC5803011",
+      "company_id": 1047,
+      "crm_name": "ERP_Code_DDC5803011",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 52
+    },
+    {
+      "erp_code": "DDN4301011",
+      "source_name": "ERP_Code_DDN4301011",
+      "company_id": 1048,
+      "crm_name": "ERP_Code_DDN4301011",
+      "method": "separate_erp_account",
+      "source_file": "Analysis_Package/cleaned_data/phase2_customer_analysis.csv",
+      "source_row": 53
+    }
+  ],
+  "issues": [
+    {
+      "issue": "Source dictionary count drift",
+      "detail": "Data dictionary says 44 SKU rows and 46 backtests. Actual CSV contains 47 SKUs and 45 backtests. CRM uses the actual parsed records.",
+      "severity": "Review"
+    },
+    {
+      "issue": "Full-year baseline definition difference",
+      "detail": "Audit JSON includes October open SO: 10340067.71; forecast/workbook full-year excludes October remainder: 10333767.71. Difference: 6300. Both definitions are retained and labeled.",
+      "severity": "Review"
+    },
+    {
+      "issue": "Planning codes are not released SKU",
+      "detail": "NEW-* codes remain budget proposals; no production-ready product, approved geometry, or fitment is inferred.",
+      "severity": "Pending"
+    },
+    {
+      "issue": "Survey PO is not an ERP sales order",
+      "detail": "129-account survey PO quantities are preserved as survey evidence; they are not inserted as confirmed SO or won opportunities.",
+      "severity": "Pending"
+    }
+  ]
+}
