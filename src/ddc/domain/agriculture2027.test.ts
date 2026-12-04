@@ -114,8 +114,9 @@ describe("Agriculture 2027 source import", () => {
     expect(
       db.action_items.every(
         (row) =>
-          row.sales_id === null &&
-          row.due_date === null &&
+          typeof row.sales_id === "number" &&
+          typeof row.due_date === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(row.due_date) &&
           row.status === "open",
       ),
     ).toBe(true);

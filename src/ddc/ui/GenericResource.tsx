@@ -196,9 +196,11 @@ export const makeGenericEdit = (
 function FormRecordTitle({ def }: { def: ResourceDef }) {
   const record = useRecordContext();
   const label = useLabel();
-  const text = String(record?.[def.recordRepresentation] ?? "").split(
-    /\r?\n/,
-  )[0];
+  const rawFirstLine = String(record?.[def.recordRepresentation] ?? "")
+    .split(/\r?\n/)[0]
+    .trim();
+  const text =
+    rawFirstLine.length > 80 ? `${rawFirstLine.slice(0, 77)}...` : rawFirstLine;
   return (
     <span className="line-clamp-2" title={text}>
       {label(def.label.one)} {text}
@@ -453,5 +455,10 @@ export const makeGenericResource = (
   edit: def.readOnly ? undefined : makeGenericEdit(def, ext),
   show: makeGenericShow(def, ext),
   icon: def.icon,
-  recordRepresentation: def.recordRepresentation,
+  recordRepresentation: (record: Record<string, unknown>) => {
+    const firstLine = String(record?.[def.recordRepresentation] ?? "")
+      .split(/\r?\n/)[0]
+      .trim();
+    return firstLine.length > 80 ? `${firstLine.slice(0, 77)}...` : firstLine;
+  },
 });
