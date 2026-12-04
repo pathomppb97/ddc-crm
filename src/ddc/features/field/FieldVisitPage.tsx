@@ -57,6 +57,7 @@ import {
 } from "../../domain/fieldSales";
 import { useDdcLocale } from "../../ui/labels";
 import { partImages } from "../PartImages";
+import { uploadMediaFile } from "../../providers/mediaStorage";
 import {
   CustomerGroupBadge,
   CustomerGroupIcon,
@@ -754,12 +755,18 @@ export const FieldVisitPage = () => {
       const processed: DraftPhoto[] = [];
       for (const file of files) {
         const compressed = await compressFieldImage(file, 1400, 0.78);
+        const blob = await (await fetch(compressed.dataUrl)).blob();
+        const uploaded = await uploadMediaFile(
+          blob,
+          "field-visits",
+          compressed.fileName || "visit-photo.jpg",
+        );
         processed.push({
           id: crypto.randomUUID(),
           tag: activePhotoTag,
           caption: "",
           fileName: compressed.fileName,
-          src: compressed.dataUrl,
+          src: uploaded.url,
           approxKb: compressed.approxKb,
         });
       }

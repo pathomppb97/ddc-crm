@@ -5,6 +5,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DEFAULT_ROLE_KEYS } from "@/ddc/domain/defaultPermissions";
 import { lanAccountRequest, type LanAccount } from "@/ddc/providers/lanAuth";
+import { remoteWorkspaceEnabled } from "@/ddc/providers/remoteWorkspace";
+
+interface AuditLogEntry {
+  id: number;
+  actor_id: string | null;
+  actor_username: string | null;
+  actor_role: string | null;
+  action: string;
+  target: string | null;
+  revision: number | null;
+  detail_json: string | null;
+  created_at: string;
+}
 
 const roles = DEFAULT_ROLE_KEYS.filter((role) => role !== "super_admin");
 const fieldClass = "grid gap-1.5 text-xs font-medium text-muted-foreground";
@@ -24,6 +37,72 @@ function AccountSettings() {
   });
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ error: boolean; text: string }>();
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[] | null>(null);
+  const [loadingLogs, setLoadingLogs] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  async function downloadSnapshot() {
+    if (exporting) return;
+    setExporting(true);
+    setResult(undefined);
+    try {
+      const response = await fetch("/api/crm/export", {
+        credentials: "same-origin",
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        throw new Error(body.error || `ส่งออกไม่สำเร็จ (${response.status})`);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const today = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `ddc-crm-snapshot-${today}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setResult({ error: false, text: "ดาวน์โหลด Snapshot ฐานข้อมูลแล้ว" });
+    } catch (error) {
+      setResult({
+        error: true,
+        text: error instanceof Error ? error.message : "ดาวน์โหลดไม่สำเร็จ",
+      });
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function loadAuditLogs() {
+    if (loadingLogs) return;
+    setLoadingLogs(true);
+    setResult(undefined);
+    try {
+      const response = await fetch("/api/crm/audit-logs?limit=50", {
+        credentials: "same-origin",
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        logs?: AuditLogEntry[];
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(
+          body.error || `โหลดประวัติไม่สำเร็จ (${response.status})`,
+        );
+      }
+      setAuditLogs(body.logs ?? []);
+    } catch (error) {
+      setResult({
+        error: true,
+        text: error instanceof Error ? error.message : "โหลดประวัติไม่สำเร็จ",
+      });
+    } finally {
+      setLoadingLogs(false);
+    }
+  }
 
   async function mutate(action: string, data: object, message: string) {
     if (pending) return false;
@@ -298,6 +377,83 @@ function AccountSettings() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {isAdmin && remoteWorkspaceEnabled && (
+        <section className="rounded-lg border bg-card p-5 space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-base font-medium">
+              สำรองข้อมูลและประวัติการแก้ไข (Database Backup &amp; Audit Log)
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              ส่งออกข้อมูลทั้งหมดในฐานข้อมูล D1 เป็นไฟล์ JSON
+              และตรวจสอบประวัติการเปลี่ยนแปลงล่าสุด
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exporting}
+              onClick={() => void downloadSnapshot()}
+            >
+              {exporting
+                ? "กำลังสร้าง Snapshot..."
+                : "ดาวน์โหลด Snapshot ฐานข้อมูล (JSON)"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loadingLogs}
+              onClick={() => void loadAuditLogs()}
+            >
+              {loadingLogs ? "กำลังโหลด..." : "โหลดประวัติการแก้ไข (Audit Log)"}
+            </Button>
+          </div>
+          {auditLogs !== null && (
+            <div className="overflow-x-auto rounded-md border">
+              {auditLogs.length === 0 ? (
+                <p className="p-3 text-xs text-muted-foreground">
+                  ยังไม่มีประวัติการแก้ไขในระบบ
+                </p>
+              ) : (
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-muted-foreground">
+                      <th className="px-3 py-2 font-medium">เวลา</th>
+                      <th className="px-3 py-2 font-medium">ผู้ดำเนินการ</th>
+                      <th className="px-3 py-2 font-medium">บทบาท</th>
+                      <th className="px-3 py-2 font-medium">การกระทำ</th>
+                      <th className="px-3 py-2 font-medium">เป้าหมาย</th>
+                      <th className="px-3 py-2 font-medium text-right">Rev</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {auditLogs.map((log) => (
+                      <tr key={log.id}>
+                        <td className="num whitespace-nowrap px-3 py-2 text-muted-foreground">
+                          {log.created_at}
+                        </td>
+                        <td className="px-3 py-2 font-medium">
+                          {log.actor_username || log.actor_id || "-"}
+                        </td>
+                        <td className="px-3 py-2 text-muted-foreground">
+                          {log.actor_role || "-"}
+                        </td>
+                        <td className="px-3 py-2">{log.action}</td>
+                        <td className="max-w-xs truncate px-3 py-2 text-muted-foreground">
+                          {log.target || "-"}
+                        </td>
+                        <td className="num whitespace-nowrap px-3 py-2 text-right text-muted-foreground">
+                          {log.revision ?? "-"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
         </section>
       )}
     </div>

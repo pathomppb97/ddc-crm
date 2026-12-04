@@ -29,4 +29,11 @@
       "database_id": "262ddb13-3926-44d1-8f83-c358791ee17e"
     }
   ]
+  // Enable R2 in Cloudflare Dashboard, create bucket `ddc-crm-media`, then uncomment:
+  // ,"r2_buckets": [
+  //   {
+  //     "binding": "MEDIA",
+  //     "bucket_name": "ddc-crm-media"
+  //   }
+  // ]
 }

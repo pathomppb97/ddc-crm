@@ -5,9 +5,39 @@ const SESSION_SECONDS = 8 * 60 * 60;
 const PBKDF2_ITERATIONS = 100_000;
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 const COLLECTION_PATTERN = /^[a-z0-9_]{1,64}$/;
+const MAX_COLLECTION_BYTES = 900 * 1024;
+const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+const ALLOWED_MEDIA_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "application/pdf": "pdf",
+};
+const ALLOWED_MEDIA_FOLDERS = new Set([
+  "parts",
+  "field-visits",
+  "attachments",
+  "avatars",
+]);
+const ADMIN_ONLY_COLLECTIONS = new Set([
+  "role_permissions",
+  "ddc_roles",
+  "permission_resources",
+  "role_field_permissions",
+  "approval_rules",
+  "teams",
+  "team_members",
+  "data_scopes",
+  "sales",
+]);
 const EMPLOYEE_ROLES = new Set(
   DEFAULT_ROLE_KEYS.filter((role) => role !== "super_admin"),
 );
+
+interface WorkerEnv extends Env {
+  MEDIA?: R2Bucket;
+}
 
 const encoder = new TextEncoder();
 const DUMMY_SALT = "00112233445566778899aabbccddeeff";
@@ -516,16 +546,201 @@ async function handleAccountApi(
   return jsonResponse(404, { error: "Account endpoint unavailable" });
 }
 
-async function readMetaMap(env: Env): Promise<Map<string, string>> {
+function prepareAuditLog(
+  env: WorkerEnv,
+  account: AccountRow,
+  action: string,
+  target: string | null,
+  revision: number | null,
+  detail?: Record<string, unknown>,
+): D1PreparedStatement {
+  return env.DB.prepare(
+    "INSERT INTO crm_audit_logs (actor_id, actor_username, actor_role, action, target, revision, detail_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+  ).bind(
+    String(1_000_000 + account.id),
+    account.username,
+    account.role_key,
+    action,
+    target,
+    revision,
+    detail ? JSON.stringify(detail) : null,
+    new Date().toISOString(),
+  );
+}
+
+async function writeAuditLog(
+  env: WorkerEnv,
+  account: AccountRow,
+  action: string,
+  target: string | null,
+  revision: number | null,
+  detail?: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await prepareAuditLog(env, account, action, target, revision, detail).run();
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: "audit_log_write_failed",
+        action,
+        target,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+  }
+}
+
+async function readMetaMap(env: WorkerEnv): Promise<Map<string, string>> {
   const { results } = await env.DB.prepare(
     "SELECT key, value FROM crm_meta",
   ).all<{ key: string; value: string }>();
   return new Map(results.map((r) => [r.key, r.value]));
 }
 
+function isValidMediaKey(key: string): boolean {
+  return (
+    key.startsWith("media/") &&
+    key.length > "media/".length &&
+    key.length <= 256 &&
+    !key.includes("..") &&
+    !key.includes("\\")
+  );
+}
+
+async function handleMediaApi(
+  request: Request,
+  env: WorkerEnv,
+  url: URL,
+  account: AccountRow | null,
+): Promise<Response> {
+  if (!account) {
+    return jsonResponse(401, {
+      error: "กรุณาเข้าสู่ระบบ / Sign in required",
+    });
+  }
+
+  if (url.pathname === "/api/media/upload" && request.method === "POST") {
+    if (!env.MEDIA) {
+      return jsonResponse(503, {
+        error: "Media storage (R2) is not configured",
+      });
+    }
+
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return jsonResponse(400, { error: "Invalid multipart form data" });
+    }
+
+    const fileEntry = formData.get("file");
+    if (!fileEntry || typeof fileEntry === "string") {
+      return jsonResponse(400, { error: "Missing file field" });
+    }
+    const file = fileEntry as File;
+
+    const rawFolder = formData.get("folder");
+    const sanitizedFolder =
+      typeof rawFolder === "string"
+        ? rawFolder.toLowerCase().replace(/[^a-z0-9-]/g, "")
+        : "";
+    const folder = sanitizedFolder || "attachments";
+    if (!ALLOWED_MEDIA_FOLDERS.has(folder)) {
+      return jsonResponse(400, { error: "Invalid media folder" });
+    }
+
+    const contentType = file.type;
+    const ext = ALLOWED_MEDIA_TYPES[contentType];
+    if (!ext) {
+      return jsonResponse(400, {
+        error:
+          "รองรับเฉพาะไฟล์รูปภาพ (JPEG, PNG, WebP, GIF) และ PDF เท่านั้น / Unsupported file type",
+      });
+    }
+
+    if (file.size > MAX_MEDIA_BYTES) {
+      return jsonResponse(413, {
+        error: "ขนาดไฟล์เกิน 5 MB / File exceeds 5 MB limit",
+      });
+    }
+
+    const bytes = await file.arrayBuffer();
+    if (bytes.byteLength > MAX_MEDIA_BYTES) {
+      return jsonResponse(413, {
+        error: "ขนาดไฟล์เกิน 5 MB / File exceeds 5 MB limit",
+      });
+    }
+
+    const key = `media/${folder}/${crypto.randomUUID()}.${ext}`;
+    await env.MEDIA.put(key, bytes, {
+      httpMetadata: { contentType },
+    });
+
+    await writeAuditLog(env, account, "media_upload", key, null, {
+      contentType,
+      size: bytes.byteLength,
+    });
+
+    return jsonResponse(201, {
+      key,
+      url: `/api/media/${key}`,
+      contentType,
+      size: bytes.byteLength,
+    });
+  }
+
+  const rawKey = url.pathname.slice("/api/media/".length);
+  let key: string;
+  try {
+    key = decodeURIComponent(rawKey);
+  } catch {
+    return jsonResponse(400, { error: "Invalid media key" });
+  }
+
+  if (!isValidMediaKey(key)) {
+    return jsonResponse(400, { error: "Invalid media key" });
+  }
+
+  if (request.method === "GET") {
+    if (!env.MEDIA) {
+      return jsonResponse(503, {
+        error: "Media storage (R2) is not configured",
+      });
+    }
+    const object = await env.MEDIA.get(key);
+    if (!object) {
+      return jsonResponse(404, { error: "Media not found" });
+    }
+    return new Response(object.body, {
+      status: 200,
+      headers: {
+        "Content-Type":
+          object.httpMetadata?.contentType || "application/octet-stream",
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+      },
+    });
+  }
+
+  if (request.method === "DELETE") {
+    if (!env.MEDIA) {
+      return jsonResponse(503, {
+        error: "Media storage (R2) is not configured",
+      });
+    }
+    await env.MEDIA.delete(key);
+    await writeAuditLog(env, account, "media_delete", key, null);
+    return jsonResponse(200, { ok: true });
+  }
+
+  return jsonResponse(405, { error: "Method not allowed" });
+}
+
 async function handleWorkspaceApi(
   request: Request,
-  env: Env,
+  env: WorkerEnv,
   url: URL,
   account: AccountRow | null,
 ): Promise<Response> {
@@ -543,24 +758,34 @@ async function handleWorkspaceApi(
         revision: 0,
         sourceVersion: null,
         db: {},
+        collectionRevisions: {},
       });
     }
     const { results } = await env.DB.prepare(
-      "SELECT name, body FROM crm_collections ORDER BY name",
-    ).all<{ name: string; body: string }>();
+      "SELECT name, body, revision FROM crm_collections ORDER BY name",
+    ).all<{ name: string; body: string; revision: number | null }>();
     const db: Record<string, unknown[]> = {};
+    const collectionRevisions: Record<string, number> = {};
     for (const row of results) {
       db[row.name] = JSON.parse(row.body) as unknown[];
+      collectionRevisions[row.name] =
+        typeof row.revision === "number" && row.revision >= 1
+          ? row.revision
+          : 1;
     }
     return jsonResponse(200, {
       seeded: true,
       revision: Number(meta.get("revision") ?? "1"),
       sourceVersion: meta.get("source_version") ?? null,
       db,
+      collectionRevisions,
     });
   }
 
   if (url.pathname === "/api/crm/workspace/seed" && request.method === "POST") {
+    if (account.role_key !== "super_admin") {
+      return jsonResponse(403, { error: "Super Admin access required" });
+    }
     const meta = await readMetaMap(env);
     if (meta.get("seeded") === "true") {
       return jsonResponse(409, { error: "Workspace already seeded" });
@@ -583,6 +808,7 @@ async function handleWorkspaceApi(
 
     const now = nowSeconds();
     const statements: D1PreparedStatement[] = [];
+    const collectionNames: string[] = [];
     for (const [name, rows] of Object.entries(
       collections as Record<string, unknown>,
     )) {
@@ -591,10 +817,18 @@ async function handleWorkspaceApi(
           error: `Invalid collection in seed: ${name}`,
         });
       }
+      const serialized = JSON.stringify(rows);
+      if (encoder.encode(serialized).length > MAX_COLLECTION_BYTES) {
+        return jsonResponse(413, {
+          error: `ข้อมูลตาราง ${name} มีขนาดเกิน 900 KB / Collection '${name}' exceeds 900 KB limit`,
+          collection: name,
+        });
+      }
+      collectionNames.push(name);
       statements.push(
         env.DB.prepare(
-          "INSERT OR REPLACE INTO crm_collections (name, body, updated_at, updated_by) VALUES (?, ?, ?, ?)",
-        ).bind(name, JSON.stringify(rows), now, account.username),
+          "INSERT OR REPLACE INTO crm_collections (name, body, revision, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)",
+        ).bind(name, serialized, now, account.username),
       );
     }
 
@@ -612,6 +846,17 @@ async function handleWorkspaceApi(
       );
     }
 
+    statements.push(
+      prepareAuditLog(
+        env,
+        account,
+        "workspace_seed",
+        collectionNames.join(","),
+        isFinal ? 1 : null,
+        { collections: collectionNames, final: isFinal },
+      ),
+    );
+
     if (statements.length > 0) {
       await env.DB.batch(statements);
     }
@@ -620,7 +865,7 @@ async function handleWorkspaceApi(
       JSON.stringify({
         event: "workspace_seed_batch",
         actor: account.username,
-        collections: Object.keys(collections as Record<string, unknown>).length,
+        collections: collectionNames.length,
         final: isFinal,
       }),
     );
@@ -633,6 +878,7 @@ async function handleWorkspaceApi(
 
     const expectedRevision = body.expectedRevision;
     const changes = body.changes;
+    const rawClientCollectionRevs = body.collectionRevisions;
     if (
       typeof expectedRevision !== "number" ||
       !Number.isSafeInteger(expectedRevision) ||
@@ -646,44 +892,200 @@ async function handleWorkspaceApi(
 
     const entries = Object.entries(changes as Record<string, unknown>);
     if (entries.length === 0) {
-      return jsonResponse(200, { revision: expectedRevision });
+      return jsonResponse(200, {
+        ok: true,
+        revision: expectedRevision,
+        collectionRevisions: {},
+      });
     }
+
+    const forbiddenCollections: string[] = [];
+    const serializedEntries: Array<[string, string]> = [];
     for (const [name, rows] of entries) {
       if (!COLLECTION_PATTERN.test(name) || !Array.isArray(rows)) {
         return jsonResponse(400, { error: `Invalid collection: ${name}` });
       }
+      if (
+        account.role_key !== "super_admin" &&
+        ADMIN_ONLY_COLLECTIONS.has(name)
+      ) {
+        forbiddenCollections.push(name);
+      }
+      const serialized = JSON.stringify(rows);
+      if (encoder.encode(serialized).length > MAX_COLLECTION_BYTES) {
+        return jsonResponse(413, {
+          error: `ข้อมูลตาราง ${name} มีขนาดเกินขีดจำกัด 900 KB / Collection '${name}' exceeds 900 KB limit`,
+          collection: name,
+        });
+      }
+      serializedEntries.push([name, serialized]);
     }
 
-    const nextRevision = expectedRevision + 1;
-    const revUpdate = await env.DB.prepare(
-      "UPDATE crm_meta SET value = ? WHERE key = 'revision' AND value = ?",
-    )
-      .bind(String(nextRevision), String(expectedRevision))
-      .run();
+    if (forbiddenCollections.length > 0) {
+      return jsonResponse(403, {
+        error:
+          "สิทธิ์ไม่เพียงพอสำหรับการแก้ไขข้อมูลผู้ดูแลระบบ / Super Admin access required",
+        forbiddenCollections,
+      });
+    }
 
-    if (!revUpdate.meta.changes) {
+    const [meta, { results: existingRows }] = await Promise.all([
+      readMetaMap(env),
+      env.DB.prepare("SELECT name, revision FROM crm_collections").all<{
+        name: string;
+        revision: number | null;
+      }>(),
+    ]);
+
+    const currentGlobalRevision = Number(meta.get("revision") ?? "1");
+    const currentCollectionRevisions: Record<string, number> = {};
+    for (const row of existingRows) {
+      currentCollectionRevisions[row.name] =
+        typeof row.revision === "number" && row.revision >= 1
+          ? row.revision
+          : 1;
+    }
+
+    const hasClientCollectionRevs =
+      Boolean(rawClientCollectionRevs) &&
+      typeof rawClientCollectionRevs === "object" &&
+      !Array.isArray(rawClientCollectionRevs);
+
+    if (hasClientCollectionRevs) {
+      const clientColRevs = rawClientCollectionRevs as Record<string, unknown>;
+      const conflictingCollections: string[] = [];
+      for (const [name] of serializedEntries) {
+        const expectedColRev = clientColRevs[name];
+        const actualColRev = currentCollectionRevisions[name] ?? 0;
+        if (
+          typeof expectedColRev === "number" &&
+          Number.isSafeInteger(expectedColRev) &&
+          expectedColRev !== actualColRev
+        ) {
+          conflictingCollections.push(name);
+        }
+      }
+      if (conflictingCollections.length > 0) {
+        return jsonResponse(409, {
+          error:
+            "ข้อมูลถูกแก้ไขโดยผู้ใช้อื่น กรุณาโหลดหน้าใหม่ / Workspace revision conflict",
+          revision: currentGlobalRevision,
+          collectionRevisions: currentCollectionRevisions,
+          conflictingCollections,
+        });
+      }
+    } else if (currentGlobalRevision !== expectedRevision) {
       return jsonResponse(409, {
-        error: "Workspace revision conflict",
+        error:
+          "ข้อมูลถูกแก้ไขโดยผู้ใช้อื่น กรุณาโหลดหน้าใหม่ / Workspace revision conflict",
+        revision: currentGlobalRevision,
+        collectionRevisions: currentCollectionRevisions,
+        conflictingCollections: serializedEntries.map(([name]) => name),
       });
     }
 
     const now = nowSeconds();
-    const statements = entries.map(([name, rows]) =>
+    const nextRevision = currentGlobalRevision + 1;
+    const updatedCollectionRevisions: Record<string, number> = {
+      ...currentCollectionRevisions,
+    };
+
+    const statements: D1PreparedStatement[] = [];
+    for (const [name, serialized] of serializedEntries) {
+      const nextColRev = (currentCollectionRevisions[name] ?? 0) + 1;
+      updatedCollectionRevisions[name] = nextColRev;
+      statements.push(
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO crm_collections (name, body, revision, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)",
+        ).bind(name, serialized, nextColRev, now, account.username),
+      );
+    }
+
+    statements.push(
       env.DB.prepare(
-        "INSERT OR REPLACE INTO crm_collections (name, body, updated_at, updated_by) VALUES (?, ?, ?, ?)",
-      ).bind(name, JSON.stringify(rows), now, account.username),
+        "INSERT OR REPLACE INTO crm_meta (key, value) VALUES ('revision', ?)",
+      ).bind(String(nextRevision)),
+      prepareAuditLog(
+        env,
+        account,
+        "workspace_patch",
+        serializedEntries.map(([name]) => name).join(","),
+        nextRevision,
+        { collections: serializedEntries.map(([name]) => name) },
+      ),
     );
+
     await env.DB.batch(statements);
 
     console.log(
       JSON.stringify({
         event: "workspace_updated",
         actor: account.username,
-        collections: entries.map(([name]) => name),
+        collections: serializedEntries.map(([name]) => name),
         revision: nextRevision,
       }),
     );
-    return jsonResponse(200, { revision: nextRevision });
+    return jsonResponse(200, {
+      ok: true,
+      revision: nextRevision,
+      collectionRevisions: updatedCollectionRevisions,
+    });
+  }
+
+  if (url.pathname === "/api/crm/export" && request.method === "GET") {
+    if (account.role_key !== "super_admin") {
+      return jsonResponse(403, { error: "Super Admin access required" });
+    }
+    const [meta, { results }] = await Promise.all([
+      readMetaMap(env),
+      env.DB.prepare(
+        "SELECT name, body, revision FROM crm_collections ORDER BY name",
+      ).all<{ name: string; body: string; revision: number | null }>(),
+    ]);
+
+    const collections: Record<string, unknown[]> = {};
+    const collectionRevisions: Record<string, number> = {};
+    for (const row of results) {
+      collections[row.name] = JSON.parse(row.body) as unknown[];
+      collectionRevisions[row.name] =
+        typeof row.revision === "number" && row.revision >= 1
+          ? row.revision
+          : 1;
+    }
+
+    const exportedAt = new Date().toISOString();
+    const dateStamp = exportedAt.slice(0, 10);
+    return jsonResponse(
+      200,
+      {
+        exportedAt,
+        revision: Number(meta.get("revision") ?? "0"),
+        sourceVersion: meta.get("source_version") ?? null,
+        collections,
+        collectionRevisions,
+      },
+      {
+        "Content-Disposition": `attachment; filename="ddc-crm-snapshot-${dateStamp}.json"`,
+      },
+    );
+  }
+
+  if (url.pathname === "/api/crm/audit-logs" && request.method === "GET") {
+    if (account.role_key !== "super_admin") {
+      return jsonResponse(403, { error: "Super Admin access required" });
+    }
+    const rawLimit = Number(url.searchParams.get("limit") ?? "50");
+    const limit = Number.isFinite(rawLimit)
+      ? Math.min(Math.max(Math.trunc(rawLimit), 1), 200)
+      : 50;
+
+    const { results } = await env.DB.prepare(
+      "SELECT id, actor_id, actor_username, actor_role, action, target, revision, detail_json, created_at FROM crm_audit_logs ORDER BY id DESC LIMIT ?",
+    )
+      .bind(limit)
+      .all();
+
+    return jsonResponse(200, { logs: results });
   }
 
   return jsonResponse(404, { error: "Workspace endpoint unavailable" });
@@ -692,7 +1094,7 @@ async function handleWorkspaceApi(
 export default {
   async fetch(
     request: Request,
-    env: Env,
+    env: WorkerEnv,
     ctx: ExecutionContext,
   ): Promise<Response> {
     const url = new URL(request.url);
@@ -720,6 +1122,10 @@ export default {
           tokenHash,
           cookieName,
         );
+      }
+
+      if (url.pathname.startsWith("/api/media/")) {
+        return await handleMediaApi(request, env, url, account);
       }
 
       if (url.pathname.startsWith("/api/crm/")) {

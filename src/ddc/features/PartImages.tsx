@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useDdcLocale } from "../ui/labels";
 import { SectionCard } from "../ui/GenericResource";
+import { deleteMediaByUrl, uploadMediaFile } from "../providers/mediaStorage";
 
 export interface PartImage {
   id: string;
@@ -14,7 +15,8 @@ export interface PartImage {
 
 export const MAX_PART_IMAGES = 3;
 export const MAX_PART_IMAGE_BYTES = 1024 * 1024;
-const IMAGE_SOURCE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const IMAGE_SOURCE =
+  /^(data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|\/api\/media\/media\/[a-z0-9-]+\/[a-zA-Z0-9._-]+)$/;
 
 export function partImages(value: unknown): PartImage[] {
   if (!Array.isArray(value)) return [];
@@ -35,16 +37,11 @@ export async function readPartImage(file: File): Promise<PartImage> {
     throw new Error("Each image must be 1 MB or smaller.");
   const bitmap = await createImageBitmap(file);
   bitmap.close();
-  const src = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Could not read the image."));
-    reader.readAsDataURL(file);
-  });
+  const uploaded = await uploadMediaFile(file, "parts", file.name);
   return {
     id: crypto.randomUUID(),
     name: file.name,
-    src,
+    src: uploaded.url,
     added_at: new Date().toISOString(),
   };
 }
@@ -202,6 +199,10 @@ function ImageInput({ source, title }: { source: string; title: string }) {
             busy
               ? undefined
               : (id) => {
+                  const target = images.find((image) => image.id === id);
+                  if (target) {
+                    void deleteMediaByUrl(target.src);
+                  }
                   field.onChange(images.filter((image) => image.id !== id));
                   field.onBlur();
                 }

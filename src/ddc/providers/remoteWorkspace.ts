@@ -35,6 +35,7 @@ interface WorkspacePayload {
   seeded: boolean;
   revision: number;
   sourceVersion: string | null;
+  collectionRevisions?: Record<string, number>;
   db: WorkspaceDb;
 }
 
@@ -102,6 +103,9 @@ export async function openRemoteWorkspace(
 
   let saved = structuredClone(state.db);
   let revision = state.revision;
+  let collectionRevisions: Record<string, number> = {
+    ...(state.collectionRevisions ?? {}),
+  };
   const serialized = new Map<string, string>(
     Object.entries(saved).map(([name, rows]) => [name, JSON.stringify(rows)]),
   );
@@ -157,19 +161,32 @@ export async function openRemoteWorkspace(
           }
 
           if (Object.keys(changes).length > 0) {
+            const changedRevisions: Record<string, number> = {};
+            for (const name of Object.keys(changes)) {
+              if (typeof collectionRevisions[name] === "number") {
+                changedRevisions[name] = collectionRevisions[name];
+              }
+            }
             try {
-              const updated = await fetchJson<{ revision: number }>(
-                "/api/crm/workspace",
-                {
-                  method: "PATCH",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    expectedRevision: revision,
-                    changes,
-                  }),
-                },
-              );
+              const updated = await fetchJson<{
+                revision: number;
+                collectionRevisions?: Record<string, number>;
+              }>("/api/crm/workspace", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  expectedRevision: revision,
+                  collectionRevisions: changedRevisions,
+                  changes,
+                }),
+              });
               revision = updated.revision;
+              if (updated.collectionRevisions) {
+                collectionRevisions = {
+                  ...collectionRevisions,
+                  ...updated.collectionRevisions,
+                };
+              }
             } catch (err) {
               const status =
                 err && typeof err === "object" && "status" in err
@@ -177,7 +194,17 @@ export async function openRemoteWorkspace(
                   : undefined;
               if (status === 409) {
                 throw new Error(
-                  "มีผู้ใช้งานอื่นบันทึกข้อมูลก่อนหน้า กรุณารีเฟรชหน้าจอแล้วลองใหม่ / Workspace changed by another user. Reload before retrying.",
+                  "มีผู้ใช้งานอื่นบันทึกข้อมูลชุดเดียวกันก่อนหน้า กรุณารีเฟรชหน้าจอแล้วลองใหม่ / Another user modified the same collection. Reload before retrying.",
+                );
+              }
+              if (status === 413) {
+                throw new Error(
+                  "ขนาดข้อมูลเกินขีดจำกัด 900 KB ต่อตาราง กรุณาลดขนาดรูปภาพหรือใช้การอัปโหลดผ่าน R2 / Collection payload exceeds the 900 KB limit.",
+                );
+              }
+              if (status === 403) {
+                throw new Error(
+                  "ไม่มีสิทธิ์แก้ไขข้อมูลส่วนนี้ / You do not have permission to modify this collection.",
                 );
               }
               throw err;

@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS crm_login_limits (
 CREATE TABLE IF NOT EXISTS crm_collections (
   name TEXT PRIMARY KEY,
   body TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1,
   updated_at INTEGER NOT NULL,
   updated_by TEXT
 );
@@ -33,5 +34,19 @@ CREATE TABLE IF NOT EXISTS crm_meta (
   value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS crm_audit_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_id TEXT,
+  actor_username TEXT,
+  actor_role TEXT,
+  action TEXT NOT NULL,
+  target TEXT,
+  revision INTEGER,
+  detail_json TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_crm_sessions_expires ON crm_sessions(expires);
 CREATE INDEX IF NOT EXISTS idx_crm_sessions_account ON crm_sessions(account_id);
+CREATE INDEX IF NOT EXISTS idx_crm_audit_logs_created_at ON crm_audit_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_crm_audit_logs_target ON crm_audit_logs(target);
