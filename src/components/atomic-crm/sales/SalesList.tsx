@@ -60,9 +60,14 @@ export function SalesList() {
     <List
       filters={filters}
       actions={<SalesListActions />}
-      sort={{ field: "first_name", order: "ASC" }}
+      sort={{ field: "username", order: "ASC" }}
     >
       <DataTable bulkActionButtons={false}>
+        <DataTable.Col
+          source="username"
+          label="รหัสพนักงาน"
+          headerHeight={design.headerHeight}
+        />
         {rows
           .filter((row) => row.visible)
           .map((row) =>

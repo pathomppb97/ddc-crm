@@ -291,9 +291,12 @@ const isPromise = (value: any): value is Promise<any> =>
   value && typeof value.then === "function";
 
 const DataTableEmpty = () => {
+  const translate = useTranslate();
   return (
     <Alert>
-      <AlertDescription>No results found.</AlertDescription>
+      <AlertDescription>
+        {translate("ddc.common.no_records", { _: "ไม่พบข้อมูล" })}
+      </AlertDescription>
     </Alert>
   );
 };

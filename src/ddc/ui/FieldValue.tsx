@@ -49,6 +49,52 @@ const OptionName = ({ id }: { id: unknown }) => {
   return <>{data ? localizedName(data) : "—"}</>;
 };
 
+const SalesActorName = ({
+  id,
+  isAuditActor,
+  locale,
+}: {
+  id: unknown;
+  isAuditActor: boolean;
+  locale: string;
+}) => {
+  const { data, isPending } = useGetOne(
+    "sales",
+    { id: id as string },
+    { enabled: id != null },
+  );
+  if (id == null) {
+    return (
+      <span className="text-muted-foreground">
+        {isAuditActor
+          ? locale === "th"
+            ? "ระบบ / ไม่ระบุตัวตน"
+            : "System / Unattributed"
+          : "—"}
+      </span>
+    );
+  }
+  if (isPending) return <span className="text-muted-foreground">…</span>;
+  if (!data) {
+    return (
+      <span className="text-muted-foreground">
+        {isAuditActor
+          ? locale === "th"
+            ? `ระบบ / บัญชีเดิม (#${String(id)})`
+            : `System / Legacy (#${String(id)})`
+          : `#${String(id)}`}
+      </span>
+    );
+  }
+  const fullName = `${data.first_name ?? ""} ${data.last_name ?? ""}`.trim();
+  const display =
+    fullName ||
+    (data.username ? String(data.username) : "") ||
+    (data.email ? String(data.email) : "") ||
+    `#${String(id)}`;
+  return <span>{display}</span>;
+};
+
 const formatDate = (value: unknown, locale: string, withTime: boolean) => {
   if (!value) return "—";
   const text = String(value);
@@ -73,6 +119,15 @@ export const FieldValue = ({ field }: { field: FieldDef }) => {
 
   switch (field.type) {
     case "reference":
+      if (field.reference === "sales") {
+        return (
+          <SalesActorName
+            id={value}
+            isAuditActor={field.source === "actor_sales_id"}
+            locale={locale}
+          />
+        );
+      }
       return value == null ? (
         <span className="text-muted-foreground">—</span>
       ) : (

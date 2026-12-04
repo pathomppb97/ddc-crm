@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslate } from "ra-core";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -16,6 +16,20 @@ export const DdcSearch = () => {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+        setOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(text.trim()), 250);
@@ -36,6 +50,7 @@ export const DdcSearch = () => {
         className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
       />
       <Input
+        ref={inputRef}
         type="search"
         value={text}
         onChange={(e) => {
@@ -44,11 +59,22 @@ export const DdcSearch = () => {
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setOpen(false);
+            inputRef.current?.blur();
+          }
+        }}
         placeholder={translate("ddc.search.placeholder")}
         aria-label={translate("ddc.search.placeholder")}
-        className="h-9 bg-card pl-9"
+        className="h-9 bg-card pr-14 pl-9"
       />
+      <kbd
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block"
+      >
+        Ctrl+K
+      </kbd>
       {open && query.length >= 2 ? (
         <div
           role="listbox"

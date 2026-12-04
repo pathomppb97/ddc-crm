@@ -133,18 +133,22 @@ export const ListPagination = ({
         </Select>
       </div>
       <div className="text-sm text-muted-foreground">
-        <Translate
-          i18nKey="ra.navigation.page_range_info"
-          options={{
-            offsetBegin: pageStart,
-            offsetEnd: pageEnd,
-            total: total === -1 ? pageEnd : total,
-          }}
-        >
-          {total != null
-            ? `${pageStart}-${pageEnd} of ${total === -1 ? pageEnd : total}`
-            : null}
-        </Translate>
+        {total === 0 ? (
+          <Translate i18nKey="ddc.common.no_records">0</Translate>
+        ) : (
+          <Translate
+            i18nKey="ra.navigation.page_range_info"
+            options={{
+              offsetBegin: pageStart,
+              offsetEnd: pageEnd,
+              total: total === -1 ? pageEnd : total,
+            }}
+          >
+            {total != null
+              ? `${pageStart}-${pageEnd} of ${total === -1 ? pageEnd : total}`
+              : null}
+          </Translate>
+        )}
       </div>
       <Pagination className="-w-full -mx-auto">
         <PaginationContent>

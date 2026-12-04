@@ -27,6 +27,8 @@ export function ThemeModeToggle() {
           <Button
             variant="ghost"
             size="icon"
+            aria-label="สลับโหมดสี / Toggle theme"
+            title="สลับโหมดสี / Toggle theme"
             className="hidden sm:inline-flex"
           />
         }

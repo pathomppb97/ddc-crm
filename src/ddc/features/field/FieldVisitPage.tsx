@@ -381,7 +381,7 @@ export const FieldVisitPage = () => {
                 productId: prod.id,
                 partNumber: String(prod.part_number ?? ""),
                 name: String(prod.name ?? ""),
-                quantity: 100,
+                quantity: 0,
                 uom: String(prod.uom || "pcs"),
                 urgency: "this_season",
                 isCustom: false,
@@ -880,6 +880,16 @@ export const FieldVisitPage = () => {
       );
       return;
     }
+    const zeroQtyPart = draft.partLines.find((line) => line.quantity <= 0);
+    if (zeroQtyPart) {
+      notify(
+        locale === "th"
+          ? `กรุณาระบุจำนวนมากกว่า 0 สำหรับพาร์ท ${zeroQtyPart.partNumber || zeroQtyPart.name} หรือลบรายการออกก่อนบันทึก`
+          : `Enter a quantity greater than 0 for ${zeroQtyPart.partNumber || zeroQtyPart.name}, or remove it before saving`,
+        { type: "warning" },
+      );
+      return;
+    }
 
     setSaving(true);
     try {
@@ -1167,17 +1177,18 @@ export const FieldVisitPage = () => {
     }
   };
 
-  // Completion indicator
+  // Completion indicator (7 numbered sections; Section 1 Customer is required)
   const completedSteps = [
     Boolean(
       selectedCompany ||
       (draft.creatingNewCustomer && draft.newCustomerName.trim()),
     ),
-    draft.partLines.length > 0,
     Boolean(draft.lat != null || draft.locationText.trim()),
     draft.selectedContactIds.length + draft.pendingContacts.length > 0,
-    draft.photos.length > 0,
+    draft.partLines.some((l) => l.quantity > 0),
     draft.capExpanded && (totalVehicles > 0 || Boolean(draft.capTotalTons)),
+    draft.photos.length > 0,
+    Boolean(draft.summary.trim() || draft.outcome.trim()),
   ].filter(Boolean).length;
 
   const selectedGroupResolution = selectedCompany
@@ -1199,8 +1210,15 @@ export const FieldVisitPage = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground tabular-nums">
-            {completedSteps}/6 {locale === "th" ? "ส่วน" : "sections"}
+          <span
+            className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground tabular-nums"
+            title={
+              locale === "th"
+                ? "จำเป็นต้องกรอกส่วนที่ 1 (ลูกค้า) ส่วนที่ 2–7 เป็นข้อมูลเพิ่มเติม"
+                : "Section 1 (Customer) is required; sections 2–7 are optional"
+            }
+          >
+            {completedSteps}/7 {locale === "th" ? "ส่วน" : "sections"}
           </span>
           {(draft.companyId ||
             draft.newCustomerName ||
@@ -1946,6 +1964,13 @@ export const FieldVisitPage = () => {
                       {line.partNumber}
                     </div>
                     <div className="text-sm font-semibold">{line.name}</div>
+                    {line.quantity <= 0 && (
+                      <div className="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                        {locale === "th"
+                          ? "กรุณาระบุจำนวนที่ลูกค้ายืนยันก่อนบันทึก"
+                          : "Please enter customer-confirmed quantity before saving"}
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Button
@@ -1953,18 +1978,28 @@ export const FieldVisitPage = () => {
                       size="icon"
                       variant="outline"
                       className="size-9"
+                      aria-label={
+                        locale === "th"
+                          ? `ลดจำนวน ${line.partNumber || line.name} ลง 10`
+                          : `Decrease ${line.partNumber || line.name} quantity by 10`
+                      }
                       onClick={() =>
                         updatePartLine(line.key, {
                           quantity: Math.max(0, line.quantity - 10),
                         })
                       }
                     >
-                      <Minus className="size-4" />
+                      <Minus className="size-4" aria-hidden="true" />
                     </Button>
                     <Input
                       type="number"
                       inputMode="decimal"
                       min={0}
+                      aria-label={
+                        locale === "th"
+                          ? `จำนวน ${line.partNumber || line.name}`
+                          : `Quantity for ${line.partNumber || line.name}`
+                      }
                       value={line.quantity}
                       onChange={(e) =>
                         updatePartLine(line.key, {
@@ -1978,15 +2013,25 @@ export const FieldVisitPage = () => {
                       size="icon"
                       variant="outline"
                       className="size-9"
+                      aria-label={
+                        locale === "th"
+                          ? `เพิ่มจำนวน ${line.partNumber || line.name} อีก 10`
+                          : `Increase ${line.partNumber || line.name} quantity by 10`
+                      }
                       onClick={() =>
                         updatePartLine(line.key, {
                           quantity: line.quantity + 10,
                         })
                       }
                     >
-                      <Plus className="size-4" />
+                      <Plus className="size-4" aria-hidden="true" />
                     </Button>
                     <select
+                      aria-label={
+                        locale === "th"
+                          ? `หน่วยของ ${line.partNumber || line.name}`
+                          : `Unit for ${line.partNumber || line.name}`
+                      }
                       value={line.uom}
                       onChange={(e) =>
                         updatePartLine(line.key, { uom: e.target.value })
@@ -2002,9 +2047,14 @@ export const FieldVisitPage = () => {
                       size="icon"
                       variant="ghost"
                       className="size-9 text-destructive"
+                      aria-label={
+                        locale === "th"
+                          ? `ลบรายการ ${line.partNumber || line.name}`
+                          : `Remove ${line.partNumber || line.name}`
+                      }
                       onClick={() => updatePartLine(line.key, { quantity: 0 })}
                     >
-                      <Trash2 className="size-4" />
+                      <Trash2 className="size-4" aria-hidden="true" />
                     </Button>
                   </div>
                 </div>

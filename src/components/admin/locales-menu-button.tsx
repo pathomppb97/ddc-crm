@@ -42,6 +42,8 @@ export function LocalesMenuButton() {
           <Button
             variant="ghost"
             size="icon"
+            aria-label="เปลี่ยนภาษา / Language"
+            title="เปลี่ยนภาษา / Language"
             className="hidden sm:inline-flex"
           />
         }

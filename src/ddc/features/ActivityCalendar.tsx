@@ -24,6 +24,9 @@ export const ActivityCalendar = () => {
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const [mineOnly, setMineOnly] = useState(false);
+  const [coverageTab, setCoverageTab] = useState<"uncovered" | "covered">(
+    "uncovered",
+  );
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const gridStart = new Date(first);
   gridStart.setDate(first.getDate() - ((first.getDay() + 6) % 7));
@@ -50,13 +53,23 @@ export const ActivityCalendar = () => {
     pagination: { page: 1, perPage: 50 },
     sort: { field: "due_date", order: "ASC" },
   });
-  const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
+  const since = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 90);
+    d.setHours(0, 0, 0, 0);
+    return d.toISOString();
+  }, []);
+  const sinceLabel = since.slice(0, 10);
   const { data: companies = [] } = useGetList("companies", {
     pagination: { page: 1, perPage: 2000 },
     sort: { field: "name", order: "ASC" },
   });
   const { data: recent = [] } = useGetList("activities", {
-    filter: { status: "completed", "start_at@gte": since },
+    filter: {
+      status: "completed",
+      "start_at@gte": since,
+      ...(mineOnly && identity ? { sales_id: identity.id } : {}),
+    },
     pagination: { page: 1, perPage: 5000 },
     sort: { field: "start_at", order: "DESC" },
   });
@@ -69,8 +82,23 @@ export const ActivityCalendar = () => {
     }
     return map;
   }, [activities]);
-  const covered = new Set(recent.map((a) => String(a.company_id)));
-  const uncovered = companies.filter((c) => !covered.has(String(c.id)));
+  const coveredIds = useMemo(
+    () =>
+      new Set(
+        recent
+          .filter((a) => a.company_id != null)
+          .map((a) => String(a.company_id)),
+      ),
+    [recent],
+  );
+  const coveredCompanies = useMemo(
+    () => companies.filter((c) => coveredIds.has(String(c.id))),
+    [companies, coveredIds],
+  );
+  const uncovered = useMemo(
+    () => companies.filter((c) => !coveredIds.has(String(c.id))),
+    [companies, coveredIds],
+  );
 
   const days = Array.from({ length: 42 }, (_, i) => {
     const date = new Date(gridStart);
@@ -209,27 +237,61 @@ export const ActivityCalendar = () => {
             </CardContent>
           </Card>
           <Card>
-            <CardHeader>
+            <CardHeader className="pb-2">
               <CardTitle className="text-base">
-                {translate("ddc.calendar.coverage")} (
-                {companies.length - uncovered.length}/{companies.length})
+                {translate("ddc.calendar.coverage")} ({coveredCompanies.length}/
+                {companies.length})
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="mb-2 text-xs text-muted-foreground">
-                {translate("ddc.calendar.coverage_hint")}
+                {locale === "th"
+                  ? `นับลูกค้าที่มีกิจกรรมสถานะ "เสร็จสิ้น" ตั้งแต่ ${sinceLabel} ถึงวันนี้ (${mineOnly ? "เฉพาะของฉัน" : "ทุกผู้ดูแล"})`
+                  : `Companies with a completed activity since ${sinceLabel} (${mineOnly ? "mine only" : "all owners"})`}
               </p>
+              <div className="mb-2 flex gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={coverageTab === "covered" ? "secondary" : "ghost"}
+                  className="h-7 px-2 text-xs"
+                  onClick={() => setCoverageTab("covered")}
+                >
+                  {locale === "th"
+                    ? `เข้าพบแล้ว (${coveredCompanies.length})`
+                    : `Covered (${coveredCompanies.length})`}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={coverageTab === "uncovered" ? "secondary" : "ghost"}
+                  className="h-7 px-2 text-xs"
+                  onClick={() => setCoverageTab("uncovered")}
+                >
+                  {locale === "th"
+                    ? `ยังไม่เข้าพบ (${uncovered.length})`
+                    : `Uncovered (${uncovered.length})`}
+                </Button>
+              </div>
               <ul className="max-h-80 space-y-1 overflow-auto text-sm">
-                {uncovered.slice(0, 100).map((company) => (
-                  <li key={company.id}>
-                    <Link
-                      to={`/companies/${company.id}/show`}
-                      className="underline"
-                    >
-                      {company.name}
-                    </Link>
+                {(coverageTab === "covered" ? coveredCompanies : uncovered)
+                  .slice(0, 100)
+                  .map((company) => (
+                    <li key={company.id}>
+                      <Link
+                        to={`/companies/${company.id}/show`}
+                        className="underline"
+                      >
+                        {company.name}
+                      </Link>
+                    </li>
+                  ))}
+                {(coverageTab === "covered" ? coveredCompanies : uncovered)
+                  .length === 0 ? (
+                  <li className="text-muted-foreground">
+                    {translate("ddc.common.no_records")}
                   </li>
-                ))}
+                ) : null}
               </ul>
             </CardContent>
           </Card>

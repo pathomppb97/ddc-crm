@@ -50,7 +50,6 @@ import {
 } from "@/components/ui/sidebar";
 import { DataImportProvider } from "@/components/atomic-crm/dataImport/DataImportProvider";
 import { useConfigurationLoader } from "@/components/atomic-crm/root/useConfigurationLoader";
-import { GlobalSearchButton } from "@/components/atomic-crm/search/GlobalSearchButton";
 import { NotificationsBell } from "../features/NotificationsBell";
 import { GROUP_LABELS, RESOURCE_DEFS } from "../resources/registry";
 import type { Label, ResourceGroup } from "../resources/schema";
@@ -134,6 +133,19 @@ const extraItems: Partial<Record<ResourceGroup | "home", NavItem[]>> = {
     },
   ],
   admin: [
+    ...(lanAccountsEnabled
+      ? [
+          {
+            to: "/lan-account",
+            label: {
+              th: "บัญชีเข้าสู่ระบบ / โปรไฟล์",
+              en: "Login accounts & profile",
+            },
+            icon: UserRound,
+            resource: "sales",
+          },
+        ]
+      : []),
     {
       to: "/sales",
       label: { th: "ผู้ใช้งาน", en: "Users" },
@@ -408,9 +420,6 @@ const Header = () => {
       <SidebarTrigger aria-label={translate("ra.action.open_menu")} />
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <DdcSearch />
-        <div className="hidden md:block">
-          <GlobalSearchButton variant="shortcut" />
-        </div>
       </div>
       <div className="flex items-center gap-1">
         <NotificationsBell />

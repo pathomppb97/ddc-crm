@@ -224,7 +224,9 @@ export const PartCatalogPage = () => {
                       to={`/products/${prod.id}/show`}
                       className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                     >
-                      {locale === "th" ? "ดูสเปคและรูป 3D" : "Specs & 3D"}
+                      {locale === "th"
+                        ? "ดูสเปคและรายละเอียด"
+                        : "View specs & details"}
                     </Link>
                     <Button
                       size="sm"

@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from "react";
-import { useInput, useRecordContext } from "ra-core";
+import { useGetList, useInput, useRecordContext } from "ra-core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useDdcLocale } from "../ui/labels";
@@ -244,20 +244,151 @@ export function PartImagesForm() {
 export function PartImagesPanel() {
   const record = useRecordContext();
   const locale = useDdcLocale();
+  const productId = record?.id;
+  const { data: revisions = [] } = useGetList(
+    "product_revisions",
+    {
+      filter: { product_id: productId },
+      pagination: { page: 1, perPage: 50 },
+      sort: { field: "id", order: "DESC" },
+    },
+    { enabled: productId != null, retry: false },
+  );
+  const { data: machineApps = [] } = useGetList(
+    "product_machine_applications",
+    {
+      filter: { product_id: productId },
+      pagination: { page: 1, perPage: 50 },
+      sort: { field: "id", order: "ASC" },
+    },
+    { enabled: productId != null, retry: false },
+  );
+
   if (!record) return null;
+
+  const currentRev = String(record.current_revision ?? "").trim();
+  const hasRevision = Boolean(currentRev) || revisions.length > 0;
+  const hasMachineApps = machineApps.length > 0;
+  const photoImgs = partImages(record.custom_fields?.photo_images);
+  const cadImgs = partImages(record.custom_fields?.cad_images);
+  const hasPhotos = photoImgs.length > 0;
+  const hasCad3d = cadImgs.length > 0;
+  const engineeringApproved = hasRevision && hasMachineApps;
+
+  const readinessItems = [
+    {
+      key: "revision",
+      ready: hasRevision,
+      label:
+        locale === "th" ? "Revision แบบปัจจุบัน" : "Current drawing revision",
+      status: hasRevision
+        ? locale === "th"
+          ? `ยืนยันแล้ว (${currentRev || `${revisions.length} รายการ`})`
+          : `Confirmed (${currentRev || `${revisions.length} record(s)`})`
+        : locale === "th"
+          ? "รอฝ่ายวิศวกรรมยืนยัน"
+          : "Pending engineering confirmation",
+    },
+    {
+      key: "machines",
+      ready: hasMachineApps,
+      label:
+        locale === "th"
+          ? "รุ่นเครื่องจักรที่ใช้ได้"
+          : "Compatible machine models",
+      status: hasMachineApps
+        ? locale === "th"
+          ? `ยืนยันแล้ว (${machineApps.length} รุ่น)`
+          : `Confirmed (${machineApps.length} model(s))`
+        : locale === "th"
+          ? "รอฝ่ายวิศวกรรมยืนยัน"
+          : "Pending engineering confirmation",
+    },
+    {
+      key: "photos",
+      ready: hasPhotos,
+      label: locale === "th" ? "รูปถ่ายชิ้นงาน" : "Part photos",
+      status: hasPhotos
+        ? locale === "th"
+          ? `พร้อมใช้งาน (${photoImgs.length} รูป)`
+          : `Available (${photoImgs.length})`
+        : locale === "th"
+          ? "ยังไม่มีรูป"
+          : "No photos yet",
+    },
+    {
+      key: "cad3d",
+      ready: hasCad3d,
+      label: locale === "th" ? "ภาพ 3D จาก CAD" : "3D CAD images",
+      status: hasCad3d
+        ? locale === "th"
+          ? `พร้อมใช้งาน (${cadImgs.length} ภาพ)`
+          : `Available (${cadImgs.length})`
+        : locale === "th"
+          ? "ยังไม่มีรูป"
+          : "No 3D images yet",
+    },
+  ];
+
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
-      {(
-        [
-          ["photo_images", "รูปถ่ายชิ้นงาน / Part photos", "Part photos"],
-          ["cad_images", "ภาพ 3D จาก CAD / 3D images", "3D images from CAD"],
-        ] as const
-      ).map(([source, th, en]) => {
-        const images = partImages(record.custom_fields?.[source]);
-        return (
+    <div className="space-y-4">
+      <SectionCard
+        title={
+          locale === "th"
+            ? "สถานะความพร้อมข้อมูลวิศวกรรม"
+            : "Engineering Data Readiness"
+        }
+      >
+        {!engineeringApproved ? (
+          <p
+            role="status"
+            className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200"
+          >
+            {locale === "th"
+              ? "พาร์ทนี้ยังไม่มีการยืนยัน Revision แบบและรุ่นเครื่องจักรจากฝ่ายวิศวกรรม — ฝ่ายขายกรุณาสอบถามฝ่ายวิศวกรรมก่อนอ้างอิงเทียบรุ่นให้ลูกค้า"
+              : "Drawing revision and compatible machine models are pending Engineering approval — Sales must verify with Engineering before quoting cross-references."}
+          </p>
+        ) : null}
+        <dl className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+          {readinessItems.map((item) => (
+            <div
+              key={item.key}
+              className="rounded-md border border-border bg-muted/30 px-3 py-2"
+            >
+              <dt className="text-muted-foreground">{item.label}</dt>
+              <dd
+                className={`mt-0.5 font-semibold ${
+                  item.ready
+                    ? "text-emerald-700 dark:text-emerald-300"
+                    : "text-amber-700 dark:text-amber-300"
+                }`}
+              >
+                {item.status}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </SectionCard>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {(
+          [
+            [
+              "photo_images",
+              "รูปถ่ายชิ้นงาน / Part photos",
+              "Part photos",
+              photoImgs,
+            ],
+            [
+              "cad_images",
+              "ภาพ 3D จาก CAD / 3D images",
+              "3D images from CAD",
+              cadImgs,
+            ],
+          ] as const
+        ).map(([source, th, en, images]) => (
           <SectionCard key={source} title={locale === "th" ? th : en}>
             {images.length ? (
-              <Gallery images={images} />
+              <Gallery images={[...images]} />
             ) : (
               <p className="text-sm text-muted-foreground">
                 {locale === "th"
@@ -266,8 +397,8 @@ export function PartImagesPanel() {
               </p>
             )}
           </SectionCard>
-        );
-      })}
+        ))}
+      </div>
     </div>
   );
 }

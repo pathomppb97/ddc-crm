@@ -411,6 +411,65 @@ async function handleAccountApi(
     return jsonResponse(200, {});
   }
 
+  if (action === "profile" && request.method === "GET") {
+    const salesId = 1_000_000 + account.id;
+    const row = await env.DB.prepare(
+      "SELECT body FROM crm_collections WHERE name = 'sales'",
+    ).first<{ body: string }>();
+    const list = row
+      ? (JSON.parse(row.body) as Array<Record<string, unknown>>)
+      : [];
+    const found = list.find((item) => item.id === salesId);
+    return jsonResponse(200, {
+      id: salesId,
+      username: account.username,
+      role_key: account.role_key,
+      first_name: typeof found?.first_name === "string" ? found.first_name : "",
+      last_name: typeof found?.last_name === "string" ? found.last_name : "",
+      email: typeof found?.email === "string" ? found.email : "",
+      phone: typeof found?.phone === "string" ? found.phone : "",
+      department: typeof found?.department === "string" ? found.department : "",
+      position: typeof found?.position === "string" ? found.position : "",
+    });
+  }
+
+  if (action === "profile" && request.method === "POST") {
+    const body = await readJsonObject(request, 8192);
+    if (body instanceof Response) return body;
+
+    const cleanField = (value: unknown, maxLen: number) =>
+      typeof value === "string" ? value.trim().slice(0, maxLen) : "";
+
+    const firstName = cleanField(body.first_name, 100);
+    const lastName = cleanField(body.last_name, 100);
+    const email = cleanField(body.email, 160);
+    const phone = cleanField(body.phone, 40);
+    const department = cleanField(body.department, 100);
+    const position = cleanField(body.position, 100);
+
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return jsonResponse(400, {
+        error: "รูปแบบอีเมลไม่ถูกต้อง / Invalid email format",
+      });
+    }
+
+    const updated = await upsertSalesProfile(env, {
+      accountId: account.id,
+      username: account.username,
+      roleKey: account.role_key,
+      disabled: Boolean(account.disabled),
+      profile: {
+        first_name: firstName,
+        last_name: lastName,
+        email,
+        phone,
+        department,
+        position,
+      },
+    });
+    return jsonResponse(200, updated);
+  }
+
   if (account.role_key !== "super_admin") {
     return jsonResponse(403, { error: "Super Admin access required" });
   }
@@ -455,11 +514,21 @@ async function handleAccountApi(
     const salt = randomHex(16);
     const hash = await derivePasswordHash(password, salt);
     const now = nowSeconds();
-    await env.DB.prepare(
+    const insertResult = await env.DB.prepare(
       "INSERT INTO crm_accounts (username, role_key, salt, hash, disabled, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
     )
       .bind(username, roleKey, salt, hash, now, now)
       .run();
+
+    const newAccountId = Number(insertResult.meta.last_row_id);
+    if (Number.isSafeInteger(newAccountId) && newAccountId > 0) {
+      await upsertSalesProfile(env, {
+        accountId: newAccountId,
+        username,
+        roleKey,
+        disabled: false,
+      });
+    }
 
     console.log(
       JSON.stringify({
@@ -511,14 +580,21 @@ async function handleAccountApi(
         ),
       ]);
     } else if (operation === "disable" || operation === "enable") {
+      const nextDisabled = operation === "disable";
       await env.DB.batch([
         env.DB.prepare(
           "UPDATE crm_accounts SET disabled = ?, updated_at = ? WHERE id = ?",
-        ).bind(operation === "disable" ? 1 : 0, now, target.id),
+        ).bind(nextDisabled ? 1 : 0, now, target.id),
         env.DB.prepare("DELETE FROM crm_sessions WHERE account_id = ?").bind(
           target.id,
         ),
       ]);
+      await upsertSalesProfile(env, {
+        accountId: target.id,
+        username: target.username,
+        roleKey: target.role_key,
+        disabled: nextDisabled,
+      });
     } else if (operation === "role" && EMPLOYEE_ROLES.has(roleKey)) {
       await env.DB.batch([
         env.DB.prepare(
@@ -528,6 +604,11 @@ async function handleAccountApi(
           target.id,
         ),
       ]);
+      await upsertSalesProfile(env, {
+        accountId: target.id,
+        username: target.username,
+        roleKey,
+      });
     } else {
       return jsonResponse(400, { error: "Invalid account operation" });
     }
@@ -544,6 +625,96 @@ async function handleAccountApi(
   }
 
   return jsonResponse(404, { error: "Account endpoint unavailable" });
+}
+
+async function upsertSalesProfile(
+  env: Env,
+  params: {
+    accountId: number;
+    username: string;
+    roleKey: string;
+    disabled?: boolean;
+    profile?: {
+      first_name: string;
+      last_name: string;
+      email: string;
+      phone: string;
+      department: string;
+      position: string;
+    };
+  },
+): Promise<Record<string, unknown>> {
+  const salesId = 1_000_000 + params.accountId;
+  const [colRow, meta] = await Promise.all([
+    env.DB.prepare(
+      "SELECT body, revision FROM crm_collections WHERE name = 'sales'",
+    ).first<{ body: string; revision: number | null }>(),
+    readMetaMap(env),
+  ]);
+
+  const list = colRow
+    ? (JSON.parse(colRow.body) as Array<Record<string, unknown>>)
+    : [];
+  const idx = list.findIndex((item) => item.id === salesId);
+  const existing = idx >= 0 ? list[idx] : {};
+
+  const isAdminRole =
+    params.roleKey === "super_admin" || params.roleKey === "system_admin";
+
+  const nextRecord: Record<string, unknown> = {
+    ...existing,
+    id: salesId,
+    user_id: String(salesId),
+    username: params.username,
+    role_key: params.roleKey,
+    administrator: isAdminRole,
+    disabled:
+      typeof params.disabled === "boolean"
+        ? params.disabled
+        : Boolean(existing.disabled ?? false),
+    first_name:
+      params.profile?.first_name ??
+      (typeof existing.first_name === "string" ? existing.first_name : ""),
+    last_name:
+      params.profile?.last_name ??
+      (typeof existing.last_name === "string" ? existing.last_name : ""),
+    email:
+      params.profile?.email ??
+      (typeof existing.email === "string" ? existing.email : ""),
+    phone:
+      params.profile?.phone ??
+      (typeof existing.phone === "string" ? existing.phone : ""),
+    department:
+      params.profile?.department ??
+      (typeof existing.department === "string" ? existing.department : ""),
+    position:
+      params.profile?.position ??
+      (typeof existing.position === "string" ? existing.position : ""),
+  };
+
+  if (idx >= 0) {
+    list[idx] = nextRecord;
+  } else {
+    list.push(nextRecord);
+  }
+
+  const nextColRev = (colRow?.revision ?? 1) + 1;
+  const nextGlobalRev = Number(meta.get("revision") ?? "1") + 1;
+  const nowIso = new Date().toISOString();
+
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO crm_collections (name, body, updated_at, revision) VALUES ('sales', ?, ?, ?) ON CONFLICT(name) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at, revision = excluded.revision",
+    ).bind(JSON.stringify(list), nowIso, nextColRev),
+    env.DB.prepare(
+      "INSERT INTO crm_meta (key, value) VALUES ('revision', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ).bind(String(nextGlobalRev)),
+    env.DB.prepare(
+      "INSERT INTO crm_meta (key, value) VALUES ('updated_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ).bind(nowIso),
+  ]);
+
+  return nextRecord;
 }
 
 function prepareAuditLog(

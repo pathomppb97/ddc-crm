@@ -58,7 +58,7 @@ const startOfYear = () => `${new Date().getFullYear()}-01-01`;
 const today = () => new Date().toISOString().slice(0, 10);
 
 const listLink = (resource: string, filter: Record<string, unknown>) =>
-  `/${resource}?filter=${encodeURIComponent(JSON.stringify(filter))}`;
+  `/${resource}?filter=${encodeURIComponent(JSON.stringify(filter))}&displayedFilters=%7B%7D&page=1`;
 
 const useChartThemeTokens = () => {
   const readTokens = () => {
@@ -196,16 +196,22 @@ export const DdcDashboard = () => {
   const [params, setParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  const rawFrom = params.get("from") || startOfYear();
+  const rawTo = params.get("to") || today();
+  const isDateRangeReversed = rawFrom > rawTo;
+
   const filters: KpiFilters = useMemo(() => {
     const value = Object.fromEntries(
       FILTER_KEYS.map((key) => [key, params.get(key) || null]),
     );
+    const from = isDateRangeReversed ? rawTo : rawFrom;
+    const to = isDateRangeReversed ? rawFrom : rawTo;
     return {
       ...value,
-      from: value.from ?? startOfYear(),
-      to: value.to ?? today(),
+      from,
+      to,
     };
-  }, [params]);
+  }, [params, rawFrom, rawTo, isDateRangeReversed]);
 
   const activeAdvancedCount = useMemo(
     () =>
@@ -223,8 +229,18 @@ export const DdcDashboard = () => {
 
   const setFilter = (key: (typeof FILTER_KEYS)[number], value: string) => {
     const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
+    if (value) {
+      next.set(key, value);
+      if (key === "from") {
+        const currentTo = next.get("to") || today();
+        if (value > currentTo) next.set("to", value);
+      } else if (key === "to") {
+        const currentFrom = next.get("from") || startOfYear();
+        if (value < currentFrom) next.set("from", value);
+      }
+    } else {
+      next.delete(key);
+    }
     setParams(next, { replace: true });
   };
 
@@ -253,6 +269,93 @@ export const DdcDashboard = () => {
   const { data: allCompanies = [] } = useGetList("companies", {
     pagination: { page: 1, perPage: 2000 },
     sort: { field: "id", order: "ASC" },
+  });
+
+  const companyFilter = useMemo(() => {
+    const f: Record<string, unknown> = {};
+    if (filters.businessModelId) f.business_model_id = filters.businessModelId;
+    if (filters.salesChannelId) f.sales_channel_id = filters.salesChannelId;
+    if (filters.territoryId) f.territory_id = filters.territoryId;
+    if (filters.country) f.country = filters.country;
+    if (filters.salesId) f.sales_id = filters.salesId;
+    if (filters.lifecycleStatusId)
+      f.lifecycle_status_id = filters.lifecycleStatusId;
+    if (filters.categoryId) f.category_id = filters.categoryId;
+    return f;
+  }, [filters]);
+
+  const hasCompanyFilter = Object.keys(companyFilter).length > 0;
+
+  const filteredCompanyIds = useMemo(() => {
+    if (!hasCompanyFilter) return null;
+    return allCompanies
+      .filter((c) => {
+        if (
+          filters.businessModelId &&
+          String(c.business_model_id ?? "") !== String(filters.businessModelId)
+        )
+          return false;
+        if (
+          filters.salesChannelId &&
+          String(c.sales_channel_id ?? "") !== String(filters.salesChannelId)
+        )
+          return false;
+        if (
+          filters.territoryId &&
+          String(c.territory_id ?? "") !== String(filters.territoryId)
+        )
+          return false;
+        if (
+          filters.country &&
+          String(c.country ?? "").toLowerCase() !==
+            String(filters.country).toLowerCase()
+        )
+          return false;
+        if (
+          filters.salesId &&
+          String(c.sales_id ?? "") !== String(filters.salesId)
+        )
+          return false;
+        if (
+          filters.lifecycleStatusId &&
+          String(c.lifecycle_status_id ?? "") !==
+            String(filters.lifecycleStatusId)
+        )
+          return false;
+        if (
+          filters.categoryId &&
+          String(c.category_id ?? "") !== String(filters.categoryId)
+        )
+          return false;
+        return true;
+      })
+      .map((c) => String(c.id));
+  }, [allCompanies, filters, hasCompanyFilter]);
+
+  const dealsFilter: Record<string, unknown> = {
+    ...(filters.salesId ? { sales_id: filters.salesId } : {}),
+    ...(filteredCompanyIds !== null
+      ? filteredCompanyIds.length > 0
+        ? { "company_id@in": `(${filteredCompanyIds.join(",")})` }
+        : { company_id: "__none__" }
+      : {}),
+  };
+
+  const periodFilter = (
+    dateField: string,
+    extra: Record<string, unknown> = {},
+  ): Record<string, unknown> => ({
+    ...extra,
+    ...(filters.from ? { [`${dateField}@gte`]: filters.from } : {}),
+    ...(filters.to
+      ? { [`${dateField}@lte`]: `${filters.to}T23:59:59.999Z` }
+      : {}),
+    ...(filters.salesId ? { sales_id: filters.salesId } : {}),
+    ...(filteredCompanyIds !== null
+      ? filteredCompanyIds.length > 0
+        ? { "company_id@in": `(${filteredCompanyIds.join(",")})` }
+        : { company_id: "__none__" }
+      : {}),
   });
   const { data: allCapacities = [] } = useGetList(
     "customer_capacity_profiles",
@@ -298,6 +401,7 @@ export const DdcDashboard = () => {
       groupCounts,
       totalVehicles,
       totalTons,
+      verifiedCapacityCompanies: latestCapByCompany.size,
       totalRequestedParts,
       totalGroupedCustomers,
     };
@@ -519,7 +623,7 @@ export const DdcDashboard = () => {
                 to={
                   g.optionId != null
                     ? listLink("companies", { customer_group_id: g.optionId })
-                    : "/companies"
+                    : listLink("companies", {})
                 }
                 className="ddc-group-cell"
               >
@@ -544,23 +648,39 @@ export const DdcDashboard = () => {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 border-t border-border bg-muted/45 px-5 py-2.5 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Tractor className="size-3.5 text-primary" aria-hidden="true" />
-              {locale === "th" ? "ฐานรถที่บันทึกแล้ว" : "Recorded fleet"}
+              {locale === "th" ? "ฐานรถยืนยันภาคสนาม" : "Field-verified fleet"}
               <strong className="font-semibold text-foreground tabular-nums">
-                {count(fieldSummary.totalVehicles)}{" "}
-                {locale === "th" ? "คัน" : "units"}
+                {fieldSummary.verifiedCapacityCompanies > 0
+                  ? `${count(fieldSummary.totalVehicles)} ${locale === "th" ? "คัน" : "units"}`
+                  : locale === "th"
+                    ? "ยังไม่มีข้อมูลยืนยัน"
+                    : "Not yet verified"}
               </strong>
+              {fieldSummary.verifiedCapacityCompanies === 0 && (
+                <Link
+                  to="/customer_fleets"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  {locale === "th" ? "(ดูทะเบียนนำเข้า)" : "(view import)"}
+                </Link>
+              )}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              {locale === "th" ? "กำลังตัดรวมต่อฤดู" : "Harvest capacity"}
+              {locale === "th"
+                ? "กำลังตัดยืนยันภาคสนาม/ฤดู"
+                : "Verified harvest capacity/season"}
               <strong className="font-semibold text-foreground tabular-nums">
-                {count(fieldSummary.totalTons)}{" "}
-                {locale === "th" ? "ตัน" : "tons"}
+                {fieldSummary.verifiedCapacityCompanies > 0
+                  ? `${count(fieldSummary.totalTons)} ${locale === "th" ? "ตัน" : "tons"}`
+                  : locale === "th"
+                    ? "ยังไม่มีข้อมูลยืนยัน"
+                    : "Not yet verified"}
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
               {locale === "th"
-                ? "ความต้องการพาร์ท DDC หน้างาน"
-                : "Field part demand"}
+                ? "ความต้องการพาร์ทหน้างาน (ยอดสะสม)"
+                : "Field part demand (cumulative)"}
               <strong className="font-semibold text-foreground tabular-nums">
                 {count(fieldSummary.totalRequestedParts)}{" "}
                 {locale === "th" ? "ชิ้น" : "pcs"}
@@ -587,6 +707,7 @@ export const DdcDashboard = () => {
                 type="date"
                 aria-label={translate("ddc.dashboard.from")}
                 value={filters.from ?? ""}
+                max={filters.to ?? undefined}
                 onChange={(e) => setFilter("from", e.target.value)}
                 className="w-38"
               />
@@ -599,10 +720,21 @@ export const DdcDashboard = () => {
                 type="date"
                 aria-label={translate("ddc.dashboard.to")}
                 value={filters.to ?? ""}
+                min={filters.from ?? undefined}
                 onChange={(e) => setFilter("to", e.target.value)}
                 className="w-38"
               />
             </label>
+            {isDateRangeReversed ? (
+              <span
+                role="alert"
+                className="text-xs font-medium text-amber-700 dark:text-amber-300"
+              >
+                {locale === "th"
+                  ? "วันที่เริ่มต้นอยู่หลังวันที่สิ้นสุด ระบบปรับช่วงให้อัตโนมัติแล้ว"
+                  : "Start date was after end date; range auto-adjusted."}
+              </span>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -738,13 +870,16 @@ export const DdcDashboard = () => {
                 label={translate("ddc.dashboard.customers")}
                 value={count(kpis.customers)}
                 hint={`${translate("ddc.dashboard.active_customers")}: ${count(kpis.activeCustomers)}`}
-                to="/companies"
+                to={listLink("companies", companyFilter)}
               />
               <KpiTile
                 label={translate("ddc.dashboard.new_leads")}
                 value={count(kpis.newLeads)}
                 hint={`${translate("ddc.dashboard.open_leads")}: ${count(kpis.openLeads)}`}
-                to={listLink("leads", { status: "new" })}
+                to={listLink(
+                  "leads",
+                  periodFilter("created_at", { status: "new" }),
+                )}
               />
               <KpiTile
                 label={translate("ddc.dashboard.open_opportunities")}
@@ -756,25 +891,32 @@ export const DdcDashboard = () => {
                       })
                     : undefined
                 }
-                to="/deals"
+                to={listLink("deals", dealsFilter)}
               />
               <KpiTile
                 label={translate("ddc.dashboard.overdue")}
                 value={count(kpis.overdueFollowUps)}
                 alert={kpis.overdueFollowUps > 0}
-                to={listLink("action_items", { status: "open" })}
+                to={listLink("action_items", {
+                  status: "open",
+                  "due_date@lt": today(),
+                  ...(filters.salesId ? { sales_id: filters.salesId } : {}),
+                })}
               />
               <KpiTile
                 label={translate("ddc.dashboard.estimated_pipeline")}
                 value={money(kpis.estimatedPipeline)}
                 hint={`${translate("ddc.dashboard.weighted_pipeline")}: ${money(kpis.weightedPipeline)}`}
-                to="/deals"
+                to={listLink("deals", dealsFilter)}
               />
               <KpiTile
                 label={translate("ddc.dashboard.quoted_value")}
                 value={money(kpis.quotedValue)}
                 hint={`${translate("ddc.dashboard.quotations_sent")}: ${count(kpis.quotationsSent)}`}
-                to={listLink("quotations", { status: "sent" })}
+                to={listLink(
+                  "quotations",
+                  periodFilter("quotation_date", { status: "sent" }),
+                )}
               />
               <KpiTile
                 label={translate("ddc.dashboard.quotation_conversion")}
@@ -785,7 +927,10 @@ export const DdcDashboard = () => {
                 label={translate("ddc.dashboard.customer_visits")}
                 value={count(kpis.customerVisits)}
                 hint={`${translate("ddc.dashboard.completed_activities")}: ${count(kpis.completedActivities)}`}
-                to={listLink("activities", { status: "completed" })}
+                to={listLink(
+                  "activities",
+                  periodFilter("start_at", { status: "completed" }),
+                )}
               />
             </section>
 

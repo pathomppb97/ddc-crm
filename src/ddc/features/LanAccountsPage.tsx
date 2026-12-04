@@ -4,6 +4,7 @@ import { Authenticated } from "ra-core";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DEFAULT_ROLE_KEYS } from "@/ddc/domain/defaultPermissions";
+import { DDC_DEPARTMENT_CHOICES } from "@/components/atomic-crm/sales/SalesInputs";
 import { lanAccountRequest, type LanAccount } from "@/ddc/providers/lanAuth";
 import { remoteWorkspaceEnabled } from "@/ddc/providers/remoteWorkspace";
 
@@ -17,6 +18,18 @@ interface AuditLogEntry {
   revision: number | null;
   detail_json: string | null;
   created_at: string;
+}
+
+interface UserProfile {
+  id: number;
+  username: string;
+  role_key: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  department: string;
+  position: string;
 }
 
 const roles = DEFAULT_ROLE_KEYS.filter((role) => role !== "super_admin");
@@ -34,6 +47,11 @@ function AccountSettings() {
     queryKey: ["lan-accounts"],
     queryFn: () => lanAccountRequest<LanAccount[]>("users"),
     enabled: isAdmin,
+  });
+  const profile = useQuery({
+    queryKey: ["lan-account-profile"],
+    queryFn: () => lanAccountRequest<UserProfile>("profile"),
+    enabled: Boolean(session.data),
   });
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ error: boolean; text: string }>();
@@ -124,6 +142,27 @@ function AccountSettings() {
     }
   }
 
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const ok = await mutate(
+      "profile",
+      {
+        first_name: String(values.get("first_name") ?? "").trim(),
+        last_name: String(values.get("last_name") ?? "").trim(),
+        email: String(values.get("email") ?? "").trim(),
+        phone: String(values.get("phone") ?? "").trim(),
+        department: String(values.get("department") ?? "").trim(),
+        position: String(values.get("position") ?? "").trim(),
+      },
+      "บันทึกข้อมูลส่วนตัวเรียบร้อยแล้ว",
+    );
+    if (ok) {
+      await profile.refetch();
+    }
+  }
+
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -206,6 +245,94 @@ function AccountSettings() {
         >
           {result.text}
         </p>
+      )}
+      {profile.data && (
+        <form
+          key={`${profile.data.id}-${profile.data.first_name}-${profile.data.email}`}
+          onSubmit={saveProfile}
+          className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-(--shadow-card)"
+        >
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold">ข้อมูลส่วนตัวของฉัน</h2>
+            <p className="text-xs text-muted-foreground">
+              ผู้ใช้งานสามารถแก้ไขชื่อ อีเมล และข้อมูลติดต่อของตนเองได้ตลอดเวลา
+              (บทบาทปัจจุบัน:{" "}
+              <strong className="font-medium text-foreground">
+                {profile.data.role_key}
+              </strong>
+              )
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className={fieldClass}>
+              รหัสพนักงาน / ชื่อผู้ใช้
+              <Input value={profile.data.username} readOnly disabled />
+            </label>
+            <div className="hidden sm:block" />
+            <label className={fieldClass}>
+              ชื่อ
+              <Input
+                name="first_name"
+                placeholder="เช่น สมชาย"
+                defaultValue={profile.data.first_name}
+                maxLength={100}
+              />
+            </label>
+            <label className={fieldClass}>
+              นามสกุล
+              <Input
+                name="last_name"
+                placeholder="เช่น ใจดี"
+                defaultValue={profile.data.last_name}
+                maxLength={100}
+              />
+            </label>
+            <label className={fieldClass}>
+              อีเมล
+              <Input
+                name="email"
+                type="email"
+                placeholder="name@ddc.co.th"
+                defaultValue={profile.data.email}
+                maxLength={160}
+              />
+            </label>
+            <label className={fieldClass}>
+              เบอร์โทรศัพท์
+              <Input
+                name="phone"
+                defaultValue={profile.data.phone}
+                maxLength={40}
+              />
+            </label>
+            <label className={fieldClass}>
+              แผนก
+              <select
+                className="ddc-select w-full"
+                name="department"
+                defaultValue={profile.data.department}
+              >
+                <option value="">-- เลือกแผนก --</option>
+                {DDC_DEPARTMENT_CHOICES.map((dept) => (
+                  <option key={dept.id} value={dept.id}>
+                    {dept.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={fieldClass}>
+              ตำแหน่ง
+              <Input
+                name="position"
+                defaultValue={profile.data.position}
+                maxLength={100}
+              />
+            </label>
+          </div>
+          <Button disabled={pending} type="submit">
+            บันทึกข้อมูลส่วนตัว
+          </Button>
+        </form>
       )}
       <form
         onSubmit={changePassword}

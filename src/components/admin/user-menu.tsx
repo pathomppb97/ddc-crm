@@ -53,6 +53,11 @@ export function UserMenu({ children }: UserMenuProps) {
             <Button
               variant="ghost"
               className="relative h-8 w-8 ml-2 rounded-full"
+              aria-label={
+                identity?.fullName
+                  ? `เมนูผู้ใช้ (${identity.fullName})`
+                  : "เมนูผู้ใช้"
+              }
             />
           }
         >
