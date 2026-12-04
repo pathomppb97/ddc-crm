@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { getResourceDef } from "../resources/registry";
 import { useLabel } from "../ui/labels";
 import { useDdcDataProvider } from "../features/useDdcDataProvider";
+import { isResourceEnabled } from "../featureFlags";
 
 /** Search across products, leads, RFQs, quotations, projects and complaints. */
 export const DdcSearch = () => {
@@ -39,6 +40,8 @@ export const DdcSearch = () => {
   const { data = [], isFetching } = useQuery({
     queryKey: ["ddc", "search", query],
     queryFn: () => dataProvider.ddcSearch(query, 6),
+    select: (results) =>
+      results.filter((result) => isResourceEnabled(result.resource)),
     enabled: query.length >= 2,
     meta: { persist: false },
   });

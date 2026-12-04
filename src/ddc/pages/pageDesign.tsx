@@ -10,6 +10,7 @@ import {
 import { installDesignCanvas } from "./designCanvas";
 import { CardTitle } from "@/components/ui/card";
 import { getResourceDef } from "../resources/registry";
+import { ERP_ENABLED, isResourceEnabled } from "../featureFlags";
 
 export type Panel = "table" | "form" | "sections";
 type Row = {
@@ -123,6 +124,8 @@ export function usePageDesign(key: string): Design {
 }
 
 export function groupsFor(key: string): Group[] {
+  if (!isResourceEnabled(key) || (key === "erp-integration" && !ERP_ENABLED))
+    return [];
   const route = key === "dashboard" ? "/" : "/" + key;
   const def = getResourceDef(key);
   if (def) {
@@ -155,7 +158,9 @@ export function groupsFor(key: string): Group[] {
       });
     const sections = [
       "Record details",
-      ...(def.children ?? []).map((c) => c.resource),
+      ...(def.children ?? [])
+        .filter((c) => isResourceEnabled(c.resource))
+        .map((c) => c.resource),
       ...(def.documentEntity ? ["Documents"] : []),
       "Audit history",
     ];
@@ -176,12 +181,16 @@ export function groupsFor(key: string): Group[] {
       sections: "Page layout",
     }[panel]!,
     path: panel === "form" ? route + "/create" : route,
-    rows: ids.map((id) => ({
-      id,
-      label: id.replaceAll("_", " "),
-      visible: true,
-      locked: panel !== "table" && protectedItems.has(id),
-    })),
+    rows: ids
+      .filter(
+        (id) => ERP_ENABLED || key !== "dashboard" || id !== "ERP overview",
+      )
+      .map((id) => ({
+        id,
+        label: id.replaceAll("_", " "),
+        visible: true,
+        locked: panel !== "table" && protectedItems.has(id),
+      })),
   }));
 }
 

@@ -56,7 +56,11 @@ import type { Label, ResourceGroup } from "../resources/schema";
 import { useLabel } from "../ui/labels";
 import { DdcSearch } from "./DdcSearch";
 import ddcLogo from "./ddc-logo.png";
-import { ERP_ENABLED } from "../featureFlags";
+import {
+  ERP_ENABLED,
+  ERP_READ_ENABLED,
+  isResourceEnabled,
+} from "../featureFlags";
 import { workspacePages } from "../pages/catalog";
 import { PageIntroduction } from "../pages/PageIntroduction";
 
@@ -127,7 +131,9 @@ const extraItems: Partial<Record<ResourceGroup | "home", NavItem[]>> = {
   erp: [
     {
       to: "/erp-integration",
-      label: { th: "การเชื่อมต่อ ERP", en: "ERP integration" },
+      label: ERP_READ_ENABLED
+        ? { th: "แดชบอร์ด ERP สด", en: "ERP live dashboard" }
+        : { th: "การเชื่อมต่อ ERP", en: "ERP integration" },
       icon: PlugZap,
       resource: "erp_integration",
     },
@@ -219,7 +225,10 @@ const GROUP_ORDER: ResourceGroup[] = [
 
 const itemsOf = (group: ResourceGroup): NavItem[] => [
   ...(extraItems[group] ?? []),
-  ...RESOURCE_DEFS.filter((def) => def.group === group && !def.childOnly)
+  ...RESOURCE_DEFS.filter(
+    (def) =>
+      def.group === group && !def.childOnly && isResourceEnabled(def.name),
+  )
     .sort((a, b) => rank(a.name) - rank(b.name))
     .map((def) => ({
       to: `/${def.name}`,
@@ -326,15 +335,15 @@ const DdcSidebar = () => {
           </button>
         </div>
         {showBackoffice &&
-          GROUP_ORDER.filter((group) => ERP_ENABLED || group !== "erp").map(
-            (group) => (
-              <NavGroup
-                key={group}
-                title={label(GROUP_LABELS[group])}
-                items={itemsOf(group)}
-              />
-            ),
-          )}
+          GROUP_ORDER.filter(
+            (group) => ERP_READ_ENABLED || ERP_ENABLED || group !== "erp",
+          ).map((group) => (
+            <NavGroup
+              key={group}
+              title={label(GROUP_LABELS[group])}
+              items={itemsOf(group)}
+            />
+          ))}
       </SidebarContent>
     </Sidebar>
   );

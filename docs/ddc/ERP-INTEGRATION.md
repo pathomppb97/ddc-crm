@@ -1,7 +1,36 @@
 # Microsoft Dynamics 365 Finance and Operations integration layer
 
-**Status: disabled. Only the mock connector with synthetic data has ever run.** No request has been
-sent to `ddcthailand.operations.dynamics.com` or any other DDC system during development.
+## Production status
+
+DDC CRM paused its Dynamics 365 integration on 4 December 2026. The CRM navigation hides the ERP dashboard and its former link opens the CRM home page. The Worker blocks ERP requests before requesting a Microsoft token or querying Finance and Operations. Existing CRM records and integration settings are retained.
+
+The dashboard requires the build setting `VITE_ENABLE_ERP_READ=true` and the Worker requires the boolean binding `ERP_READ_ENABLED` to be `true` for live reads. Both default to disabled. The shared CRM workspace continues to use D1 through `VITE_REMOTE_WORKSPACE`.
+
+## Live dashboard when enabled
+
+When enabled, **ERP live dashboard** is available at `/#/erp-integration`. The browser calls the CRM Worker using the normal CRM session. The Worker authenticates to Microsoft Entra with the DDC CRM application's client ID and secret, obtains an access token for the DDC Finance and Operations environment, and reads the fixed OData endpoints subject to ERP permissions.
+
+| Dashboard dataset | Finance and Operations entity set | Fields shown |
+|---|---|---|
+| Products | `DVReleasedProducts` | Product number and name |
+| Customers | `Customers` | Customer account and name |
+| On-hand stock | `DDCInventOnHandDetails` | Item number and physical inventory summed across inventory dimensions |
+
+The dashboard refreshes the first page of each dataset once per visible minute. Each page shows up to 25 items and its last successful read time in Bangkok. Loading more opens a paged view. An unavailable service marks previously read rows stale. A permission denial clears affected rows. The Worker checks the CRM user's `erp_integration:read` grant and the dataset's `products:read`, `customers:read` or `erp_documents:read` grant with scope `all` for each read. ERP separately enforces the service user's data entity and legal entity permissions.
+
+### Server credential and ERP access
+
+1. Use the single-tenant Microsoft Entra application **DDC CRM**, client ID `fe1a986e-9821-401d-a348-ec8d69035e43`. The existing `ddc-crm` Worker reads `ERP_TENANT_ID`, `ERP_CLIENT_ID` and `ERP_CLIENT_SECRET` from its secret bindings. It uses `client_credentials` with scope `https://ddcthailand.operations.dynamics.com/.default`. Only the Worker receives the secret and resulting short-lived access token.
+2. In Finance and Operations open **System administration → Setup → Microsoft Entra applications**. Register this client ID with name **DDC CRM** and choose a dedicated service **User ID**. Set the service user's default company to `ddc` and grant read access to the three listed entity sets in that company. An ERP administrator controls this mapping.
+3. Open the CRM dashboard. The browser's same-origin GET endpoints are `/api/erp/status` and `/api/erp/read?domain=products`, `domain=customers` or `domain=stock`. The status response confirms the application configuration is present. Verify a successful response on each dataset, and compare a known record with the same company in ERP. A read returns `company`, `dataset`, `rows`, `columns`, `nextCursor` and UTC `readAt`. A successful empty response has zero rows. Business data, application tokens and client secrets are excluded from operational logs.
+
+F&O OData is the production transport for this dashboard. The DDC ERP MCP permission previously consented for employee sign-in is independent of the service-to-service OData mapping. Existing dashboard URLs and CRM account permissions continue to apply.
+
+[Microsoft Finance and Operations service-to-service authentication and app mapping](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/data-entities/services-home-page#register-your-external-application) · [Microsoft OData query options and default company](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/data-entities/odata) · [Microsoft client credentials flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow)
+
+## Supabase synchronization connector
+
+The synchronization workflow described below is disabled by default. Its mock mode uses synthetic data.
 
 ## Components
 

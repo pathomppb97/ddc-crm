@@ -1,4 +1,12 @@
 import { DEFAULT_ROLE_KEYS } from "../src/ddc/domain/defaultPermissions.ts";
+import { ErpMcpError, type ErpDataset } from "./erpMcp.ts";
+import { readErpOData } from "./erpOData.ts";
+import {
+  erpServiceConfigured,
+  ErpServiceAuthError,
+  getErpServiceToken,
+  invalidateErpServiceToken,
+} from "./erpServiceAuth.ts";
 import { serveLoginPage } from "./loginPage.ts";
 
 const SESSION_SECONDS = 8 * 60 * 60;
@@ -36,6 +44,9 @@ const EMPLOYEE_ROLES = new Set(
 );
 
 interface WorkerEnv extends Env {
+  ERP_CLIENT_ID?: string;
+  ERP_TENANT_ID?: string;
+  ERP_CLIENT_SECRET?: string;
   MEDIA?: R2Bucket;
 }
 
@@ -1262,6 +1273,159 @@ async function handleWorkspaceApi(
   return jsonResponse(404, { error: "Workspace endpoint unavailable" });
 }
 
+const ERP_DATASETS = {
+  products: {
+    permission: "products",
+    columns: [
+      { key: "productNumber", label: "รหัสสินค้า" },
+      { key: "productName", label: "ชื่อสินค้า" },
+    ],
+  },
+  customers: {
+    permission: "customers",
+    columns: [
+      { key: "customerAccount", label: "รหัสลูกค้า" },
+      { key: "customerName", label: "ชื่อลูกค้า" },
+    ],
+  },
+  stock: {
+    permission: "erp_documents",
+    columns: [
+      { key: "itemNumber", label: "รหัสสินค้า" },
+      { key: "onHandQuantity", label: "จำนวนคงเหลือทางกายภาพ" },
+    ],
+  },
+} satisfies Record<
+  ErpDataset,
+  { permission: string; columns: { key: string; label: string }[] }
+>;
+
+async function erpReadGrants(
+  env: WorkerEnv,
+  role: string,
+): Promise<Set<string>> {
+  const { results } = await env.DB.prepare(
+    `SELECT DISTINCT json_extract(p.value, '$.resource') AS resource
+     FROM crm_collections c, json_each(c.body) p
+     WHERE c.name = 'role_permissions'
+       AND json_extract(p.value, '$.role_key') = ?
+       AND json_extract(p.value, '$.action') = 'read'
+       AND json_extract(p.value, '$.scope') = 'all'`,
+  )
+    .bind(role)
+    .all<{ resource: string }>();
+  return new Set(results.map((row) => row.resource));
+}
+
+async function handleErpApi(
+  request: Request,
+  url: URL,
+  env: WorkerEnv,
+  account: AccountRow | null,
+  sessionHash: string | null,
+  ctx: ExecutionContext,
+): Promise<Response> {
+  if (!account || !sessionHash) {
+    return jsonResponse(401, {
+      code: "crm_auth_required",
+      error: "กรุณาเข้าสู่ระบบ CRM",
+    });
+  }
+  if (!Object.is(env.ERP_READ_ENABLED, true)) {
+    return jsonResponse(404, {
+      code: "erp_disabled",
+      error: "ERP integration is temporarily disabled.",
+    });
+  }
+  const action = url.pathname.slice("/api/erp/".length);
+  if (request.method !== "GET" || (action !== "status" && action !== "read")) {
+    return jsonResponse(404, { error: "Unknown ERP operation" });
+  }
+  const grants =
+    account.role_key === "super_admin"
+      ? null
+      : await erpReadGrants(env, account.role_key);
+  if (grants && !grants.has("erp_integration")) {
+    return jsonResponse(403, {
+      code: "crm_erp_read_denied",
+      error: "บทบาท CRM ของคุณยังไม่มีสิทธิ์อ่าน ERP",
+    });
+  }
+  if (action === "status") {
+    return jsonResponse(200, {
+      configured: erpServiceConfigured(env),
+      mode: "application",
+    });
+  }
+  const domain = url.searchParams.get("domain");
+  if (domain !== "products" && domain !== "customers" && domain !== "stock") {
+    return jsonResponse(400, { error: "Unknown ERP dataset" });
+  }
+  if (grants && !grants.has(ERP_DATASETS[domain].permission)) {
+    return jsonResponse(403, {
+      code: "crm_erp_read_denied",
+      error: "บทบาท CRM ของคุณยังไม่มีสิทธิ์อ่านข้อมูลชุดนี้",
+    });
+  }
+  const read = async (token: string) =>
+    readErpOData(
+      token,
+      domain,
+      25,
+      url.searchParams.get("after") ?? undefined,
+      request.signal,
+    );
+  try {
+    let token = await getErpServiceToken(env, ctx);
+    let result: Awaited<ReturnType<typeof read>>;
+    try {
+      result = await read(token);
+    } catch (error) {
+      if (!(error instanceof ErpMcpError) || error.status !== 401) throw error;
+      invalidateErpServiceToken(env, token);
+      token = await getErpServiceToken(env, ctx);
+      result = await read(token);
+    }
+    console.log(
+      JSON.stringify({
+        event: "erp_service_read",
+        domain,
+        status: 200,
+        rowCount: result.rows.length,
+      }),
+    );
+    return jsonResponse(200, {
+      ...result,
+      readAt: new Date().toISOString(),
+      columns: ERP_DATASETS[domain].columns,
+    });
+  } catch (error) {
+    if (error instanceof ErpMcpError || error instanceof ErpServiceAuthError) {
+      const denied = error instanceof ErpMcpError && error.status === 401;
+      const status = denied ? 403 : error.status;
+      const code = denied ? "erp_service_identity_rejected" : error.code;
+      console.warn(
+        JSON.stringify({
+          event: "erp_service_read",
+          domain,
+          status,
+          code,
+          ...(denied ? { upstreamStatus: 401 } : {}),
+        }),
+      );
+      return jsonResponse(status, {
+        code,
+        error: denied
+          ? "ERP rejected the CRM service identity. Verify the client ID and the mapped service user in ERP."
+          : error.message,
+      });
+    }
+    return jsonResponse(502, {
+      error: "ERP did not complete the read request",
+    });
+  }
+}
+
 export default {
   async fetch(
     request: Request,
@@ -1293,6 +1457,10 @@ export default {
           tokenHash,
           cookieName,
         );
+      }
+
+      if (url.pathname === "/api/erp" || url.pathname.startsWith("/api/erp/")) {
+        return await handleErpApi(request, url, env, account, tokenHash, ctx);
       }
 
       if (url.pathname.startsWith("/api/media/")) {

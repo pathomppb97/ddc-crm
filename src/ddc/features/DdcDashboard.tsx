@@ -1,7 +1,7 @@
 import { DesignSlots } from "@/ddc/pages/pageDesign";
-import { ERP_ENABLED } from "../featureFlags";
+import { ERP_ENABLED, ERP_READ_ENABLED } from "../featureFlags";
 import { useEffect, useMemo, useState } from "react";
-import { useGetList, useTranslate } from "ra-core";
+import { CanAccess, useGetList, useTranslate } from "ra-core";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { ResponsiveBar } from "@nivo/bar";
@@ -522,6 +522,16 @@ export const DdcDashboard = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {ERP_READ_ENABLED && (
+            <CanAccess resource="erp_integration" action="list">
+              <Link
+                to="/erp-integration"
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {locale === "th" ? "แดชบอร์ด ERP สด" : "ERP live dashboard"}
+              </Link>
+            </CanAccess>
+          )}
           <Button
             type="button"
             variant="outline"

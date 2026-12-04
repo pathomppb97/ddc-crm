@@ -52,7 +52,6 @@ import { PartCatalogPage } from "@/ddc/features/field/PartCatalogPage";
 import { WorkspacePageView } from "@/ddc/pages/WorkspacePageView";
 import { ActivityCalendar } from "@/ddc/features/ActivityCalendar";
 import { ErpAdminPage } from "@/ddc/features/ErpAdminPage";
-import { ERP_ENABLED } from "@/ddc/featureFlags";
 import { PermissionsPage } from "@/ddc/features/PermissionsPage";
 import { LanAccountsPage } from "@/ddc/features/LanAccountsPage";
 import { lanAccountsEnabled } from "@/ddc/providers/lanAuth";
@@ -276,9 +275,7 @@ const DesktopAdmin = (
         <Route path={ImportPage.path} element={<ImportPage />} />
         <Route path={ChangelogPage.path} element={<ChangelogPage />} />
         <Route path={ActivityCalendar.path} element={<ActivityCalendar />} />
-        {ERP_ENABLED && (
-          <Route path={ErpAdminPage.path} element={<ErpAdminPage />} />
-        )}
+        <Route path={ErpAdminPage.path + "/*"} element={<ErpAdminPage />} />
         <Route path={PermissionsPage.path} element={<PermissionsPage />} />
       </CustomRoutes>
       <Resource name="deals" {...deals} />

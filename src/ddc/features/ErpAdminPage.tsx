@@ -8,7 +8,7 @@ import {
   useUpdate,
   type RaRecord,
 } from "ra-core";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { AlertTriangle, PlugZap, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DesignSlots } from "../pages/pageDesign";
 import { useDdcLocale } from "../ui/labels";
 import { errorMessage, useDdcDataProvider } from "./useDdcDataProvider";
+import { ErpReadPage } from "./ErpReadPage";
+import { ERP_ENABLED, ERP_READ_ENABLED } from "../featureFlags";
 
 const formatDate = (value: string | null | undefined, locale: string) =>
   value
@@ -28,7 +30,7 @@ const formatDate = (value: string | null | undefined, locale: string) =>
  * Real ERP connectivity cannot be switched on from here: it requires a recorded
  * approval in the database and server side credentials.
  */
-export const ErpAdminPage = () => {
+const ErpConnectorAdminPage = () => {
   const translate = useTranslate();
   const locale = useDdcLocale();
   const notify = useNotify();
@@ -473,5 +475,15 @@ export const ErpAdminPage = () => {
     </div>
   );
 };
+
+export const ErpAdminPage = () =>
+  ERP_READ_ENABLED || ERP_ENABLED ? (
+    <>
+      {ERP_READ_ENABLED && <ErpReadPage />}
+      {ERP_ENABLED && <ErpConnectorAdminPage />}
+    </>
+  ) : (
+    <Navigate to="/" replace />
+  );
 
 ErpAdminPage.path = "/erp-integration";
