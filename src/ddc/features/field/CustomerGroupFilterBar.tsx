@@ -1,140 +1,152 @@
-import { useListContext } from "ra-core";
+import { customerHeading } from "../../ui/labels";
+import { useCanAccess, useListContext } from "ra-core";
 import { Link } from "react-router";
-import { MapPin, Phone, Plus } from "lucide-react";
+import { ChevronRight, MapPin, Phone, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toTelHref } from "../../domain/fieldSales";
 import { useDdcLocale } from "../../ui/labels";
 import {
   CustomerGroupBadge,
   CustomerGroupIcon,
   useCustomerGroupOptions,
 } from "./CustomerGroupBadge";
+import "./field-workspace.css";
 
-/**
- * 1-tap 5-Group filter chips for the Customers list + responsive Mobile touch cards
- * above the desktop DataTable so sales reps can browse customers cleanly on phones.
- */
 export const CustomerGroupFilterBar = () => {
-  const locale = useDdcLocale();
+  const th = useDdcLocale() === "th";
   const { data = [], filterValues, setFilters } = useListContext();
   const { groups, resolveForCompany } = useCustomerGroupOptions();
-
-  const activeGroupId =
-    filterValues?.customer_group_id != null
-      ? String(filterValues.customer_group_id)
-      : "all";
-
+  const { canAccess: canVisit } = useCanAccess({
+    resource: "activities",
+    action: "create",
+  });
+  const activeGroupId = String(filterValues?.customer_group_id ?? "all");
   const selectGroup = (optionId: number | string | null) => {
     const next = { ...filterValues };
     if (optionId == null) delete next.customer_group_id;
     else next.customer_group_id = optionId;
     setFilters(next, undefined);
   };
-
   return (
-    <div className="mb-3 space-y-3">
-      {/* 5 Customer Group Quick Filter Chips (Desktop & Mobile) */}
-      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 max-w-full flex-wrap gap-1.5 pb-0.5">
+    <div className="field-customer field-group-filter">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div
+          className="field-chips min-w-0 max-w-full"
+          role="group"
+          aria-label={th ? "กรองกลุ่มลูกค้า" : "Customer group filter"}
+        >
           <button
             type="button"
             onClick={() => selectGroup(null)}
             data-active={activeGroupId === "all"}
+            aria-pressed={activeGroupId === "all"}
             className="ddc-chip"
           >
-            {locale === "th" ? "ทุกกลุ่มลูกค้า" : "All groups"}
+            {th ? "ทุกกลุ่มลูกค้า" : "All groups"}
           </button>
-          {groups.map((g) => {
+          {groups.map((group) => {
             const active =
-              g.optionId != null && activeGroupId === String(g.optionId);
+              group.optionId != null &&
+              activeGroupId === String(group.optionId);
             return (
               <button
-                key={g.code}
+                key={group.code}
                 type="button"
-                disabled={g.optionId == null}
-                onClick={() => selectGroup(g.optionId)}
+                disabled={group.optionId == null}
+                onClick={() => selectGroup(group.optionId)}
                 data-active={active}
+                aria-pressed={active}
                 className="ddc-chip"
               >
-                <CustomerGroupIcon code={g.code} className="size-3.5" />
-                <span>
-                  {g.order}. {locale === "en" ? g.labelEn : g.labelTh}
-                </span>
+                <CustomerGroupIcon code={group.code} />
+                {th ? group.labelTh : group.labelEn}
               </button>
             );
           })}
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          nativeButton={false}
-          className="shrink-0"
-          render={<Link to="/field-visit" />}
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          {locale === "th" ? "บันทึกเข้าพบลูกค้า" : "Log visit"}
-        </Button>
+        {canVisit && (
+          <Button
+            size="sm"
+            variant="outline"
+            nativeButton={false}
+            className="shrink-0"
+            render={<Link to="/field-visit" />}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            {th ? "บันทึกเข้าพบลูกค้า" : "Log visit"}
+          </Button>
+        )}
       </div>
-
-      {/* Mobile Touch Cards (hidden on md+ where DataTable shines) */}
-      <div className="space-y-2 md:hidden">
+      <ul className="customer-mobile-cards space-y-3 md:hidden">
         {data.map((company) => {
-          const groupRes = resolveForCompany(company);
+          const { group, inferred } = resolveForCompany(company);
+          const phone = company.phone_number && toTelHref(company.phone_number);
+          const city = [company.city, company.province]
+            .filter((v) => v && !/^unknown$/i.test(String(v)))
+            .join(" · ");
+          const title = customerHeading(company.name, th ? "th" : "en");
+          const id = encodeURIComponent(company.id);
           return (
-            <div
-              key={String(company.id)}
-              className="rounded-xl border bg-card p-3.5 shadow-xs space-y-2"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <Link
-                  to={`/companies/${company.id}/show`}
-                  className="min-w-0 flex-1"
-                >
-                  <div className="text-xs font-mono text-muted-foreground">
-                    {company.customer_code || `#${company.id}`}
-                  </div>
-                  <div className="truncate text-sm font-bold">
-                    {company.name}
-                  </div>
-                </Link>
-                {groupRes.group && (
-                  <CustomerGroupBadge
-                    code={groupRes.group.code}
-                    inferred={groupRes.inferred}
-                  />
-                )}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
-                <div className="flex flex-wrap items-center gap-3">
-                  {(company.city || company.province) && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="size-3" />
-                      {[company.city, company.province]
-                        .filter(Boolean)
-                        .join(", ")}
+            <li key={company.id}>
+              <Link
+                to={`/companies/${id}/show`}
+                className="flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm text-muted-foreground">
+                      {company.customer_code || `#${company.id}`}
                     </span>
-                  )}
-                  {company.phone_number && (
-                    <span className="inline-flex items-center gap-1">
-                      <Phone className="size-3" />
-                      {company.phone_number}
-                    </span>
+                    {group && (
+                      <CustomerGroupBadge
+                        code={group.code}
+                        inferred={inferred}
+                      />
+                    )}
+                  </div>
+                  <div className="text-lg font-semibold">{title}</div>
+                  {city && (
+                    <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                      <MapPin className="size-4 shrink-0" aria-hidden="true" />
+                      {city}
+                    </div>
                   )}
                 </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  nativeButton={false}
-                  className="h-8 text-xs"
-                  render={<Link to={`/field-visit?companyId=${company.id}`} />}
-                >
-                  <Plus className="size-3.5" />
-                  {locale === "th" ? "พบลูกค้า" : "Visit"}
-                </Button>
-              </div>
-            </div>
+                <ChevronRight
+                  className="size-5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              </Link>
+              {(phone || canVisit) && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                  {phone && (
+                    <a
+                      href={phone}
+                      className="field-visit-link"
+                      aria-label={`${th ? "โทรหา" : "Call"} ${title} ${company.phone_number}`}
+                    >
+                      <Phone className="size-4" aria-hidden="true" />
+                      {company.phone_number}
+                    </a>
+                  )}
+                  {canVisit && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      nativeButton={false}
+                      render={<Link to={`/field-visit?companyId=${id}`} />}
+                      aria-label={`${th ? "บันทึกเข้าพบ" : "Log visit for"} ${title}`}
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                      {th ? "บันทึกเข้าพบ" : "Log visit"}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 };

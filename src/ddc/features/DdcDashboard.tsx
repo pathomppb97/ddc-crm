@@ -1,7 +1,14 @@
 import { DesignSlots } from "@/ddc/pages/pageDesign";
 import { ERP_ENABLED, ERP_READ_ENABLED } from "../featureFlags";
-import { useEffect, useMemo, useState } from "react";
-import { CanAccess, useGetList, useTranslate } from "ra-core";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { bangkokToday } from "../domain/bangkokDay";
+import {
+  CanAccess,
+  useCanAccess,
+  useGetIdentity,
+  useGetList,
+  useTranslate,
+} from "ra-core";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { ResponsiveBar } from "@nivo/bar";
@@ -10,13 +17,18 @@ import {
   FileSpreadsheet,
   Package,
   Plus,
-  RotateCcw,
-  SlidersHorizontal,
+  type LucideIcon,
+  ArrowUpRight,
+  CalendarCheck,
+  ShoppingBag,
+  Wallet,
+  Users,
   Tractor,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DashboardFilters, DashboardOrderStatus } from "./DashboardOverview";
+import "./dashboard.css";
 import {
   computeKpis,
   type KpiFilters,
@@ -29,6 +41,27 @@ import {
 } from "./field/CustomerGroupBadge";
 import { downloadXlsx } from "./spreadsheet";
 import { useDdcDataProvider } from "./useDdcDataProvider";
+import { remoteWorkspaceEnabled } from "../providers/remoteWorkspace";
+import { DashboardEvidence } from "./DashboardEvidence";
+import { DashboardHistory } from "./DashboardHistory";
+import {
+  DashboardSalesTrend,
+  type SalesTrendMeasure,
+} from "./DashboardSalesTrend";
+import {
+  DashboardProductDemand,
+  type DemandSource,
+} from "./DashboardProductDemand";
+import {
+  buildDashboardSalesTrend,
+  dashboardSalesExport,
+} from "../domain/dashboardSalesTrend";
+import { filterProductDemand } from "../domain/dashboardProductDemand";
+import {
+  EvidenceAccessError,
+  useDashboardEvidence,
+} from "../providers/useDashboardEvidence";
+import { useDashboardHistory } from "../providers/useDashboardHistory";
 
 const FILTER_KEYS = [
   "from",
@@ -54,8 +87,11 @@ const ADVANCED_FILTER_KEYS = [
   "categoryId",
 ] as const;
 
-const startOfYear = () => `${new Date().getFullYear()}-01-01`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = bangkokToday;
+const startOfYear = () => `${today().slice(0, 4)}-01-01`;
+const recordFilter = (ids: (number | string)[]) => ({
+  "id@in": `(${ids.join(",")})`,
+});
 
 const listLink = (resource: string, filter: Record<string, unknown>) =>
   `/${resource}?filter=${encodeURIComponent(JSON.stringify(filter))}&displayedFilters=%7B%7D&page=1`;
@@ -109,21 +145,31 @@ const KpiTile = ({
   value,
   hint,
   to,
+  onClick,
   alert = false,
+  icon: Icon,
 }: {
   label: string;
   value: string;
-  hint?: string;
+  hint?: ReactNode;
   to?: string;
+  onClick?: () => void;
   alert?: boolean;
+  icon?: LucideIcon;
 }) => {
   const className = `ddc-kpi-tile ${alert ? "ddc-kpi-tile--alert" : ""}`;
   const inner = (
     <>
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="sales-kpi-label">
+        {Icon && <Icon className="sales-kpi-icon" aria-hidden="true" />}
+        {label}
+        {(to || onClick) && (
+          <ArrowUpRight className="sales-kpi-link" aria-hidden="true" />
+        )}
+      </span>
       <span className="ddc-kpi-tile__value">{value}</span>
       {hint ? (
-        <span className="truncate text-xs text-muted-foreground">{hint}</span>
+        <span className="text-xs text-muted-foreground">{hint}</span>
       ) : (
         <span
           className="text-xs text-transparent select-none"
@@ -138,40 +184,18 @@ const KpiTile = ({
     <Link to={to} className={className}>
       {inner}
     </Link>
+  ) : onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`${className} text-start hover:border-primary`}
+    >
+      {inner}
+    </button>
   ) : (
     <div className={className}>{inner}</div>
   );
 };
-
-const FilterSelect = ({
-  label,
-  value,
-  onChange,
-  options,
-  emptyLabel,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: Array<{ id: unknown; name: string }>;
-  emptyLabel: string;
-}) => (
-  <label className="flex min-w-0 flex-col gap-1.5 text-xs">
-    <span className="font-medium text-muted-foreground">{label}</span>
-    <select
-      className="ddc-select"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      <option value="">{emptyLabel}</option>
-      {options.map((option) => (
-        <option key={String(option.id)} value={String(option.id)}>
-          {option.name}
-        </option>
-      ))}
-    </select>
-  </label>
-);
 
 const useOptions = (resource: string, filter: Record<string, unknown> = {}) => {
   const localizedName = useLocalizedName();
@@ -194,7 +218,20 @@ export const DdcDashboard = () => {
   const dataProvider = useDdcDataProvider();
   const chartTokens = useChartThemeTokens();
   const [params, setParams] = useSearchParams();
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedDemand, setSelectedDemand] = useState<DemandSource | null>(
+    null,
+  );
+  const [selectedMeasure, setSelectedMeasure] =
+    useState<SalesTrendMeasure | null>(null);
+  const t = (thai: string, english: string) =>
+    locale === "th" ? thai : english;
+  const history = useDashboardHistory(remoteWorkspaceEnabled);
+  const evidence = useDashboardEvidence(remoteWorkspaceEnabled);
+  const { identity } = useGetIdentity();
+  const { canAccess: canReadInterests } = useCanAccess({
+    resource: "company_product_interests",
+    action: "list",
+  });
 
   const rawFrom = params.get("from") || startOfYear();
   const rawTo = params.get("to") || today();
@@ -212,20 +249,6 @@ export const DdcDashboard = () => {
       to,
     };
   }, [params, rawFrom, rawTo, isDateRangeReversed]);
-
-  const activeAdvancedCount = useMemo(
-    () =>
-      ADVANCED_FILTER_KEYS.reduce(
-        (acc, key) => acc + (params.get(key) ? 1 : 0),
-        0,
-      ),
-    [params],
-  );
-
-  const hasAnyParamFilter = useMemo(
-    () => FILTER_KEYS.some((key) => Boolean(params.get(key))),
-    [params],
-  );
 
   const setFilter = (key: (typeof FILTER_KEYS)[number], value: string) => {
     const next = new URLSearchParams(params);
@@ -245,13 +268,82 @@ export const DdcDashboard = () => {
   };
 
   const { data, isPending, error } = useQuery({
-    queryKey: ["ddc", "dashboard"],
+    queryKey: ["ddc", "dashboard", identity?.id],
     queryFn: () => dataProvider.getDashboardData(),
+    enabled: !remoteWorkspaceEnabled || Boolean(identity),
   });
   const kpis = useMemo(
     () => (data ? computeKpis(data, filters, today()) : null),
     [data, filters],
   );
+  const customerFiltersActive = ADVANCED_FILTER_KEYS.some(
+    (key) =>
+      key !== "productFamilyId" && key !== "salesId" && Boolean(filters[key]),
+  );
+  const customerIds = useMemo(
+    () =>
+      data && customerFiltersActive
+        ? new Set(
+            computeKpis(
+              data,
+              { ...filters, productFamilyId: null, salesId: null },
+              today(),
+            ).records.companies.map(String),
+          )
+        : undefined,
+    [data, filters, customerFiltersActive],
+  );
+  const historyCompanyIds = useMemo(
+    () =>
+      data && filters.salesId
+        ? computeKpis(data, { ...filters, productFamilyId: null }, today())
+            .records.companies
+        : customerIds,
+    [data, filters, customerIds],
+  );
+  const historyModel = useMemo(
+    () =>
+      history.data && (data || !(customerFiltersActive || filters.salesId))
+        ? buildDashboardSalesTrend(history.data, filters, historyCompanyIds)
+        : null,
+    [history.data, filters, historyCompanyIds, data, customerFiltersActive],
+  );
+  const lineTotals =
+    historyModel?.totals.lineOrders != null ? historyModel.totals : null;
+  const billingDates = historyModel?.coverage.invoices;
+  const billWindow = billingDates
+    ? t("ช่วงเอกสารบิล", "Billing records") +
+      " " +
+      billingDates.from +
+      " – " +
+      billingDates.to
+    : t("ยังไม่ทราบช่วงเอกสารบิล", "Billing dates unknown");
+  const demand = useMemo(
+    () =>
+      filterProductDemand(
+        customerFiltersActive && !customerIds
+          ? undefined
+          : evidence.data?.productDemand,
+        filters,
+        customerIds,
+      ),
+    [evidence.data, filters, customerIds, customerFiltersActive],
+  );
+  const canRead = (key: string) =>
+    !remoteWorkspaceEnabled ||
+    Boolean(
+      evidence.data?.sources.some(
+        (source) => source.key === key && source.count !== null,
+      ),
+    );
+  const demandStatus = evidence.isError
+    ? evidence.error instanceof EvidenceAccessError &&
+      evidence.error.status === 403
+      ? "denied"
+      : "error"
+    : evidence.isPending
+      ? "loading"
+      : "ready";
 
   const businessModels = useOptions("business_models");
   const territories = useOptions("territories");
@@ -264,148 +356,85 @@ export const DdcDashboard = () => {
     category: "customer_category",
   });
   const families = useOptions("product_hierarchy_nodes", { level: "family" });
-  const { groups: customerGroups, resolveForCompany } =
-    useCustomerGroupOptions();
-  const { data: allCompanies = [] } = useGetList("companies", {
-    pagination: { page: 1, perPage: 2000 },
+  const groups = [
+    ["businessModelId", "business_model", businessModels],
+    ["productFamilyId", "product_family", families],
+    ["territoryId", "territory", territories],
+    ["salesChannelId", "sales_channel", channels],
+    ["salesId", "salesperson", sales],
+    ["lifecycleStatusId", "customer_status", lifecycle],
+    ["categoryId", "customer_category", categories],
+  ] as const;
+  const {
+    groups: customerGroups,
+    byId: groupById,
+    isPending: groupsPending,
+  } = useCustomerGroupOptions();
+  const {
+    data: allCompanies = [],
+    isPending: companiesPending,
+    error: companiesError,
+  } = useGetList("companies", {
+    pagination: { page: 1, perPage: 100_000 },
     sort: { field: "id", order: "ASC" },
   });
 
-  const companyFilter = useMemo(() => {
-    const f: Record<string, unknown> = {};
-    if (filters.businessModelId) f.business_model_id = filters.businessModelId;
-    if (filters.salesChannelId) f.sales_channel_id = filters.salesChannelId;
-    if (filters.territoryId) f.territory_id = filters.territoryId;
-    if (filters.country) f.country = filters.country;
-    if (filters.salesId) f.sales_id = filters.salesId;
-    if (filters.lifecycleStatusId)
-      f.lifecycle_status_id = filters.lifecycleStatusId;
-    if (filters.categoryId) f.category_id = filters.categoryId;
-    return f;
-  }, [filters]);
-
-  const hasCompanyFilter = Object.keys(companyFilter).length > 0;
-
-  const filteredCompanyIds = useMemo(() => {
-    if (!hasCompanyFilter) return null;
-    return allCompanies
-      .filter((c) => {
-        if (
-          filters.businessModelId &&
-          String(c.business_model_id ?? "") !== String(filters.businessModelId)
-        )
-          return false;
-        if (
-          filters.salesChannelId &&
-          String(c.sales_channel_id ?? "") !== String(filters.salesChannelId)
-        )
-          return false;
-        if (
-          filters.territoryId &&
-          String(c.territory_id ?? "") !== String(filters.territoryId)
-        )
-          return false;
-        if (
-          filters.country &&
-          String(c.country ?? "").toLowerCase() !==
-            String(filters.country).toLowerCase()
-        )
-          return false;
-        if (
-          filters.salesId &&
-          String(c.sales_id ?? "") !== String(filters.salesId)
-        )
-          return false;
-        if (
-          filters.lifecycleStatusId &&
-          String(c.lifecycle_status_id ?? "") !==
-            String(filters.lifecycleStatusId)
-        )
-          return false;
-        if (
-          filters.categoryId &&
-          String(c.category_id ?? "") !== String(filters.categoryId)
-        )
-          return false;
-        return true;
-      })
-      .map((c) => String(c.id));
-  }, [allCompanies, filters, hasCompanyFilter]);
-
-  const dealsFilter: Record<string, unknown> = {
-    ...(filters.salesId ? { sales_id: filters.salesId } : {}),
-    ...(filteredCompanyIds !== null
-      ? filteredCompanyIds.length > 0
-        ? { "company_id@in": `(${filteredCompanyIds.join(",")})` }
-        : { company_id: "__none__" }
-      : {}),
-  };
-
-  const periodFilter = (
-    dateField: string,
-    extra: Record<string, unknown> = {},
-  ): Record<string, unknown> => ({
-    ...extra,
-    ...(filters.from ? { [`${dateField}@gte`]: filters.from } : {}),
-    ...(filters.to
-      ? { [`${dateField}@lte`]: `${filters.to}T23:59:59.999Z` }
-      : {}),
-    ...(filters.salesId ? { sales_id: filters.salesId } : {}),
-    ...(filteredCompanyIds !== null
-      ? filteredCompanyIds.length > 0
-        ? { "company_id@in": `(${filteredCompanyIds.join(",")})` }
-        : { company_id: "__none__" }
-      : {}),
-  });
   const { data: allCapacities = [] } = useGetList(
     "customer_capacity_profiles",
     {
-      pagination: { page: 1, perPage: 1000 },
+      pagination: { page: 1, perPage: 100_000 },
       sort: { field: "updated_at", order: "DESC" },
     },
   );
   const { data: allActivityProducts = [] } = useGetList("activity_products", {
-    pagination: { page: 1, perPage: 2000 },
+    pagination: { page: 1, perPage: 100_000 },
     sort: { field: "id", order: "DESC" },
   });
 
   const fieldSummary = useMemo(() => {
     const groupCounts = new Map<string, number>();
-    for (const c of allCompanies) {
-      const code = resolveForCompany(c).group?.code;
-      if (code) groupCounts.set(code, (groupCounts.get(code) ?? 0) + 1);
+    const ungrouped: (string | number)[] = [];
+    for (const company of allCompanies) {
+      const group = groupById.get(String(company.customer_group_id));
+      if (group)
+        groupCounts.set(group.code, (groupCounts.get(group.code) ?? 0) + 1);
+      else ungrouped.push(company.id);
     }
-    const latestCapByCompany = new Map<
-      string,
-      (typeof allCapacities)[number]
-    >();
-    for (const cap of allCapacities) {
-      const cid = String(cap.company_id);
-      if (!latestCapByCompany.has(cid)) latestCapByCompany.set(cid, cap);
+    const latest = new Map<string, (typeof allCapacities)[number]>();
+    for (const profile of allCapacities) {
+      if (profile.company_id == null) continue;
+      const id = String(profile.company_id);
+      if (!latest.has(id)) latest.set(id, profile);
     }
-    let totalVehicles = 0;
-    let totalTons = 0;
-    for (const cap of latestCapByCompany.values()) {
-      totalVehicles += Number(cap.total_vehicles ?? 0);
-      totalTons += Number(cap.total_tons_per_season ?? 0);
+    function quantity(value: unknown) {
+      if (value == null || String(value).trim() === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) && number >= 0 ? number : null;
     }
-    const totalRequestedParts = allActivityProducts.reduce(
-      (sum, row) => sum + Number(row.quantity ?? 0),
-      0,
-    );
-    const totalGroupedCustomers = Array.from(groupCounts.values()).reduce(
-      (sum, n) => sum + n,
-      0,
-    );
+    function sumProfiles(field: string) {
+      const numbers = [...latest.values()]
+        .map((row) => quantity(row[field]))
+        .filter((value) => value !== null);
+      return numbers.length
+        ? numbers.reduce((sum, value) => sum + value, 0)
+        : null;
+    }
+    const demandByUnit = new Map<string, number>();
+    for (const item of allActivityProducts) {
+      const number = quantity(item.quantity);
+      if (number === null) continue;
+      const unit = String(item.uom ?? "").trim();
+      demandByUnit.set(unit, (demandByUnit.get(unit) ?? 0) + number);
+    }
     return {
       groupCounts,
-      totalVehicles,
-      totalTons,
-      verifiedCapacityCompanies: latestCapByCompany.size,
-      totalRequestedParts,
-      totalGroupedCustomers,
+      ungrouped,
+      totalGroupedCustomers: allCompanies.length - ungrouped.length,
+      totalVehicles: sumProfiles("total_vehicles"),
+      totalTons: sumProfiles("total_tons_per_season"),
+      demandByUnit,
     };
-  }, [allCompanies, allCapacities, allActivityProducts, resolveForCompany]);
+  }, [allCompanies, allCapacities, allActivityProducts, groupById]);
 
   const familyName = (id: unknown) =>
     families.find((f) => String(f.id) === String(id))?.name ?? String(id);
@@ -417,27 +446,64 @@ export const DdcDashboard = () => {
       ? entries
           .map(([currency, amount]) => formatMoney(amount, locale, currency))
           .join(" / ")
-      : formatMoney(0, locale);
+      : t("ยังไม่มีมูลค่าที่บันทึก", "No recorded amount");
   };
   const percent = (value: number | null) =>
     value === null
-      ? "N/A"
+      ? t("ยังไม่มีรายการสำหรับคำนวณอัตรา", "No eligible denominator")
       : `${value.toLocaleString(locale === "th" ? "th-TH" : "en-US")}%`;
   const count = (value: number) =>
     value.toLocaleString(locale === "th" ? "th-TH" : "en-US");
 
-  const emptyOptionLabel = locale === "th" ? "ทั้งหมด" : "All";
+  const scopePeriod = `${filters.from} – ${filters.to}`;
+  const scrollTo = (id: string) => {
+    const target = document.getElementById(id);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
+  };
+  const showSales = (measure: SalesTrendMeasure) => {
+    setSelectedMeasure(measure);
+    scrollTo("dashboard-monthly-sales");
+  };
+  const showDemand = (source: DemandSource) => {
+    setSelectedDemand(source);
+    scrollTo("dashboard-product-demand");
+  };
 
-  if (error) {
-    return (
-      <div className="py-6">
-        <div role="alert" className="ddc-banner-error rounded-lg p-4 text-sm">
-          {String(error)}
-        </div>
-      </div>
-    );
-  }
-
+  const metricSources: Record<string, string> = {
+    customers: "companies",
+    active_customers: "companies",
+    new_customers: "companies",
+    new_leads: "leads",
+    open_opportunities: "deals",
+    estimated_pipeline: "deals",
+    weighted_pipeline: "deals",
+    win_rate: "deals",
+    quoted_value: "quotations",
+    quotation_conversion: "quotations",
+    customer_visits: "activities",
+  };
+  const readableOverdue = kpis
+    ? ([
+        ["action_items", kpis.records.overdueActions],
+        ["leads", kpis.records.overdueLeads],
+        ["deals", kpis.records.overdueDeals],
+      ] as const)
+    : [];
+  const overdueCount = readableOverdue.reduce(
+    (sum, [resource, ids]) => sum + (canRead(resource) ? ids.length : 0),
+    0,
+  );
+  const trendSeries = (["leads", "opportunities", "won"] as const).filter(
+    (key) => canRead(key === "leads" ? "leads" : "deals"),
+  );
+  const hasPipelineData =
+    kpis &&
+    ((canRead("leads") && (kpis.newLeads > 0 || kpis.openLeads > 0)) ||
+      (canRead("deals") &&
+        (kpis.openOpportunities > 0 || kpis.winRate !== null)) ||
+      (canRead("quotations") && kpis.quotationsSent > 0) ||
+      overdueCount > 0);
   const rows = kpis
     ? [
         ["ddc.dashboard.customers", count(kpis.customers)],
@@ -454,22 +520,144 @@ export const DdcDashboard = () => {
         ],
         ["ddc.dashboard.win_rate", percent(kpis.winRate)],
         ["ddc.dashboard.customer_visits", count(kpis.customerVisits)],
-        ["ddc.dashboard.overdue", count(kpis.overdueFollowUps)],
+        ["ddc.dashboard.overdue", count(overdueCount)],
         ["ddc.dashboard.confirmed_orders", money(kpis.confirmedOrders)],
         ["ddc.dashboard.invoiced_revenue", money(kpis.invoicedRevenue)],
         ["ddc.dashboard.collected_revenue", money(kpis.collectedRevenue)],
         ["ddc.dashboard.retention", percent(kpis.customerRetentionRate)],
-      ].filter(
-        ([key]) =>
-          ERP_ENABLED ||
-          ![
-            "ddc.dashboard.confirmed_orders",
-            "ddc.dashboard.invoiced_revenue",
-            "ddc.dashboard.collected_revenue",
-            "ddc.dashboard.retention",
-          ].includes(key),
-      )
+      ]
+        .filter(
+          ([key]) =>
+            ERP_ENABLED ||
+            ![
+              "ddc.dashboard.confirmed_orders",
+              "ddc.dashboard.invoiced_revenue",
+              "ddc.dashboard.collected_revenue",
+              "ddc.dashboard.retention",
+            ].includes(key),
+        )
+        .filter(([key]) => {
+          const metric = key.replace("ddc.dashboard.", "");
+          return metric === "overdue"
+            ? readableOverdue.some(([resource]) => canRead(resource))
+            : !metricSources[metric] || canRead(metricSources[metric]);
+        })
     : [];
+
+  const exportSummary = () => {
+    const columns = [
+      { key: "metric", header: translate("ddc.dashboard.metric") },
+      { key: "value", header: translate("ddc.dashboard.value") },
+      { key: "unit", header: t("หน่วย", "Unit") },
+      { key: "period", header: t("ช่วงข้อมูล", "Period") },
+      { key: "coverage", header: t("ขอบเขตข้อมูล", "Coverage") },
+    ];
+    const exportRows: Record<string, unknown>[] = [
+      { metric: translate("ddc.dashboard.period"), value: scopePeriod },
+    ];
+    for (const [key, label, options] of groups) {
+      if (filters[key])
+        exportRows.push({
+          metric: translate("ddc.dashboard." + label),
+          value:
+            options.find((o) => String(o.id) === String(filters[key]))?.name ??
+            String(filters[key]),
+        });
+    }
+    if (filters.country)
+      exportRows.push({
+        metric: translate("ddc.dashboard.country"),
+        value: filters.country,
+      });
+    if (historyModel) {
+      exportRows.push({
+        metric: t("วันที่ข้อมูลเอกสาร", "Document snapshot date"),
+        value: historyModel.asOf,
+      });
+      if (historyModel.access.invoices)
+        exportRows.push({
+          metric: t("ช่วงเอกสารบิล", "Billing coverage"),
+          value: billingDates
+            ? billingDates.from + " – " + billingDates.to
+            : "—",
+        });
+      if (lineTotals)
+        exportRows.push({
+          metric: t(
+            "ทะเบียนออเดอร์ลูกค้าที่นำเข้า",
+            "Imported customer orders",
+          ),
+          value: t(
+            "ตามวันที่รับ รวมงานที่พักไว้ แยกจากยอดบิลและ SO",
+            "By order date, including holds, separate from billing and open SOs",
+          ),
+        });
+      for (const [source, scope] of Object.entries(historyModel.access)) {
+        if ((source === "orders" || source === "invoices") && scope)
+          exportRows.push({
+            metric:
+              source === "orders"
+                ? t(
+                    "ขอบเขตออเดอร์ลูกค้าและใบสั่งขาย",
+                    "Customer orders and open sales orders",
+                  )
+                : t("ขอบเขตใบแจ้งหนี้ที่อ่านได้", "Invoice access scope"),
+            value: scope,
+          });
+      }
+      exportRows.push(...dashboardSalesExport(historyModel, locale));
+    } else if (remoteWorkspaceEnabled) {
+      exportRows.push({
+        metric: t("สถานะเอกสารยอดขาย", "Sales document status"),
+        coverage:
+          history.data === null
+            ? t("ไม่มีสิทธิ์", "No access")
+            : t("ไม่สามารถอ่านข้อมูล", "Unavailable"),
+      });
+    }
+    if (demand.visitParts !== null) {
+      const caption = t(
+        "ตามวันที่เยี่ยมและตัวกรอง",
+        "Visit dates and selected filters",
+      );
+      exportRows.push({
+        metric: t("รายการความต้องการจากการเยี่ยม", "Visit demand lines"),
+        value: demand.visitParts.length,
+        unit: t("รายการ", "lines"),
+        period: scopePeriod,
+        coverage: caption,
+      });
+      for (const [unit, total] of demand.unitTotals)
+        exportRows.push({
+          metric: t(
+            "ปริมาณความต้องการจากการเยี่ยม",
+            "Quantity requested during visits",
+          ),
+          value: total,
+          unit,
+          period: scopePeriod,
+          coverage: caption,
+        });
+    }
+    if (demand.requirements !== null)
+      exportRows.push({
+        metric: t(
+          "ความต้องการจากแบบสำรวจลูกค้า",
+          "Customer survey requirements",
+        ),
+        value: demand.requirements.length,
+        unit: t("รายการ", "records"),
+        period: t("แบบสำรวจไม่มีวันที่", "Undated survey"),
+        coverage: t(
+          "ตามสิทธิ์และตัวกรองลูกค้าและสินค้า",
+          "Readable rows with customer and product filters",
+        ),
+      });
+    exportRows.push(
+      ...rows.map(([key, value]) => ({ metric: translate(key), value })),
+    );
+    return downloadXlsx(columns, exportRows, `ddc-dashboard-${today()}.xlsx`);
+  };
 
   const nivoTheme = {
     text: {
@@ -510,18 +698,15 @@ export const DdcDashboard = () => {
   };
 
   return (
-    <div className="ddc-dashboard flex flex-col gap-5 py-5">
-      {/* Page Title & Primary Action Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="ddc-dashboard sales-dashboard">
+      <header className="sales-header">
         <div className="min-w-0">
           <h1>{translate("ddc.dashboard.title")}</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-            {locale === "th"
-              ? `ช่วงข้อมูล ${filters.from} ถึง ${filters.to}`
-              : `Period ${filters.from} to ${filters.to}`}
+          <p>
+            {t("ภาพรวมยอดขายและการติดตามลูกค้า", "Sales and customer activity")}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="sales-actions">
           {ERP_READ_ENABLED && (
             <CanAccess resource="erp_integration" action="list">
               <Link
@@ -536,44 +721,653 @@ export const DdcDashboard = () => {
             type="button"
             variant="outline"
             size="default"
-            disabled={!kpis}
-            onClick={() =>
-              downloadXlsx(
-                [
-                  { key: "metric", header: translate("ddc.dashboard.metric") },
-                  { key: "value", header: translate("ddc.dashboard.value") },
-                ],
-                [
-                  {
-                    metric: translate("ddc.dashboard.period"),
-                    value: `${filters.from} to ${filters.to}`,
-                  },
-                  ...rows.map(([key, value]) => ({
-                    metric: translate(key),
-                    value,
-                  })),
-                ],
-                `ddc-dashboard-${today()}.xlsx`,
-              )
+            disabled={
+              (!kpis && !historyModel && !evidence.data) ||
+              (remoteWorkspaceEnabled &&
+                (history.isPending || evidence.isPending))
             }
+            onClick={() => void exportSummary()}
           >
             <FileSpreadsheet className="size-4" aria-hidden="true" />
-            {translate("ddc.import.export_excel")}
+            {locale === "th" ? "ส่งออก Excel" : "Export Excel"}
           </Button>
-          <Link
-            to="/field-visit"
-            className={buttonVariants({
-              variant: "default",
-              size: "default",
-              className: "font-semibold",
-            })}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            {translate("ddc.field.quick_visit")}
-          </Link>
+          <CanAccess resource="activities" action="create">
+            <Link
+              to="/field-visit"
+              className={buttonVariants({
+                variant: "default",
+                size: "default",
+                className: "font-semibold",
+              })}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {translate("ddc.field.quick_visit")}
+            </Link>
+          </CanAccess>
         </div>
-      </div>
+      </header>
+      {remoteWorkspaceEnabled &&
+        identity &&
+        evidence.data &&
+        !evidence.isError && <DashboardOrderStatus report={evidence.data} />}
+      <DashboardFilters
+        groups={groups}
+        params={params}
+        day={today()}
+        from={filters.from!}
+        to={filters.to!}
+        reversed={isDateRangeReversed}
+        onFilter={setFilter}
+        onRange={(from, to) => {
+          const next = new URLSearchParams(params);
+          next.set("from", from);
+          next.set("to", to);
+          setSelectedMeasure(null);
+          setSelectedDemand(null);
+          setParams(next, { replace: true });
+        }}
+        onClear={() => {
+          setSelectedMeasure(null);
+          setSelectedDemand(null);
+          setParams(new URLSearchParams(), { replace: true });
+        }}
+      />
+      {error && (
+        <p role="alert" className="ddc-banner-error rounded-lg p-3 text-sm">
+          {t(
+            "อ่านข้อมูล CRM สำหรับตัวกรองไม่สำเร็จ",
+            "CRM data for these filters could not be loaded",
+          )}
+        </p>
+      )}
+      {data?.truncated && (
+        <p className="ddc-banner-warning rounded-lg px-4 py-2.5 text-xs font-medium">
+          {translate("ddc.dashboard.truncated")}
+        </p>
+      )}
+      <DesignSlots page="dashboard">
+        <section
+          aria-label={t("ตัวชี้วัดตามตัวกรอง", "Filtered dashboard indicators")}
+          className="sales-indicators"
+        >
+          <div className="ddc-kpi-grid sales-main-kpis">
+            {lineTotals && (
+              <KpiTile
+                icon={ShoppingBag}
+                label={t("ออเดอร์ลูกค้า", "Customer orders")}
+                value={
+                  lineTotals.lineOrderCount === null
+                    ? "—"
+                    : count(lineTotals.lineOrderCount) +
+                      t(" ออเดอร์", " orders")
+                }
+                hint={
+                  lineTotals.lineUnresolved
+                    ? t(
+                        `ยืนยันได้ ${count(lineTotals.lineItemCount ?? 0)} รายการ · รอยืนยัน ${count(lineTotals.lineUnresolved)} รายการ`,
+                        `${count(lineTotals.lineItemCount ?? 0)} matched items · ${count(lineTotals.lineUnresolved)} unresolved`,
+                      )
+                    : t(
+                        `${count(lineTotals.lineItemCount ?? 0)} รายการ · ตามวันที่รับออเดอร์ใน CRM`,
+                        `${count(lineTotals.lineItemCount ?? 0)} items · CRM order dates`,
+                      )
+                }
+                onClick={() => {
+                  setSelectedDemand("line");
+                  showSales("line");
+                }}
+              />
+            )}
+            {historyModel && historyModel.access.invoices && (
+              <KpiTile
+                icon={Wallet}
+                label={t("ยอดออกบิลสุทธิก่อน VAT", "Net billed before VAT")}
+                value={
+                  historyModel.totals.netInvoicedExVat === null
+                    ? "—"
+                    : formatMoney(
+                        historyModel.totals.netInvoicedExVat,
+                        locale,
+                        "฿",
+                      )
+                }
+                hint={
+                  historyModel.totals.netInvoicedExVat === null
+                    ? t(
+                        "ไม่มีข้อมูลบิลที่ยืนยันได้ในช่วงและตัวกรองนี้",
+                        "No verified billing for this period and filter",
+                      ) +
+                      " · " +
+                      billWindow
+                    : t(
+                        `ใบแจ้งหนี้ ${count(historyModel.totals.invoiceCount ?? 0)} ใบ หักใบลดหนี้ ${count(historyModel.totals.creditNoteCount ?? 0)} ใบ`,
+                        `${count(historyModel.totals.invoiceCount ?? 0)} invoices less ${count(historyModel.totals.creditNoteCount ?? 0)} credit notes`,
+                      ) +
+                      (historyModel.totals.invoiceCoverage === "partial"
+                        ? " · " + billWindow
+                        : "")
+                }
+                onClick={() => showSales("invoices")}
+              />
+            )}
+            {kpis && canRead("companies") && (
+              <KpiTile
+                icon={Users}
+                label={translate("ddc.dashboard.customers")}
+                value={count(kpis.customers)}
+                hint={t(
+                  `ทะเบียนลูกค้าปัจจุบัน · สถานะ Active ${count(kpis.activeCustomers)}`,
+                  `Current register · ${count(kpis.activeCustomers)} active`,
+                )}
+                to={listLink(
+                  "companies",
+                  kpis.customers === data?.companies.length
+                    ? {}
+                    : recordFilter(kpis.records.companies),
+                )}
+              />
+            )}
+            {kpis && canRead("activities") && (
+              <KpiTile
+                icon={CalendarCheck}
+                label={translate("ddc.dashboard.customer_visits")}
+                value={count(kpis.customerVisits)}
+                hint={t(
+                  "กิจกรรมเข้าเยี่ยมและประชุมที่เสร็จแล้วในช่วงวันที่",
+                  "Completed visits and meetings within the selected dates",
+                )}
+                to={listLink("activities", recordFilter(kpis.records.visits))}
+              />
+            )}
+          </div>
+          {isPending && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t("กำลังอ่านตัวชี้วัด CRM…", "Loading CRM indicators…")}
+            </p>
+          )}
+          <div className="sales-reports">
+            {((historyModel &&
+              (historyModel.totals.openOrderCount !== null ||
+                historyModel.totals.openVerifiedValue !== null ||
+                historyModel.totals.openEstimatedValue !== null)) ||
+              demand.unitTotals.size > 0 ||
+              demand.requirements !== null) && (
+              <details className="sales-secondary">
+                <summary>
+                  {t(
+                    "ยอด SO ค้างและความต้องการสินค้า",
+                    "Open SOs and product demand",
+                  )}
+                </summary>
+                <div className="ddc-kpi-grid">
+                  {historyModel &&
+                    historyModel.totals.openOrderCount !== null && (
+                      <KpiTile
+                        label={t(
+                          "SO ค้างตามไฟล์ต้นทาง",
+                          "Open SOs in source export",
+                        )}
+                        value={count(historyModel.totals.openOrderCount)}
+                        hint={t(
+                          `${count(historyModel.totals.openLineCount ?? 0)} รายการ ตามกำหนดส่ง · ข้อมูล ณ ${historyModel.asOf}`,
+                          `${count(historyModel.totals.openLineCount ?? 0)} lines by scheduled ship date · as of ${historyModel.asOf}`,
+                        )}
+                        onClick={() => showSales("orders")}
+                      />
+                    )}
+                  {historyModel &&
+                    historyModel.totals.openVerifiedValue !== null && (
+                      <KpiTile
+                        label={t(
+                          "มูลค่า SO ค้างตามราคาขายย้อนหลัง",
+                          "Open SO value at historical prices",
+                        )}
+                        value={formatMoney(
+                          historyModel.totals.openVerifiedValue,
+                          locale,
+                          "฿",
+                        )}
+                        hint={t(
+                          "เฉพาะบรรทัดที่มีราคาขายย้อนหลัง · ตามกำหนดส่ง",
+                          "Historically priced lines · by scheduled ship date",
+                        )}
+                        onClick={() => showSales("verified")}
+                      />
+                    )}
+                  {historyModel &&
+                    historyModel.totals.openEstimatedValue !== null && (
+                      <KpiTile
+                        label={t(
+                          "มูลค่า SO ค้างตามราคาประมาณ",
+                          "Open SO value at estimated prices",
+                        )}
+                        value={formatMoney(
+                          historyModel.totals.openEstimatedValue,
+                          locale,
+                          "฿",
+                        )}
+                        hint={t(
+                          "เฉพาะบรรทัดที่ใช้ราคาประมาณ · ตามกำหนดส่ง",
+                          "Estimated-price lines · by scheduled ship date",
+                        )}
+                        onClick={() => showSales("estimated")}
+                      />
+                    )}
+                  {demand.unitTotals.size > 0 && (
+                    <KpiTile
+                      label={t(
+                        "ปริมาณความต้องการจากการเยี่ยม",
+                        "Quantity requested during visits",
+                      )}
+                      value={[...demand.unitTotals]
+                        .map(([unit, total]) => count(total) + " " + unit)
+                        .join(" / ")}
+                      hint={t(
+                        `${demand.visitParts?.length} รายการ จาก ${demand.visitCount} การเยี่ยม · ตามวันที่เยี่ยม`,
+                        `${demand.visitParts?.length} lines from ${demand.visitCount} visits · by visit date`,
+                      )}
+                      onClick={() => showDemand("visits")}
+                    />
+                  )}
+                  {demand.requirements !== null && (
+                    <KpiTile
+                      label={t(
+                        "ความต้องการจากแบบสำรวจลูกค้า",
+                        "Customer survey requirements",
+                      )}
+                      value={count(demand.requirements.length)}
+                      hint={t(
+                        `จากลูกค้า ${count(demand.surveyCustomers)} ราย · แบบสำรวจไม่มีวันที่`,
+                        `${count(demand.surveyCustomers)} customers · undated survey records`,
+                      )}
+                      onClick={() => showDemand("survey")}
+                    />
+                  )}
+                </div>
+              </details>
+            )}
+            {kpis &&
+              (canRead("leads") ||
+                canRead("deals") ||
+                canRead("quotations") ||
+                canRead("action_items")) && (
+                <details className="sales-secondary">
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {t(
+                      "ติดตามลีด โอกาสขาย และใบเสนอราคา",
+                      "Leads, opportunities and quotations",
+                    )}
+                  </summary>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                    {canRead("leads") &&
+                      (kpis.newLeads > 0 || kpis.openLeads > 0) && (
+                        <KpiTile
+                          label={translate("ddc.dashboard.new_leads")}
+                          value={count(kpis.newLeads)}
+                          hint={t(
+                            `ลีดที่เปิดอยู่ ${count(kpis.openLeads)}`,
+                            `${count(kpis.openLeads)} open leads`,
+                          )}
+                          to={listLink(
+                            "leads",
+                            recordFilter(kpis.records.newLeads),
+                          )}
+                        />
+                      )}
+                    {canRead("deals") && kpis.openOpportunities > 0 && (
+                      <>
+                        <KpiTile
+                          label={translate("ddc.dashboard.open_opportunities")}
+                          value={count(kpis.openOpportunities)}
+                          hint={
+                            kpis.opportunitiesWithoutAmount
+                              ? translate("ddc.dashboard.without_amount", {
+                                  count: kpis.opportunitiesWithoutAmount,
+                                })
+                              : undefined
+                          }
+                          to={listLink(
+                            "deals",
+                            recordFilter(kpis.records.openDeals),
+                          )}
+                        />
+                        {Object.keys(kpis.estimatedPipeline).length > 0 && (
+                          <KpiTile
+                            label={translate(
+                              "ddc.dashboard.estimated_pipeline",
+                            )}
+                            value={money(kpis.estimatedPipeline)}
+                            hint={
+                              translate("ddc.dashboard.weighted_pipeline") +
+                              " · " +
+                              money(kpis.weightedPipeline)
+                            }
+                            to={listLink(
+                              "deals",
+                              recordFilter(kpis.records.openDeals),
+                            )}
+                          />
+                        )}
+                      </>
+                    )}
+                    {canRead("quotations") && kpis.quotationsSent > 0 && (
+                      <KpiTile
+                        label={translate("ddc.dashboard.quoted_value")}
+                        value={money(kpis.quotedValue)}
+                        hint={
+                          translate("ddc.dashboard.quotations_sent") +
+                          " · " +
+                          count(kpis.quotationsSent)
+                        }
+                        to={listLink(
+                          "quotations",
+                          recordFilter(kpis.records.quotations),
+                        )}
+                      />
+                    )}
+                    {canRead("quotations") &&
+                      kpis.quotationConversionRate !== null && (
+                        <KpiTile
+                          label={translate(
+                            "ddc.dashboard.quotation_conversion",
+                          )}
+                          value={percent(kpis.quotationConversionRate)}
+                          hint={t(
+                            "ใบเสนอราคาที่ยอมรับ / ใบเสนอราคาที่มีผลตัดสิน",
+                            "Accepted / decided quotations",
+                          )}
+                        />
+                      )}
+                    {canRead("deals") && kpis.winRate !== null && (
+                      <KpiTile
+                        label={translate("ddc.dashboard.win_rate")}
+                        value={percent(kpis.winRate)}
+                        hint={
+                          t("ชนะ / ปิดโอกาสขาย", "Won / closed opportunities") +
+                          " · " +
+                          kpis.wonOpportunities +
+                          " / " +
+                          (kpis.wonOpportunities + kpis.lostOpportunities)
+                        }
+                      />
+                    )}
+                    {overdueCount > 0 && (
+                      <KpiTile
+                        alert
+                        label={translate("ddc.dashboard.overdue")}
+                        value={count(overdueCount)}
+                        hint={
+                          <span className="flex flex-wrap gap-2">
+                            {(
+                              [
+                                [
+                                  "action_items",
+                                  t("งาน", "Tasks"),
+                                  kpis.records.overdueActions,
+                                ],
+                                [
+                                  "leads",
+                                  t("ลีด", "Leads"),
+                                  kpis.records.overdueLeads,
+                                ],
+                                [
+                                  "deals",
+                                  t("โอกาสขาย", "Deals"),
+                                  kpis.records.overdueDeals,
+                                ],
+                              ] as const
+                            )
+                              .filter(
+                                ([resource, , ids]) =>
+                                  canRead(resource) && ids.length,
+                              )
+                              .map(([resource, label, ids]) => (
+                                <Link
+                                  className="underline"
+                                  key={resource}
+                                  to={listLink(resource, recordFilter(ids))}
+                                >
+                                  {label} {count(ids.length)}
+                                </Link>
+                              ))}
+                          </span>
+                        }
+                      />
+                    )}
+                  </div>
+                  {!hasPipelineData && (
+                    <p className="text-sm text-muted-foreground">
+                      {t(
+                        "ไม่มีลีด โอกาสขาย ใบเสนอราคา หรืองานค้างที่เข้าเกณฑ์ในข้อมูลที่อ่านได้",
+                        "No qualifying leads, opportunities, quotations or follow-ups in your readable records",
+                      )}
+                    </p>
+                  )}
+                  {kpis.quotationConversionRate === null &&
+                    canRead("quotations") && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t(
+                          "อัตราการยอมรับจะคำนวณเมื่อมีใบเสนอราคาที่มีผลตัดสิน",
+                          "The acceptance rate becomes available once a quotation has a recorded decision",
+                        )}
+                      </p>
+                    )}
+                </details>
+              )}
+          </div>
+          {remoteWorkspaceEnabled && historyModel && (
+            <p className="sales-source-note">
+              {t("ไฟล์ย้อนหลัง ณ", "Historical files as of")}{" "}
+              {historyModel.asOf} ·{" "}
+              {t(
+                "ยอดขายตามวันที่เอกสาร และ SO ตามกำหนดส่งในไฟล์",
+                "Invoicing uses document dates and open SOs use scheduled ship dates",
+              )}
+              {(historyModel.totals.invoiceCoverage === "partial" ||
+                historyModel.totals.openCoverage === "partial") && (
+                <>
+                  {" "}
+                  ·{" "}
+                  {t(
+                    "เอกสารครอบคลุมบางส่วนของช่วงที่เลือก",
+                    "Sources cover part of the selected period",
+                  )}
+                </>
+              )}
+            </p>
+          )}
+        </section>
 
+        {ERP_ENABLED && kpis && (
+          <section
+            aria-label={translate("ddc.dashboard.erp_section")}
+            className="flex flex-col gap-2.5"
+          >
+            <div>
+              <h2 className="text-sm font-semibold">
+                {translate("ddc.dashboard.erp_section")}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {translate("ddc.dashboard.erp_hint")}
+              </p>
+            </div>
+            <div className="ddc-kpi-grid">
+              <KpiTile
+                label={translate("ddc.dashboard.confirmed_orders")}
+                value={money(kpis.confirmedOrders)}
+                to="/erp_sales_orders"
+              />
+              <KpiTile
+                label={translate("ddc.dashboard.invoiced_revenue")}
+                value={money(kpis.invoicedRevenue)}
+                to="/erp_invoices"
+              />
+              <KpiTile
+                label={translate("ddc.dashboard.collected_revenue")}
+                value={money(kpis.collectedRevenue)}
+                to="/erp_invoices"
+              />
+              <KpiTile
+                label={translate("ddc.dashboard.retention")}
+                value={percent(kpis.customerRetentionRate)}
+                hint={translate("ddc.dashboard.retention_hint")}
+              />
+            </div>
+          </section>
+        )}
+
+        <div data-testid="dashboard-chart-pair" className="sales-charts">
+          <Card
+            id="dashboard-monthly-sales"
+            tabIndex={-1}
+            className="min-w-0 gap-3"
+          >
+            <CardHeader className="pb-0">
+              <CardTitle className="text-base font-semibold">
+                {lineTotals
+                  ? historyModel?.access.invoices
+                    ? t(
+                        "ยอดสั่งซื้อและยอดออกบิลรายเดือน",
+                        "Monthly orders and billed sales",
+                      )
+                    : t("ยอดสั่งซื้อรายเดือน", "Monthly orders")
+                  : t("แนวโน้มยอดขายรายเดือน", "Monthly sales trend")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="min-w-0 space-y-4">
+              {remoteWorkspaceEnabled &&
+                (historyModel ? (
+                  <>
+                    <DashboardSalesTrend
+                      model={historyModel}
+                      measure={selectedMeasure}
+                      onMeasureChange={setSelectedMeasure}
+                    />
+                    {historyModel.totals.rows.length === 0 &&
+                      !lineTotals?.lineOrderCount && (
+                        <Button
+                          variant="link"
+                          onClick={() => scrollTo("dashboard-history-ledger")}
+                        >
+                          {t(
+                            "ดูเอกสารทุกช่วงเวลาที่อ่านได้",
+                            "View source documents across all available dates",
+                          )}
+                        </Button>
+                      )}
+                  </>
+                ) : (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {history.isError
+                      ? t(
+                          "อ่านเอกสารยอดขายไม่สำเร็จ",
+                          "Sales documents could not be loaded",
+                        )
+                      : history.data === null
+                        ? t(
+                            "บัญชีนี้ไม่มีสิทธิ์อ่านเอกสารยอดขาย",
+                            "Your account has no access to sales documents",
+                          )
+                        : error && !data
+                          ? t(
+                              "อ่านข้อมูลลูกค้าสำหรับตัวกรองไม่สำเร็จ",
+                              "Customer data for these filters could not be loaded",
+                            )
+                          : t(
+                              "กำลังอ่านเอกสารยอดขาย…",
+                              "Loading sales documents…",
+                            )}
+                    {history.isError && (
+                      <Button
+                        variant="link"
+                        onClick={() => void history.refetch()}
+                      >
+                        {t("ลองอีกครั้ง", "Retry")}
+                      </Button>
+                    )}
+                  </p>
+                ))}
+              {kpis &&
+              kpis.trend.some((point) =>
+                trendSeries.some((key) => point[key] > 0),
+              ) ? (
+                <details
+                  open={!remoteWorkspaceEnabled}
+                  className="border-t pt-3"
+                >
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {t("แนวโน้มลีดและโอกาสขาย", "Lead and opportunity trend")}
+                  </summary>
+                  <div className="mt-2 h-64 min-w-0">
+                    <ResponsiveBar
+                      data={kpis.trend.map((point) => ({ ...point }))}
+                      keys={trendSeries}
+                      indexBy="month"
+                      groupMode="grouped"
+                      margin={{ top: 12, right: 12, bottom: 44, left: 40 }}
+                      padding={0.32}
+                      innerPadding={2}
+                      borderRadius={2}
+                      colors={chartTokens.series}
+                      enableLabel={false}
+                      enableGridY
+                      gridYValues={4}
+                      axisLeft={{ tickSize: 0, tickPadding: 8, tickValues: 4 }}
+                      axisBottom={{ tickSize: 0, tickPadding: 8 }}
+                      legendLabel={(d) =>
+                        translate(`ddc.dashboard.series.${String(d.id)}`)
+                      }
+                      legends={[
+                        {
+                          dataFrom: "keys",
+                          anchor: "bottom",
+                          direction: "row",
+                          translateY: 40,
+                          itemWidth: 112,
+                          itemHeight: 16,
+                          symbolSize: 10,
+                          symbolShape: "circle",
+                        },
+                      ]}
+                      theme={nivoTheme}
+                    />
+                  </div>
+                </details>
+              ) : (
+                !remoteWorkspaceEnabled && (
+                  <p className="text-sm text-muted-foreground">
+                    {t(
+                      "ยังไม่มีลีดหรือโอกาสขายในช่วงที่เลือก",
+                      "No leads or opportunities in the selected period",
+                    )}
+                  </p>
+                )
+              )}
+            </CardContent>
+          </Card>
+          <div id="dashboard-product-demand" tabIndex={-1} className="min-w-0">
+            <DashboardProductDemand
+              model={demand}
+              lineOrders={lineTotals?.lineOrders}
+              lineUnresolved={lineTotals?.lineUnresolved}
+              status={demandStatus}
+              onRetry={() => void evidence.refetch()}
+              period={scopePeriod}
+              remote={remoteWorkspaceEnabled}
+              selected={selectedDemand}
+              onSelect={setSelectedDemand}
+              interest={
+                canReadInterests && kpis
+                  ? kpis.productInterest.map((row) => [
+                      familyName(row.productFamilyId),
+                      row.count,
+                    ])
+                  : []
+              }
+            />
+          </div>
+        </div>
+      </DesignSlots>
       {/* Signature Object: 5-Group Field Sales Register (Single Ruled Sheet) */}
       <section
         aria-label={
@@ -588,13 +1382,36 @@ export const DdcDashboard = () => {
                 ? "กลุ่มลูกค้าภาคสนาม (Field Sales)"
                 : "Field sales customer register"}
             </h2>
-            {fieldSummary.totalGroupedCustomers > 0 && (
+            <span className="text-xs text-muted-foreground">
+              {t(
+                "ทะเบียนปัจจุบัน รวมทุกช่วงเวลาและทุกกลุ่มที่บัญชีอ่านได้",
+                "Current register across all dates and groups your account can read",
+              )}
+            </span>
+            {!companiesPending && !groupsPending && !companiesError && (
               <span className="text-xs text-muted-foreground tabular-nums">
                 {locale === "th"
-                  ? `จัดกลุ่มแล้ว ${count(fieldSummary.totalGroupedCustomers)} ราย`
-                  : `${count(fieldSummary.totalGroupedCustomers)} grouped accounts`}
+                  ? "ระบุกลุ่มในทะเบียน"
+                  : "Group assigned in CRM"}{" "}
+                {count(fieldSummary.totalGroupedCustomers)} /{" "}
+                {count(allCompanies.length)}
               </span>
             )}
+            {!companiesPending &&
+              !groupsPending &&
+              !companiesError &&
+              fieldSummary.ungrouped.length > 0 && (
+                <Link
+                  className="text-xs underline"
+                  to={listLink(
+                    "companies",
+                    recordFilter(fieldSummary.ungrouped),
+                  )}
+                >
+                  {locale === "th" ? "รอระบุกลุ่ม" : "Awaiting group"}{" "}
+                  {count(fieldSummary.ungrouped.length)}
+                </Link>
+              )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Link
@@ -633,7 +1450,7 @@ export const DdcDashboard = () => {
                 to={
                   g.optionId != null
                     ? listLink("companies", { customer_group_id: g.optionId })
-                    : listLink("companies", {})
+                    : listLink("companies", recordFilter([]))
                 }
                 className="ddc-group-cell"
               >
@@ -646,431 +1463,71 @@ export const DdcDashboard = () => {
                     {g.order}. {locale === "en" ? g.labelEn : g.labelTh}
                   </span>
                 </span>
-                <span className="ddc-group-cell__count">{count(cnt)}</span>
+                <span className="ddc-group-cell__count">
+                  {companiesPending ||
+                  groupsPending ||
+                  companiesError ||
+                  g.optionId == null
+                    ? "—"
+                    : count(cnt)}
+                </span>
               </Link>
             );
           })}
         </div>
 
-        {(fieldSummary.totalVehicles > 0 ||
-          fieldSummary.totalTons > 0 ||
-          fieldSummary.totalRequestedParts > 0) && (
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 border-t border-border bg-muted/45 px-5 py-2.5 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <Tractor className="size-3.5 text-primary" aria-hidden="true" />
-              {locale === "th" ? "ฐานรถยืนยันภาคสนาม" : "Field-verified fleet"}
-              <strong className="font-semibold text-foreground tabular-nums">
-                {fieldSummary.verifiedCapacityCompanies > 0
-                  ? `${count(fieldSummary.totalVehicles)} ${locale === "th" ? "คัน" : "units"}`
-                  : locale === "th"
-                    ? "ยังไม่มีข้อมูลยืนยัน"
-                    : "Not yet verified"}
-              </strong>
-              {fieldSummary.verifiedCapacityCompanies === 0 && (
-                <Link
-                  to="/customer_fleets"
-                  className="underline underline-offset-2 hover:text-foreground"
-                >
-                  {locale === "th" ? "(ดูทะเบียนนำเข้า)" : "(view import)"}
-                </Link>
-              )}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              {locale === "th"
-                ? "กำลังตัดยืนยันภาคสนาม/ฤดู"
-                : "Verified harvest capacity/season"}
-              <strong className="font-semibold text-foreground tabular-nums">
-                {fieldSummary.verifiedCapacityCompanies > 0
-                  ? `${count(fieldSummary.totalTons)} ${locale === "th" ? "ตัน" : "tons"}`
-                  : locale === "th"
-                    ? "ยังไม่มีข้อมูลยืนยัน"
-                    : "Not yet verified"}
-              </strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              {locale === "th"
-                ? "ความต้องการพาร์ทหน้างาน (ยอดสะสม)"
-                : "Field part demand (cumulative)"}
-              <strong className="font-semibold text-foreground tabular-nums">
-                {count(fieldSummary.totalRequestedParts)}{" "}
-                {locale === "th" ? "ชิ้น" : "pcs"}
-              </strong>
-            </span>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 border-t border-border bg-muted/45 px-5 py-2.5 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <Tractor className="size-3.5" aria-hidden="true" />
+            {locale === "th"
+              ? "จำนวนรถตามโปรไฟล์ลูกค้าล่าสุด"
+              : "Fleet in latest capacity profiles"}
+            <strong>
+              {fieldSummary.totalVehicles === null
+                ? locale === "th"
+                  ? "ยังไม่มีจำนวน"
+                  : "Quantity unavailable"
+                : count(fieldSummary.totalVehicles)}
+            </strong>
+            <Link className="underline" to="/customer_fleets">
+              {locale === "th" ? "ดูทะเบียนรถ" : "Fleet register"}
+            </Link>
+          </span>
+          <span>
+            {locale === "th"
+              ? "กำลังตัดตามโปรไฟล์ (ตัน/ฤดู)"
+              : "Profile capacity (tons/season)"}{" "}
+            <strong>
+              {fieldSummary.totalTons === null
+                ? locale === "th"
+                  ? "ยังไม่มีจำนวน"
+                  : "Quantity unavailable"
+                : count(fieldSummary.totalTons)}
+            </strong>
+          </span>
+          <span>
+            {locale === "th"
+              ? "ความต้องการพาร์ทจากกิจกรรม"
+              : "Part demand from activities"}{" "}
+            <strong>
+              {[...fieldSummary.demandByUnit]
+                .map(
+                  ([unit, total]) =>
+                    `${count(total)} ${unit || (locale === "th" ? "ไม่ระบุหน่วย" : "unit unspecified")}`,
+                )
+                .join(" / ") ||
+                (locale === "th" ? "ยังไม่มีจำนวน" : "Quantity unavailable")}
+            </strong>
+          </span>
+        </div>
       </section>
 
-      {/* Compact Inline Filter Bar + Collapsible Advanced Filters */}
-      <section
-        aria-label={
-          locale === "th" ? "ตัวกรองข้อมูลแดชบอร์ด" : "Dashboard filters"
-        }
-        className="space-y-2.5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="font-medium whitespace-nowrap">
-                {translate("ddc.dashboard.from")}
-              </span>
-              <Input
-                type="date"
-                aria-label={translate("ddc.dashboard.from")}
-                value={filters.from ?? ""}
-                max={filters.to ?? undefined}
-                onChange={(e) => setFilter("from", e.target.value)}
-                className="w-38"
-              />
-            </label>
-            <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="font-medium whitespace-nowrap">
-                {translate("ddc.dashboard.to")}
-              </span>
-              <Input
-                type="date"
-                aria-label={translate("ddc.dashboard.to")}
-                value={filters.to ?? ""}
-                min={filters.from ?? undefined}
-                onChange={(e) => setFilter("to", e.target.value)}
-                className="w-38"
-              />
-            </label>
-            {isDateRangeReversed ? (
-              <span
-                role="alert"
-                className="text-xs font-medium text-amber-700 dark:text-amber-300"
-              >
-                {locale === "th"
-                  ? "วันที่เริ่มต้นอยู่หลังวันที่สิ้นสุด ระบบปรับช่วงให้อัตโนมัติแล้ว"
-                  : "Start date was after end date; range auto-adjusted."}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant={
-                filtersOpen || activeAdvancedCount > 0 ? "secondary" : "outline"
-              }
-              size="default"
-              aria-expanded={filtersOpen}
-              onClick={() => setFiltersOpen((open) => !open)}
-            >
-              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-              <span>
-                {locale === "th" ? "ตัวกรองเพิ่มเติม" : "More filters"}
-              </span>
-              {activeAdvancedCount > 0 ? (
-                <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground tabular-nums">
-                  {activeAdvancedCount}
-                </span>
-              ) : null}
-            </Button>
-            {hasAnyParamFilter ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="default"
-                onClick={() =>
-                  setParams(new URLSearchParams(), { replace: true })
-                }
-              >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                {translate("ra.navigation.clear_filters")}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-
-        {filtersOpen ? (
-          <div className="rounded-lg border border-border bg-card p-4 shadow-(--shadow-card)">
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2 lg:grid-cols-4">
-              <FilterSelect
-                label={translate("ddc.dashboard.business_model")}
-                value={params.get("businessModelId") ?? ""}
-                onChange={(v) => setFilter("businessModelId", v)}
-                options={businessModels}
-                emptyLabel={emptyOptionLabel}
-              />
-              <FilterSelect
-                label={translate("ddc.dashboard.product_family")}
-                value={params.get("productFamilyId") ?? ""}
-                onChange={(v) => setFilter("productFamilyId", v)}
-                options={families}
-                emptyLabel={emptyOptionLabel}
-              />
-              <FilterSelect
-                label={translate("ddc.dashboard.sales_channel")}
-                value={params.get("salesChannelId") ?? ""}
-                onChange={(v) => setFilter("salesChannelId", v)}
-                options={channels}
-                emptyLabel={emptyOptionLabel}
-              />
-              <FilterSelect
-                label={translate("ddc.dashboard.territory")}
-                value={params.get("territoryId") ?? ""}
-                onChange={(v) => setFilter("territoryId", v)}
-                options={territories}
-                emptyLabel={emptyOptionLabel}
-              />
-              <label className="flex min-w-0 flex-col gap-1.5 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {translate("ddc.dashboard.country")}
-                </span>
-                <Input
-                  value={params.get("country") ?? ""}
-                  placeholder="TH"
-                  onChange={(e) => setFilter("country", e.target.value)}
-                />
-              </label>
-              <FilterSelect
-                label={translate("ddc.dashboard.salesperson")}
-                value={params.get("salesId") ?? ""}
-                onChange={(v) => setFilter("salesId", v)}
-                options={sales}
-                emptyLabel={emptyOptionLabel}
-              />
-              <FilterSelect
-                label={translate("ddc.dashboard.customer_status")}
-                value={params.get("lifecycleStatusId") ?? ""}
-                onChange={(v) => setFilter("lifecycleStatusId", v)}
-                options={lifecycle}
-                emptyLabel={emptyOptionLabel}
-              />
-              <FilterSelect
-                label={translate("ddc.dashboard.customer_category")}
-                value={params.get("categoryId") ?? ""}
-                onChange={(v) => setFilter("categoryId", v)}
-                options={categories}
-                emptyLabel={emptyOptionLabel}
-              />
-            </div>
-          </div>
-        ) : null}
-      </section>
-
-      {/* Executive KPI Ledger & Supporting Charts */}
-      {isPending || !kpis ? (
-        <div
-          aria-busy="true"
-          aria-label={translate("ra.page.loading")}
-          className="ddc-kpi-grid"
-        >
-          {Array.from({ length: 8 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="ddc-kpi-tile h-24 animate-pulse bg-muted/60"
-            />
-          ))}
-        </div>
-      ) : (
+      {remoteWorkspaceEnabled && (
         <>
-          {data?.truncated ? (
-            <p className="ddc-banner-warning rounded-lg px-4 py-2.5 text-xs font-medium">
-              {translate("ddc.dashboard.truncated")}
-            </p>
-          ) : null}
-          <DesignSlots page="dashboard">
-            <section
-              aria-label={translate("ddc.dashboard.sales_section")}
-              className="ddc-kpi-grid"
-            >
-              <KpiTile
-                label={translate("ddc.dashboard.customers")}
-                value={count(kpis.customers)}
-                hint={`${translate("ddc.dashboard.active_customers")}: ${count(kpis.activeCustomers)}`}
-                to={listLink("companies", companyFilter)}
-              />
-              <KpiTile
-                label={translate("ddc.dashboard.new_leads")}
-                value={count(kpis.newLeads)}
-                hint={`${translate("ddc.dashboard.open_leads")}: ${count(kpis.openLeads)}`}
-                to={listLink(
-                  "leads",
-                  periodFilter("created_at", { status: "new" }),
-                )}
-              />
-              <KpiTile
-                label={translate("ddc.dashboard.open_opportunities")}
-                value={count(kpis.openOpportunities)}
-                hint={
-                  kpis.opportunitiesWithoutAmount
-                    ? translate("ddc.dashboard.without_amount", {
-                        count: kpis.opportunitiesWithoutAmount,
-                      })
-                    : undefined
-                }
-                to={listLink("deals", dealsFilter)}
-              />
-              <KpiTile
-                label={translate("ddc.dashboard.overdue")}
-                value={count(kpis.overdueFollowUps)}
-                alert={kpis.overdueFollowUps > 0}
-                to={listLink("action_items", {
-                  status: "open",
-                  "due_date@lt": today(),
-                  ...(filters.salesId ? { sales_id: filters.salesId } : {}),
-                })}
-              />
-              <KpiTile
-                label={translate("ddc.dashboard.estimated_pipeline")}
-                value={money(kpis.estimatedPipeline)}
-                hint={`${translate("ddc.dashboard.weighted_pipeline")}: ${money(kpis.weightedPipeline)}`}
-                to={listLink("deals", dealsFilter)}
-              />
-              <KpiTile
-                label={translate("ddc.dashboard.quoted_value")}
-                value={money(kpis.quotedValue)}
-                hint={`${translate("ddc.dashboard.quotations_sent")}: ${count(kpis.quotationsSent)}`}
-                to={listLink(
-                  "quotations",
-                  periodFilter("quotation_date", { status: "sent" }),
-                )}
-              />
-              <KpiTile
-                label={translate("ddc.dashboard.quotation_conversion")}
-                value={percent(kpis.quotationConversionRate)}
-                hint={`${translate("ddc.dashboard.win_rate")}: ${percent(kpis.winRate)} (${kpis.wonOpportunities}/${kpis.wonOpportunities + kpis.lostOpportunities})`}
-              />
-              <KpiTile
-                label={translate("ddc.dashboard.customer_visits")}
-                value={count(kpis.customerVisits)}
-                hint={`${translate("ddc.dashboard.completed_activities")}: ${count(kpis.completedActivities)}`}
-                to={listLink(
-                  "activities",
-                  periodFilter("start_at", { status: "completed" }),
-                )}
-              />
-            </section>
-
-            {ERP_ENABLED && (
-              <section
-                aria-label={translate("ddc.dashboard.erp_section")}
-                className="flex flex-col gap-2.5"
-              >
-                <div>
-                  <h2 className="text-sm font-semibold">
-                    {translate("ddc.dashboard.erp_section")}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {translate("ddc.dashboard.erp_hint")}
-                  </p>
-                </div>
-                <div className="ddc-kpi-grid">
-                  <KpiTile
-                    label={translate("ddc.dashboard.confirmed_orders")}
-                    value={money(kpis.confirmedOrders)}
-                    to="/erp_sales_orders"
-                  />
-                  <KpiTile
-                    label={translate("ddc.dashboard.invoiced_revenue")}
-                    value={money(kpis.invoicedRevenue)}
-                    to="/erp_invoices"
-                  />
-                  <KpiTile
-                    label={translate("ddc.dashboard.collected_revenue")}
-                    value={money(kpis.collectedRevenue)}
-                    to="/erp_invoices"
-                  />
-                  <KpiTile
-                    label={translate("ddc.dashboard.retention")}
-                    value={percent(kpis.customerRetentionRate)}
-                    hint={translate("ddc.dashboard.retention_hint")}
-                  />
-                </div>
-              </section>
-            )}
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold">
-                    {translate("ddc.dashboard.trend")}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="h-72">
-                  {kpis.trend.length ? (
-                    <ResponsiveBar
-                      data={kpis.trend.map((point) => ({ ...point }))}
-                      keys={["leads", "opportunities", "won"]}
-                      indexBy="month"
-                      groupMode="grouped"
-                      margin={{ top: 12, right: 12, bottom: 44, left: 40 }}
-                      padding={0.32}
-                      innerPadding={2}
-                      borderRadius={2}
-                      colors={chartTokens.series}
-                      enableLabel={false}
-                      enableGridY
-                      gridYValues={4}
-                      axisLeft={{ tickSize: 0, tickPadding: 8, tickValues: 4 }}
-                      axisBottom={{ tickSize: 0, tickPadding: 8 }}
-                      legendLabel={(d) =>
-                        translate(`ddc.dashboard.series.${String(d.id)}`)
-                      }
-                      legends={[
-                        {
-                          dataFrom: "keys",
-                          anchor: "bottom",
-                          direction: "row",
-                          translateY: 40,
-                          itemWidth: 112,
-                          itemHeight: 16,
-                          symbolSize: 10,
-                          symbolShape: "circle",
-                        },
-                      ]}
-                      theme={nivoTheme}
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                      {translate("ddc.common.no_records")}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold">
-                    {translate("ddc.dashboard.product_interest")}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="h-72">
-                  {kpis.productInterest.length ? (
-                    <ResponsiveBar
-                      data={kpis.productInterest.slice(0, 10).map((row) => ({
-                        family: familyName(row.productFamilyId),
-                        count: row.count,
-                      }))}
-                      keys={["count"]}
-                      indexBy="family"
-                      layout="horizontal"
-                      margin={{ top: 8, right: 20, bottom: 28, left: 140 }}
-                      padding={0.34}
-                      borderRadius={2}
-                      colors={[chartTokens.series[2]]}
-                      enableLabel={false}
-                      enableGridX
-                      enableGridY={false}
-                      gridXValues={4}
-                      axisLeft={{ tickSize: 0, tickPadding: 8 }}
-                      axisBottom={{
-                        tickSize: 0,
-                        tickPadding: 8,
-                        tickValues: 4,
-                      }}
-                      theme={nivoTheme}
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                      {translate("ddc.common.no_records")}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          </DesignSlots>
+          <DashboardEvidence />
+          <div id="dashboard-history-ledger" tabIndex={-1}>
+            <DashboardHistory />
+          </div>
         </>
       )}
     </div>

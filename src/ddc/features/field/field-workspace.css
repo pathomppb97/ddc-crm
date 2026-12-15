@@ -1,0 +1,463 @@
+.field-workspace,
+.field-customer {
+  --field-green: #006849;
+  --field-mint: #e3f6ed;
+  --field-line: #dce4e8;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: "IBM Plex Sans Thai", var(--font-sans), sans-serif;
+}
+.dark :is(.field-workspace, .field-customer) {
+  --field-green: #87e3bc;
+  --field-mint: #123c30;
+  --field-line: var(--border);
+}
+.field-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1480px;
+  padding-bottom: 24px;
+}
+.field-workspace h1 {
+  font-size: clamp(1.55rem, 2.3vw, 2rem);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.field-workspace h1 + p,
+.field-workspace .text-xs,
+.field-customer .text-xs {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+:is(.field-workspace, .field-customer) [data-slot="card"],
+.field-filters,
+.visit-nav {
+  min-width: 0;
+  border: 1px solid var(--field-line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 1px 2px #12233805;
+}
+:is(.field-workspace, .field-customer) [data-slot="card-title"] {
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+:is(.field-workspace, .field-customer)
+  :is([data-slot="card-content"], [data-slot="card-header"]) {
+  min-width: 0;
+}
+.field-products {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(322px, 100%), 1fr));
+  gap: 14px;
+}
+.field-products [data-slot="card"]:focus-within,
+.field-products [data-slot="card"]:hover {
+  border-color: color-mix(in srgb, var(--field-green) 45%, var(--field-line));
+}
+.field-products [data-slot="card-content"] > div:last-child > a:first-child,
+.field-results button,
+.field-visit-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  color: var(--field-green);
+  font-weight: 600;
+  gap: 6px;
+  cursor: pointer;
+}
+.field-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 18px 10px;
+}
+.field-chips,
+.field-filter-row,
+.field-check,
+.field-results,
+.field-customer-actions,
+.visit-review,
+.calendar-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.field-filter-row > div:first-child {
+  flex-basis: min(100%, 260px);
+}
+.field-filter-row :is(input[type="search"], select),
+.field-calendar input[type="search"] {
+  height: 42px;
+  font-size: 0.95rem;
+  max-width: 100%;
+  border-radius: 9px;
+}
+.field-chips {
+  gap: 7px;
+}
+.field-chips .ddc-chip {
+  min-height: 38px;
+  font-size: 0.875rem;
+  border-radius: 9px;
+  padding: 5px 12px;
+}
+.field-chips .ddc-chip[aria-pressed="true"],
+.field-customer-tabs [data-slot="tabs-trigger"][data-active] {
+  color: var(--field-green);
+  border-color: var(--field-mint);
+  background: var(--field-mint);
+}
+.field-check {
+  gap: 8px;
+  min-height: 40px;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+.field-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--field-green);
+}
+.field-results {
+  justify-content: space-between;
+  font-size: 0.9rem;
+  min-height: 36px;
+  color: var(--muted-foreground);
+}
+.field-results button:hover,
+.field-visit-link:hover,
+.visit-review button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.field-history,
+.field-visit {
+  max-width: 1100px;
+}
+.field-labelled {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.field-customer {
+  container: customer / inline-size;
+}
+.field-group-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.customer-mobile-cards > li {
+  padding: 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.customer-mobile-cards > li :is(a, button) {
+  min-height: 42px;
+}
+.field-customer-tabs [data-slot="tabs-trigger"] {
+  min-height: 42px;
+  white-space: normal;
+}
+@container customer (max-width: 625px) {
+  .field-customer-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .field-customer-actions {
+    width: 100%;
+  }
+  .field-customer-actions a {
+    flex: 1 1 auto;
+  }
+}
+.visit-nav {
+  position: sticky;
+  top: calc(var(--ff-bar-height, 66px) + 6px);
+  z-index: 8;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  box-shadow: 0 3px 10px #1223380a;
+}
+.visit-nav select {
+  display: none;
+}
+.visit-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 42px;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  font-size: 0.93rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.visit-nav button > span,
+.field-visit [data-slot="card-title"] span.size-6 {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--field-mint);
+  color: var(--field-green);
+  font-weight: 600;
+}
+.visit-nav button[data-complete="true"],
+.visit-nav button:hover,
+.visit-review {
+  background: var(--field-mint);
+  color: var(--field-green);
+}
+.visit-nav button:last-child {
+  color: white;
+  background: #006849;
+}
+.visit-nav button:last-child span {
+  display: none;
+}
+.field-visit [id^="visit-section-"],
+.field-visit :is(input, textarea, select) {
+  scroll-margin-top: calc(var(--ff-bar-height, 66px) + 78px);
+}
+.field-visit [id^="visit-section-"]:focus-visible {
+  outline: 2px solid var(--field-green);
+  outline-offset: 2px;
+}
+.field-visit [data-slot="card"] {
+  gap: 12px;
+}
+.field-visit [data-slot="card-header"] {
+  padding-bottom: 0;
+}
+.field-visit [data-slot="card-content"] {
+  gap: 12px;
+}
+.field-visit [data-slot="card-content"] > * {
+  margin-block: 0;
+}
+.visit-review {
+  justify-content: space-between;
+  border-radius: 10px;
+  padding: 6px 12px;
+}
+.visit-review button {
+  min-height: 36px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.field-calendar-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(286px, 28%);
+  gap: 16px;
+}
+.field-calendar-grid > * {
+  min-width: 0;
+}
+.field-calendar-grid > [data-slot="card"] {
+  container: calendar / inline-size;
+}
+.calendar-toolbar {
+  gap: 8px;
+}
+.calendar-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--field-line);
+  border: 1px solid var(--field-line);
+  gap: 1px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.calendar-month > span {
+  background: var(--muted);
+  padding: 8px 0;
+  text-align: center;
+  font-weight: 600;
+}
+.calendar-cell {
+  min-height: 89px;
+  background: var(--card);
+  min-width: 0;
+  padding: 3px;
+}
+.calendar-cell[data-dim="true"] {
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted) 44%, var(--card));
+}
+.calendar-cell[data-selected="true"] {
+  background: var(--field-mint);
+  box-shadow: inset 0 0 0 2px var(--field-green);
+}
+.calendar-cell > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 33px;
+  padding-inline: 3px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-cell > button:hover {
+  color: var(--field-green);
+  background: var(--field-mint);
+}
+.calendar-cell > button span {
+  display: grid;
+  place-items: center;
+  min-height: 27px;
+  min-width: 27px;
+}
+.calendar-cell button[aria-current="date"] span {
+  background: #006849;
+  color: white;
+  border-radius: 50%;
+}
+.calendar-cell button strong {
+  color: var(--field-green);
+  font-size: 0.81rem;
+}
+.calendar-cell > a {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  padding: 2px 5px;
+  margin-bottom: 3px;
+  border-radius: 5px;
+  font-size: 0.78rem;
+}
+.calendar-agenda h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.calendar-agenda p,
+.calendar-agenda small {
+  display: block;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+}
+.calendar-agenda a {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--field-line);
+}
+.calendar-agenda a:hover,
+.calendar-agenda time {
+  color: var(--field-green);
+  font-weight: 600;
+}
+@container calendar (max-width:640px) {
+  .calendar-cell {
+    min-height: 46px;
+    padding: 0;
+  }
+  .calendar-cell > a {
+    display: none;
+  }
+  .calendar-cell > button {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 46px;
+    height: 100%;
+    padding: 2px;
+  }
+  .calendar-cell > button strong {
+    line-height: 1.2;
+  }
+  .calendar-toolbar [data-slot="card-title"] {
+    font-size: 1rem;
+  }
+  .calendar-toolbar {
+    gap: 4px;
+  }
+}
+@media (max-width: 1180px) {
+  .field-calendar-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visit-nav select {
+    display: block;
+    flex: 1;
+    min-height: 42px;
+  }
+  .visit-nav button:not(:last-child) {
+    display: none;
+  }
+  .visit-nav button:last-child {
+    flex: 0 0 auto;
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 767px) {
+  .field-workspace {
+    gap: 14px;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  :is(.field-workspace, .field-customer) [data-slot="card"] {
+    --card-spacing: 14px;
+  }
+  .field-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .field-filters {
+    padding: 12px;
+  }
+  .field-filter-row > div:first-child {
+    flex-basis: 100%;
+  }
+  .field-filter-row .ddc-select {
+    min-width: 0;
+    flex: 1 1 140px;
+  }
+  .visit-quantity {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 34px minmax(48px, 1fr) 34px minmax(55px, 1fr) 30px;
+    gap: 4px;
+  }
+  .visit-quantity > :is(button, input, select) {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding-inline: 2px;
+  }
+  .field-visit [data-slot="card-header"] > div {
+    flex-wrap: wrap;
+  }
+  .field-visit [data-slot="card-title"] {
+    font-size: 1rem;
+  }
+  .field-visit :is(input, select, textarea),
+  .field-filter-row :is(input[type="search"], select) {
+    font-size: 16px;
+  }
+  .field-history > ol {
+    padding-left: 12px;
+  }
+  .field-history > ol > li > span:first-child {
+    left: -17px;
+  }
+}

@@ -1,11 +1,17 @@
-import { useMemo, useState } from "react";
-import { useGetList, useNotify, useRefresh } from "ra-core";
+import { useContext, useMemo, useState } from "react";
+import {
+  DataProviderContext,
+  useGetList,
+  useNotify,
+  useRefresh,
+} from "ra-core";
 import { AlertTriangle, Plus, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { lineTotal } from "../domain/quotationWorkflow";
 import { formatMoney, useDdcLocale } from "../ui/labels";
-import { errorMessage, useDdcDataProvider } from "./useDdcDataProvider";
+import { errorMessage } from "./useDdcDataProvider";
+import { saveQuotationLines } from "./quotationBatch";
 
 interface ProductOption {
   id: number | string;
@@ -35,7 +41,7 @@ const makeEmptyLine = (): DraftLine => ({
   key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   productId: "",
   description: "",
-  quantity: "1",
+  quantity: "",
   uom: "pcs",
   unitPrice: "",
   discountPercent: "0",
@@ -61,7 +67,7 @@ export const QuotationMultiLineEditor = ({
   onClose: () => void;
 }) => {
   const locale = useDdcLocale();
-  const dataProvider = useDdcDataProvider();
+  const provider = useContext(DataProviderContext);
   const notify = useNotify();
   const refresh = useRefresh();
 
@@ -141,6 +147,7 @@ export const QuotationMultiLineEditor = ({
       (r) =>
         r.productId !== "" ||
         r.description.trim() !== "" ||
+        r.quantity.trim() !== "" ||
         r.unitPrice.trim() !== "",
     );
     if (activeRows.length === 0) {
@@ -204,27 +211,20 @@ export const QuotationMultiLineEditor = ({
     setSaving(true);
     setValidationError(null);
     try {
-      let lineNo = existingMaxLineNo;
-      for (const r of activeRows) {
-        lineNo += 1;
+      const lines = activeRows.map((r) => {
         const prod = r.productId ? productById.get(r.productId) : undefined;
-        await dataProvider.create("quotation_items", {
-          data: {
-            quotation_id: quotationId,
-            line_no: lineNo,
-            product_id: prod ? prod.id : null,
-            description: r.description.trim(),
-            quantity: Number(r.quantity),
-            uom: r.uom.trim(),
-            unit_price: Number(r.unitPrice),
-            discount_percent: Number(r.discountPercent || 0),
-            lead_time_days: r.leadTimeDays.trim()
-              ? Number(r.leadTimeDays)
-              : null,
-            notes: r.notes.trim() || null,
-          },
-        });
-      }
+        return {
+          product_id: prod ? prod.id : null,
+          description: r.description.trim(),
+          quantity: Number(r.quantity),
+          uom: r.uom.trim(),
+          unit_price: Number(r.unitPrice),
+          discount_percent: Number(r.discountPercent || 0),
+          lead_time_days: r.leadTimeDays.trim() ? Number(r.leadTimeDays) : null,
+          notes: r.notes.trim() || null,
+        };
+      });
+      await saveQuotationLines(provider, quotationId, existingMaxLineNo, lines);
       notify(
         locale === "th"
           ? `เพิ่มรายการเสนอราคาเรียบร้อยแล้ว ${activeRows.length} รายการ`
@@ -241,7 +241,11 @@ export const QuotationMultiLineEditor = ({
   };
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-muted/35 p-4">
+    <div
+      className="space-y-3 rounded-lg border border-border bg-muted/35 p-4"
+      inert={saving}
+      aria-busy={saving}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
           <h3 className="text-sm font-semibold text-foreground">

@@ -12,6 +12,7 @@
  * Money is always grouped by currency.
  */
 
+import { bangkokToday } from "./bangkokDay.ts";
 type Id = number | string;
 
 export interface KpiFilters {
@@ -133,6 +134,16 @@ export interface MonthlyPoint {
 }
 
 export interface Kpis {
+  records: {
+    companies: Id[];
+    newLeads: Id[];
+    openDeals: Id[];
+    quotations: Id[];
+    visits: Id[];
+    overdueActions: Id[];
+    overdueDeals: Id[];
+    overdueLeads: Id[];
+  };
   customers: number;
   activeCustomers: number;
   newCustomers: number;
@@ -164,8 +175,12 @@ export const VISIT_ACTIVITY_CODES = ["onsite_visit", "dealer_visit", "meeting"];
 const same = (a: Id | null | undefined, b: Id | null | undefined) =>
   a != null && b != null && String(a) === String(b);
 
-const dayOf = (value: string | null | undefined) =>
-  value ? value.slice(0, 10) : null;
+const dayOf = (value: string | null | undefined) => {
+  if (!value) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const moment = new Date(value);
+  return Number.isFinite(moment.getTime()) ? bangkokToday(moment) : null;
+};
 
 const inRange = (value: string | null | undefined, filters: KpiFilters) => {
   const day = dayOf(value);
@@ -391,27 +406,30 @@ export const computeKpis = (
     (a) => a.status === "completed" && inRange(a.start_at, filters),
   );
 
-  const overdue =
-    data.actionItems.filter(
-      (item) =>
-        ["open", "in_progress"].includes(item.status) &&
-        item.due_date != null &&
-        item.due_date < today &&
-        salesMatches(item.sales_id) &&
-        companyMatches(companyOf(item.company_id)),
-    ).length +
-    deals.filter(
-      (deal) =>
-        stageType(deal).stage_type === "open" &&
-        deal.follow_up_date &&
-        deal.follow_up_date < today,
-    ).length +
-    leads.filter(
-      (lead) =>
-        ["new", "contacted", "qualified"].includes(lead.status) &&
-        lead.follow_up_date &&
-        lead.follow_up_date < today,
-    ).length;
+  const overdueActions = data.actionItems.filter(
+    (item) =>
+      ["open", "in_progress"].includes(item.status) &&
+      item.due_date != null &&
+      item.due_date < today &&
+      salesMatches(item.sales_id) &&
+      companyMatches(companyOf(item.company_id)),
+  );
+  const overdueDeals = deals.filter(
+    (deal) =>
+      stageType(deal).stage_type === "open" &&
+      deal.follow_up_date &&
+      deal.follow_up_date < today,
+  );
+  const overdueLeads = leads.filter(
+    (lead) =>
+      ["new", "contacted", "qualified"].includes(lead.status) &&
+      lead.follow_up_date &&
+      lead.follow_up_date < today,
+  );
+  const visits = completed.filter((a) =>
+    VISIT_ACTIVITY_CODES.includes(a.activity_type_code ?? ""),
+  );
+  const newLeads = leads.filter((lead) => inRange(lead.created_at, filters));
 
   const erpCompanyMatches = (companyId: Id | null | undefined) => {
     const company = companyOf(companyId);
@@ -488,7 +506,7 @@ export const computeKpis = (
     key: keyof Omit<MonthlyPoint, "month">,
   ) => {
     if (!date || !inRange(date, filters)) return;
-    const month = date.slice(0, 7);
+    const month = dayOf(date)!.slice(0, 7);
     const point = trendMap.get(month) ?? {
       month,
       leads: 0,
@@ -506,6 +524,18 @@ export const computeKpis = (
   });
 
   return {
+    records: {
+      companies: filteredCompanies.map((r) => r.id),
+      newLeads: newLeads.map((r) => r.id),
+      openDeals: deals
+        .filter((r) => stageType(r).stage_type === "open")
+        .map((r) => r.id),
+      quotations: sent.map((r) => r.id),
+      visits: visits.map((r) => r.id),
+      overdueActions: overdueActions.map((r) => r.id),
+      overdueDeals: overdueDeals.map((r) => r.id),
+      overdueLeads: overdueLeads.map((r) => r.id),
+    },
     customers: filteredCompanies.length,
     activeCustomers: filteredCompanies.filter(
       (c) => lifecycleCode(c) === "active",
@@ -513,7 +543,7 @@ export const computeKpis = (
     newCustomers: filteredCompanies.filter((c) =>
       inRange(c.created_at, filters),
     ).length,
-    newLeads: leads.filter((lead) => inRange(lead.created_at, filters)).length,
+    newLeads: newLeads.length,
     openLeads: leads.filter((lead) =>
       ["new", "contacted", "qualified"].includes(lead.status),
     ).length,
@@ -527,11 +557,10 @@ export const computeKpis = (
     winRate: ratio(won, won + lost),
     wonOpportunities: won,
     lostOpportunities: lost,
-    customerVisits: completed.filter((a) =>
-      VISIT_ACTIVITY_CODES.includes(a.activity_type_code ?? ""),
-    ).length,
+    customerVisits: visits.length,
     completedActivities: completed.length,
-    overdueFollowUps: overdue,
+    overdueFollowUps:
+      overdueActions.length + overdueDeals.length + overdueLeads.length,
     confirmedOrders,
     invoicedRevenue,
     collectedRevenue,

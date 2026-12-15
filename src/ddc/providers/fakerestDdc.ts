@@ -137,6 +137,9 @@ const notify = (
   recipient == null
     ? Promise.resolve()
     : create("notifications", {
+        ...(import.meta.env.VITE_REMOTE_WORKSPACE === "true"
+          ? { id: crypto.randomUUID() }
+          : {}),
         recipient_sales_id: recipient,
         kind,
         title,

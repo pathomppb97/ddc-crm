@@ -1,0 +1,473 @@
+.aa-page,
+.aa-dialog {
+  --aa-accent: var(--color-brand, #006849);
+  --aa-light: color-mix(in srgb, var(--aa-accent) 9%, var(--card));
+  --aa-text: var(--foreground);
+  --aa-dim: var(--muted-foreground);
+  --aa-edge: var(--border);
+  --aa-field: var(--color-field-edge, #a8b5c4);
+  color: var(--aa-text);
+  font-size: 15px;
+  line-height: 1.55;
+  min-width: 0;
+}
+.aa-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-block: 4px 32px;
+  container-type: inline-size;
+}
+.aa-heading,
+.aa-tools,
+.aa-actions,
+.aa-identity,
+.aa-person,
+.aa-card h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.aa-heading {
+  justify-content: space-between;
+}
+.aa-heading h1 {
+  font-size: clamp(26px, 2.3vw, 34px);
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 0;
+  letter-spacing: -0.015em;
+}
+.aa-page svg,
+.aa-dialog svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.aa-identity,
+.aa-card h2 svg {
+  color: var(--aa-accent);
+}
+.aa-identity {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.aa-identity span {
+  font-size: 14px;
+  color: var(--aa-dim);
+  font-weight: 500;
+  border-inline-start: 1px solid var(--aa-edge);
+  padding-inline-start: 10px;
+}
+.aa-personal {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(272px, 1fr);
+  gap: 18px;
+}
+.aa-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding: clamp(16px, 2cqw, 26px);
+  border: 1px solid var(--aa-edge);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 2px 5px #16263d03;
+}
+.aa-card h2 {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.4;
+  margin: 0;
+}
+.aa-card h2 svg {
+  width: 22px;
+  height: 22px;
+}
+.aa-page form,
+.aa-dialog form,
+.aa-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+}
+.aa-personal form {
+  flex: 1;
+  align-content: stretch;
+  grid-auto-rows: min-content;
+}
+.aa-personal form > button {
+  margin-block-start: auto;
+  align-self: end;
+}
+.aa-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+.aa-create {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+}
+.aa-page label,
+.aa-dialog label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 550;
+  min-width: 0;
+}
+.aa-page :is(input, select),
+.aa-dialog input {
+  background: var(--card);
+  color: var(--aa-text);
+  border: 1px solid var(--aa-field);
+  border-radius: 9px;
+  width: 100%;
+  height: 42px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  box-shadow: none;
+}
+.aa-page input[readonly] {
+  cursor: default;
+  background: var(--muted);
+  border-color: var(--aa-edge);
+  color: var(--aa-dim);
+}
+.aa-page :is(input, select, button, .aa-scroll):focus-visible,
+.aa-dialog :is(input, button):focus-visible {
+  outline: 2px solid var(--aa-accent);
+  outline-offset: 2px;
+}
+.aa-page button,
+.aa-dialog button {
+  min-height: 42px;
+  height: auto;
+  border-radius: 9px;
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  padding: 8px 16px;
+  font-size: 15px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.aa-page :is(button, select):disabled,
+.aa-dialog button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+.aa-page .aa-note {
+  color: var(--aa-dim);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.aa-page p,
+.aa-dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.aa-dialog {
+  max-height: 92dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  gap: 16px;
+}
+.aa-dialog [data-slot="dialog-title"] {
+  font-size: 20px;
+  line-height: 1.4;
+}
+.aa-message {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.aa-tools {
+  border-top: 1px solid var(--aa-edge);
+  padding-top: 18px;
+  gap: 12px;
+}
+.aa-tools > select {
+  width: auto;
+  min-width: 144px;
+}
+.aa-search {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 260px;
+  max-width: 440px;
+}
+.aa-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--aa-dim);
+  pointer-events: none;
+}
+.aa-search input {
+  padding-left: 40px;
+}
+.aa-tools > .aa-note {
+  margin-left: auto;
+}
+.aa-users {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.aa-users li {
+  display: grid;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 2px;
+  grid-template-columns: minmax(0, 1fr) minmax(175px, 0.86fr) minmax(
+      275px,
+      auto
+    );
+  border-top: 1px solid var(--aa-edge);
+}
+.aa-users li:last-child {
+  padding-bottom: 0;
+}
+.aa-person {
+  justify-content: space-between;
+  padding-right: 10px;
+  overflow-wrap: anywhere;
+}
+.aa-person strong {
+  font-weight: 600;
+}
+.aa-status {
+  font-size: 13px;
+  border-radius: 16px;
+  color: var(--aa-accent);
+  background: var(--aa-light);
+  padding: 3px 10px;
+  font-weight: 550;
+}
+.aa-status[data-disabled="true"] {
+  color: var(--aa-dim);
+  background: var(--muted);
+}
+.aa-users .aa-actions {
+  justify-content: flex-end;
+}
+.aa-danger {
+  color: var(--destructive);
+}
+.aa-scroll {
+  position: relative;
+  max-height: min(70dvh, 750px);
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--aa-edge);
+  border-radius: 10px;
+}
+.aa-scroll table {
+  width: 100%;
+  min-width: 760px;
+  display: table;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.aa-scroll :is(th, td) {
+  padding: 10px 12px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  background: var(--card);
+  border-bottom: 1px solid var(--aa-edge);
+}
+.aa-scroll tr:last-child td {
+  border-bottom: none;
+}
+.aa-scroll th {
+  font-weight: 600;
+}
+.aa-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: var(--muted);
+  z-index: 2;
+}
+.aa-scroll tbody tr:hover :is(th, td) {
+  background: color-mix(in srgb, var(--aa-accent) 3%, var(--card));
+}
+.aa-roles {
+  padding-top: 0;
+  border-top: 0;
+  align-items: flex-end;
+}
+.aa-roles label {
+  flex: 1 1 200px;
+  max-width: 315px;
+}
+.aa-roles .aa-note {
+  align-self: center;
+}
+.aa-roles .aa-search {
+  margin-left: auto;
+}
+.aa-matrix table {
+  min-width: 100%;
+}
+.aa-matrix table :is(td, th) {
+  text-align: center;
+  padding: 8px 6px;
+  white-space: nowrap;
+}
+.aa-matrix table :is(td, th):first-child {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  white-space: normal;
+  min-width: 158px;
+  max-width: 220px;
+  line-height: 1.4;
+  z-index: 1;
+  padding-inline: 14px;
+  box-shadow: 1px 0 var(--aa-edge);
+}
+.aa-matrix table thead th:first-child {
+  z-index: 3;
+}
+.aa-matrix table thead th {
+  padding-block: 12px;
+}
+.aa-matrix select {
+  width: 100%;
+  min-width: 100px;
+  min-height: 38px;
+  height: 38px;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 6px;
+  border-color: var(--aa-edge);
+  color: var(--aa-dim);
+  border-radius: 7px;
+}
+.aa-matrix [data-scope="all"] {
+  color: var(--aa-accent);
+  font-weight: 600;
+  background: var(--aa-light);
+}
+.aa-matrix [data-scope="own"] {
+  color: var(--aa-text);
+  font-weight: 600;
+  background: var(--muted);
+}
+.aa-matrix select option {
+  background: var(--card);
+  color: var(--aa-text);
+}
+.aa-matrix-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+@container (max-width:835px) {
+  .aa-personal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aa-personal form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aa-personal form > :is(.aa-fields, .aa-message) {
+    grid-column: 1/-1;
+  }
+  .aa-create {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aa-users li {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 1fr);
+  }
+  .aa-users .aa-actions {
+    grid-column: 1/-1;
+  }
+  .aa-card h2 {
+    font-size: 19px;
+  }
+  .aa-roles .aa-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+@container (max-width:560px) {
+  .aa-fields,
+  .aa-users li,
+  .aa-personal form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aa-page :is(input, select),
+  .aa-dialog input {
+    font-size: 16px;
+    height: 44px;
+  }
+  .aa-page button,
+  .aa-dialog button {
+    min-height: 44px;
+  }
+  .aa-personal button,
+  .aa-create button,
+  .aa-roles label,
+  .aa-search {
+    width: 100%;
+    max-width: none;
+  }
+  .aa-page .aa-actions button {
+    flex: 1 1 auto;
+  }
+  .aa-page .aa-person {
+    padding-right: 0;
+  }
+  .aa-users li {
+    padding-block: 16px;
+    gap: 12px;
+  }
+  .aa-tools .aa-note {
+    margin-left: 0;
+  }
+  .aa-roles {
+    gap: 12px;
+  }
+  .aa-roles label {
+    flex-basis: 100%;
+  }
+  .aa-tools > .aa-search {
+    flex-basis: 100%;
+  }
+  .aa-matrix table :is(th, td):first-child {
+    min-width: 112px;
+    max-width: 134px;
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  .aa-matrix select {
+    min-width: 120px;
+  }
+}
+@media (max-width: 600px) {
+  .aa-dialog input {
+    font-size: 16px;
+  }
+  .aa-dialog button {
+    min-height: 44px;
+  }
+}

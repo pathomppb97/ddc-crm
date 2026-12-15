@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import {
   downloadCSV,
   InfiniteListBase,
+  CanAccess,
   useGetIdentity,
   useListContext,
   useTranslate,
@@ -18,6 +19,7 @@ import { List } from "@/components/admin/list";
 import { SelectAllButton } from "@/components/admin/select-all-button";
 import { SortButton } from "@/components/admin/sort-button";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import type { Company, Contact, Sale, Tag } from "../types";
 import { BulkTagButton } from "./BulkTagButton";
@@ -43,7 +45,6 @@ export const ContactList = () => {
 
   return (
     <List
-      title={false}
       actions={<ContactListActions />}
       perPage={25}
       sort={{ field: "last_seen", order: "DESC" }}
@@ -54,12 +55,38 @@ export const ContactList = () => {
   );
 };
 
+function ContactLoading() {
+  const translate = useTranslate();
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label={translate("ra.page.loading")}
+      className="divide-y rounded-xl border bg-card px-4"
+    >
+      {[1, 2, 3, 4, 5].map((i) => (
+        <div
+          key={i}
+          className="flex items-center gap-3 py-3"
+          aria-hidden="true"
+        >
+          <Skeleton className="size-10 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-36 max-w-full" />
+            <Skeleton className="h-3 w-64 max-w-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const ContactListLayoutDesktop = () => {
   const { data, isPending, filterValues } = useListContext();
 
   const hasFilters = filterValues && Object.keys(filterValues).length > 0;
 
-  if (isPending) return null;
+  if (isPending) return <ContactLoading />;
 
   if (!data?.length && !hasFilters) return <ContactEmpty />;
 
@@ -83,18 +110,30 @@ const ContactListLayoutDesktop = () => {
 const ContactBulkActionButtons = () => (
   <>
     <SelectAllButton />
-    <BulkTagButton />
-    <BulkExportButton />
-    <BulkDeleteButton />
+    <CanAccess resource="contacts" action="edit">
+      <BulkTagButton />
+    </CanAccess>
+    <CanAccess resource="contacts" action="export">
+      <BulkExportButton />
+    </CanAccess>
+    <CanAccess resource="contacts" action="delete">
+      <BulkDeleteButton />
+    </CanAccess>
   </>
 );
 
 const ContactListActions = () => (
   <TopToolbar>
     <SortButton fields={["first_name", "last_name", "last_seen"]} />
-    <DataImportButton resource="contacts" />
-    <ExportButton exporter={exporter} />
-    <CreateButton />
+    <CanAccess resource="contacts" action="import">
+      <DataImportButton resource="contacts" />
+    </CanAccess>
+    <CanAccess resource="contacts" action="export">
+      <ExportButton exporter={exporter} />
+    </CanAccess>
+    <CanAccess resource="contacts" action="create">
+      <CreateButton />
+    </CanAccess>
   </TopToolbar>
 );
 

@@ -14,6 +14,9 @@ import { colors } from "../tags/colors";
 import { mapSizeToCategory } from "../companies/sizes";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import { contactGender } from "../contacts/contactModel";
+import { prepareWorkspaceImport } from "./workspaceImport";
+
+const remote = import.meta.env.VITE_REMOTE_WORKSPACE === "true";
 
 export type ImportFromJsonStats = {
   sales: number;
@@ -268,9 +271,10 @@ export const useImportFromJson = (): [
             context_links: Array.isArray(dataToImport.context_links)
               ? dataToImport.context_links
               : undefined,
-            sales_id: dataToImport.sales_id
-              ? idsMaps.sales[dataToImport.sales_id]
-              : currentSale.id,
+            sales_id:
+              dataToImport.sales_id != null
+                ? idsMaps.sales[dataToImport.sales_id]
+                : currentSale.id,
             created_at: dataToImport.created_at,
           },
         });
@@ -323,6 +327,15 @@ export const useImportFromJson = (): [
       }
 
       try {
+        if (
+          remote &&
+          dataToImport.company_id != null &&
+          idsMaps.companies[dataToImport.company_id] == null
+        ) {
+          throw new Error(
+            `Customer was not imported (company_id ${dataToImport.company_id})`,
+          );
+        }
         // Validate gender against valid values
         const gender = dataToImport.gender?.trim();
         if (gender && !contactGender.some((g) => g.value === gender)) {
@@ -372,18 +385,20 @@ export const useImportFromJson = (): [
             linkedin_url: dataToImport.linkedin_url?.trim(),
             gender: gender || undefined,
             has_newsletter: !!dataToImport.has_newsletter,
-            company_id: dataToImport.company_id
-              ? idsMaps.companies[dataToImport.company_id]
-              : undefined,
+            company_id:
+              dataToImport.company_id != null
+                ? idsMaps.companies[dataToImport.company_id]
+                : undefined,
             email_jsonb: Array.isArray(dataToImport.emails)
               ? dataToImport.emails
               : undefined,
             phone_jsonb: Array.isArray(dataToImport.phones)
               ? dataToImport.phones
               : undefined,
-            sales_id: dataToImport.sales_id
-              ? idsMaps.sales[dataToImport.sales_id]
-              : currentSale.id,
+            sales_id:
+              dataToImport.sales_id != null
+                ? idsMaps.sales[dataToImport.sales_id]
+                : currentSale.id,
             tags: tagsIds,
             first_seen: dataToImport.created_at,
             last_seen: dataToImport.updated_at,
@@ -591,6 +606,47 @@ export const useImportFromJson = (): [
       }
     };
 
+    const finish = () => {
+      setState((old) => {
+        if (old.status === "error") return old;
+        const duration = Date.now() - startedAt.valueOf();
+        return { ...old, status: "success", duration };
+      });
+      refresh();
+    };
+
+    if (remote) {
+      try {
+        const plan = await prepareWorkspaceImport(
+          JSON.parse(await file.text()),
+          dataProvider,
+        );
+        idsMaps.sales = plan.salesMap;
+        idsMaps.companies = plan.companyMap;
+        idsMaps.contacts = plan.contactMap;
+        // Resolve references first, regardless of JSON property order. Remote
+        // accounts are managed by administrators only, never by file import.
+        for (const row of plan.companies) await importCompany(row);
+        for (const row of plan.contacts) await importContact(row);
+        for (const row of plan.notes) await importNote(row);
+        for (const row of plan.tasks) await importTask(row);
+        finish();
+      } catch (error) {
+        setState((old) => ({
+          ...old,
+          status: "error",
+          duration: Date.now() - startedAt.valueOf(),
+          error:
+            error instanceof SyntaxError
+              ? new Error("รูปแบบ JSON ไม่ถูกต้อง / Invalid JSON file.")
+              : error instanceof Error
+                ? error
+                : new Error(String(error)),
+        }));
+      }
+      return;
+    }
+
     let currentTask: Promise<any> | null = null;
     let currentBatch: Array<Promise<void>> = [];
     const BATCH_SIZE = 50;
@@ -670,18 +726,7 @@ export const useImportFromJson = (): [
       }
     }
 
-    setState((old) => {
-      if (old.status === "error") {
-        return old;
-      }
-      const duration = new Date().valueOf() - startedAt.valueOf();
-      return {
-        ...old,
-        status: "success",
-        duration,
-      };
-    });
-    refresh();
+    finish();
   });
 
   return [state, importFile, reset];

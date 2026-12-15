@@ -62,6 +62,32 @@ const App = () =>
       }
       store={memoryStore()}
     />
+  ) : remoteWorkspaceEnabled ? (
+    <main
+      className="mx-auto flex min-h-svh w-full max-w-lg flex-col justify-center px-5 py-10 text-foreground"
+      lang="th"
+    >
+      <section
+        className="rounded-2xl border bg-card p-6 shadow-sm"
+        role="alert"
+      >
+        <p className="mb-2 text-sm font-semibold text-primary">
+          DDC Agriculture CRM
+        </p>
+        <h1 className="text-2xl font-bold">โหลดข้อมูลทีมไม่สำเร็จ</h1>
+        <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+          กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง หากยังเปิดไม่ได้
+          โปรดติดต่อผู้ดูแลระบบ
+        </p>
+        <button
+          type="button"
+          className="mt-5 min-h-11 cursor-pointer rounded-lg bg-primary px-5 font-semibold text-primary-foreground"
+          onClick={() => window.location.reload()}
+        >
+          ลองโหลดอีกครั้ง
+        </button>
+      </section>
+    </main>
   ) : (
     <main className="mx-auto max-w-2xl p-8" role="alert">
       <h1 className="text-xl font-semibold">

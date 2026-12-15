@@ -24,6 +24,10 @@ import {
   useImportFromJson,
 } from "./useImportFromJson";
 import sampleFile from "./import-sample.json?url";
+import workspaceSample from "./import-workspace-sample.json?url";
+import { useDdcLocale } from "@/ddc/ui/labels";
+
+const remote = import.meta.env.VITE_REMOTE_WORKSPACE === "true";
 
 export const ImportPage = () => {
   const translate = useTranslate();
@@ -70,32 +74,39 @@ const ImportFromJsonIdle = ({
 }: {
   importFile: ImportFromJsonFunction;
   translate: (key: string, options?: any) => string;
-}) => (
-  <>
-    <DesignSlots page="import">
-      <div className="mb-4">
-        <p className="text-sm">
-          {translate("crm.import.idle.description_1", {
-            _: "You can import sales, companies, contacts, companies, notes, and tasks.",
-          })}
-        </p>
-        <p className="text-sm">
-          {translate("crm.import.idle.description_2", {
-            _: "Data must be in a JSON file matching the following sample:",
-          })}{" "}
-          <a
-            className="underline"
-            download="import-sample.json"
-            href={sampleFile}
-          >
-            sample.json
-          </a>
-        </p>
-      </div>
-      <ImportFromJsonForm importFile={importFile} translate={translate} />
-    </DesignSlots>
-  </>
-);
+}) => {
+  const th = useDdcLocale() === "th";
+  return (
+    <>
+      <DesignSlots page="import">
+        <div className="mb-4">
+          <p className="text-sm">
+            {remote
+              ? th
+                ? "นำเข้าลูกค้า ผู้ติดต่อ บันทึก และงานติดตามได้ หากระบุพนักงาน ให้ใช้ sales_id ที่มีอยู่ หรือจับคู่ใน sales ด้วยชื่อผู้ใช้หรืออีเมล ระบบจะไม่สร้างบัญชีจากไฟล์"
+                : "Import companies, contacts, notes and tasks. Reference an existing sales_id or match an employee in sales by username or email. Importing a file cannot create accounts."
+              : translate("crm.import.idle.description_1", {
+                  _: "You can import sales, companies, contacts, companies, notes, and tasks.",
+                })}
+          </p>
+          <p className="text-sm">
+            {translate("crm.import.idle.description_2", {
+              _: "Data must be in a JSON file matching the following sample:",
+            })}{" "}
+            <a
+              className="underline"
+              download="import-sample.json"
+              href={remote ? workspaceSample : sampleFile}
+            >
+              sample.json
+            </a>
+          </p>
+        </div>
+        <ImportFromJsonForm importFile={importFile} translate={translate} />
+      </DesignSlots>
+    </>
+  );
+};
 
 const ImportFromJsonError = ({
   importState,

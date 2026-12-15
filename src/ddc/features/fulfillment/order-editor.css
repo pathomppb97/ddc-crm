@@ -1,0 +1,114 @@
+.ff-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ff-editor-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ff-editor-heading p {
+  color: var(--ff-green);
+  font-size: clamp(17px, 1.8cqi, 22px);
+  font-weight: 600;
+  margin-top: 3px;
+}
+
+.ff-editor > fieldset > section {
+  background: var(--ff-paper);
+  border-color: var(--ff-border);
+  border-radius: 15px;
+}
+
+.ff-editor :is(.ff-primary, .ff-outline) {
+  font-size: 1rem;
+  min-height: 42px;
+  padding-inline: 20px;
+}
+
+.ff-editor-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ff-editor :is(input, select, textarea) {
+  color: var(--ff-ink);
+  background: var(--ff-paper);
+  border-color: var(--ff-field);
+  min-width: 0;
+  font-size: 1rem;
+}
+
+.ff-editor :is(input, select) {
+  min-height: 40px;
+}
+
+.ff-editor :is(label, summary) {
+  font-size: 0.96875rem;
+  line-height: 1.4;
+}
+
+.ff-editor-request textarea {
+  min-height: 100px;
+  max-height: 280px;
+  resize: vertical;
+}
+
+.ff-editor-source {
+  border-top: 1px solid var(--ff-border);
+  padding-top: 14px;
+  color: var(--ff-muted);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.ff-editor-source summary {
+  width: fit-content;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ff-editor-source p {
+  white-space: pre-wrap;
+  margin-top: 10px;
+}
+
+@container fulfillment (min-width: 580px) {
+  .ff-editor-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ff-editor-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@container fulfillment (min-width: 880px) {
+  .ff-editor-grid:not(.ff-editor-dates):has(> :nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ff-editor-grid > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
+
+@container fulfillment (min-width: 1050px) {
+  .ff-editor-dates {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container fulfillment (max-width: 579px) {
+  .ff-editor :is(input, select) {
+    min-height: 44px;
+  }
+  .ff-editor-request textarea {
+    min-height: 80px;
+  }
+  .ff-editor button[type="submit"] {
+    width: 100%;
+  }
+}

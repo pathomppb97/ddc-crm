@@ -538,6 +538,30 @@ describe("dashboard KPIs", () => {
     expect(kpis.winRate).toBe(100);
   });
 
+  it("uses the same records for the KPI and its drilldown, including converted leads created in the Bangkok reporting month", () => {
+    const kpis = computeKpis(
+      {
+        ...base,
+        leads: [
+          { id: 40, created_at: "2026-02-28T17:00:00Z", status: "converted" },
+          { id: 41, created_at: "2026-03-31T17:00:00Z", status: "new" },
+        ],
+      },
+      march,
+      "2026-03-20",
+    );
+    expect(kpis.records).toMatchObject({
+      newLeads: [40],
+      openDeals: [1, 2, 3],
+      quotations: [1, 2],
+      visits: [1],
+      overdueActions: [1],
+      overdueDeals: [],
+      overdueLeads: [],
+    });
+    expect(kpis.trend[0]).toMatchObject({ month: "2026-03", leads: 1 });
+  });
+
   it("uses ERP orders and invoices only when they exist", () => {
     const kpis = computeKpis(
       {

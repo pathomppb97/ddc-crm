@@ -1,0 +1,466 @@
+body:not(.welcome) {
+  --primary: #006439;
+  --primary-foreground: white;
+  --foreground: #0b1530;
+  --muted-foreground: #51676d;
+  --border: #d6dee9;
+  --card: #fff;
+  --background: #fff;
+  --ring: #0d806d;
+  --accent: #def4e9;
+  --muted: #f1f6f5;
+  background: #f6f8fb !important;
+  font-family: "IBM Plex Sans Thai", "Leelawadee UI", sans-serif !important;
+}
+body:not(.welcome) [data-slot="sidebar-wrapper"],
+.ff-shell {
+  background: #f6f8fb !important;
+  --sidebar-width: 296px !important;
+}
+[data-slot="sidebar"],
+[data-sidebar="sidebar"],
+.ddc-nav-brand {
+  display: none !important;
+}
+.ff-shell > div:has(> header.ddc-workbar) {
+  margin-left: 296px !important;
+  width: calc(100% - 296px) !important;
+}
+#concept {
+  box-sizing: border-box;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 296px;
+  height: max(100vh, 950px);
+  background: #fff;
+  color: #dfedea;
+  padding: 0 15px;
+  z-index: 80;
+  font: 15px "Leelawadee UI";
+  box-shadow:
+    0 100vh #fff,
+    0 200vh #fff,
+    0 300vh #fff,
+    0 400vh #fff,
+    0 500vh #fff,
+    0 600vh #fff;
+}
+#concept svg,
+.contextx svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.7;
+  flex: none;
+}
+.logox,
+.navrow,
+.endx,
+.contextx {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.logox {
+  height: 75px;
+  padding: 0 11px;
+  font: bold 18px "Segoe UI";
+  border-bottom: 1px solid #ffffff25;
+}
+.logox img {
+  width: 69px;
+  height: auto;
+  filter: brightness(0) invert(1);
+}
+#concept small {
+  display: block;
+  margin: 24px 13px 9px;
+  color: #99bbb6;
+  font-size: 12px;
+  font-weight: 600;
+}
+.navrow {
+  height: 44px;
+  padding: 0 12px;
+  margin-bottom: 3px;
+  font-weight: 500;
+}
+.navrow svg {
+  color: #a4c8c2;
+}
+.navrow.sel {
+  background: #cbf390;
+  color: #153832;
+  font-weight: bold;
+  border-radius: 10px;
+}
+.sel svg {
+  color: inherit;
+}
+.sel i {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-left: auto;
+}
+.endx {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  right: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #ffffff2e;
+  font: 600 14px "Segoe UI";
+}
+.endx em {
+  font: 12px "Segoe UI";
+  color: #a1c5be;
+}
+.barx {
+  height: 68px !important;
+  background: white !important;
+  padding-inline: 32px !important;
+  gap: 20px !important;
+  border-bottom: 1px solid #dae5e2 !important;
+}
+.barx [data-sidebar="trigger"] {
+  display: none;
+}
+.crumb {
+  white-space: pre;
+  color: #244b46;
+  font-size: 14px;
+  font-weight: 600;
+  margin-right: 24px;
+}
+main {
+  padding-inline: 32px !important;
+  background: transparent !important;
+}
+.contextx {
+  margin-top: 22px;
+  color: #54716c;
+  font-size: 14px;
+}
+.contextx b {
+  text-transform: capitalize;
+  color: #0d6757;
+  font-weight: 600;
+}
+.contextx span {
+  color: #77968e;
+  font-size: 19px;
+}
+main :is(h1, .ff-heading h1, .sales-header h1) {
+  color: #0a152d !important;
+  letter-spacing: -0.45px !important;
+  font-weight: 700 !important;
+  font-size: 28px !important;
+  line-height: 1.4 !important;
+}
+main :is([data-slot="card"], .ff-panel, .ddc-register-sheet, .ddc-kpi-tile) {
+  border: 1px solid #d6dee9 !important;
+  box-shadow: 0 2px 4px #17392b05 !important;
+  border-radius: 16px !important;
+  background: white;
+}
+main
+  :is(
+    input:not([type="checkbox"], [type="radio"]),
+    textarea,
+    [role="combobox"]
+  ) {
+  background: #fbfdfc !important;
+  border-color: #cadad6 !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+}
+main :is(.ff-primary, .bg-primary) {
+  background: #006439 !important;
+  color: white !important;
+  border-radius: 10px !important;
+}
+main :is(th, thead tr, .ff-table thead th) {
+  background: #edf0f5 !important;
+  color: #111b31 !important;
+  font-weight: 650 !important;
+}
+main .tablex tbody tr:nth-child(even) {
+  background: #f9fbfb;
+}
+main .tablex td {
+  border-color: #e5ecea !important;
+  padding-block: 12px !important;
+}
+main .ddc-entry-grid {
+  gap: 21px 28px !important;
+}
+.lblx {
+  font-size: 14px !important;
+  color: #244843 !important;
+  font-weight: 600 !important;
+}
+main .ddc-record-form {
+  max-width: 1120px !important;
+  margin-inline: auto;
+}
+main .ddc-record-fields dt {
+  color: #506c67 !important;
+  font-size: 13px !important;
+}
+main .ddc-record-fields dd {
+  font-size: 15px !important;
+  font-weight: 550 !important;
+}
+main .sales-main-kpis > *:first-child {
+  background: #115447 !important;
+  color: #fff !important;
+  border-color: #115447 !important;
+}
+main .sales-main-kpis > *:first-child :is(span, strong, p, div) {
+  color: #fff !important;
+}
+main .ff-metric:first-child .ff-metric-icon {
+  background: #cdf48d !important;
+  color: #134e43 !important;
+}
+main .sales-main-kpis > *:first-child svg {
+  color: #c8f68f !important;
+}
+main .ff-metric:nth-child(2) {
+  background: #fffaef !important;
+}
+main .ff-metric:nth-child(3) {
+  background: #f5f4fe !important;
+}
+main .ff-metric:nth-child(4) {
+  background: #eff8fc !important;
+}
+.welcome {
+  background: #f0f5f7 !important;
+}
+.welcome main {
+  background: white !important;
+  border-radius: 26px !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+.welcome .scene {
+  margin: 0 !important;
+  border-radius: 0;
+}
+.welcome form button[type="submit"] {
+  background: #076852 !important;
+  border-radius: 12px !important;
+}
+#welcome {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(transparent, #082d29ed);
+  color: white;
+  padding: 120px 42px 42px;
+  font-size: 17px;
+}
+#welcome b {
+  font: 700 12px "Segoe UI";
+  letter-spacing: 2px;
+  color: #daf89f;
+}
+#welcome h2 {
+  font-size: 32px;
+  margin: 8px 0;
+}
+.ddc-record-form .ddc-save-bar,
+main .sticky.bottom-0 {
+  position: static !important;
+}
+.groupx {
+  grid-column: 1/-1;
+  font-weight: 650;
+  font-size: 17px;
+  color: #143e38;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid #e0ebe8;
+  padding-top: 16px;
+}
+.groupx b {
+  background: #e1f4ea;
+  color: #116049;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font: 600 13px "Segoe UI";
+}
+main .sales-main-kpis > *:first-child .sales-kpi-icon {
+  color: #124535 !important;
+  background: #d3f69b !important;
+}
+main .ddc-entry-grid > p {
+  padding: 12px 16px !important;
+  background: #f1f7f5;
+  color: #3a5b53;
+  border-radius: 9px;
+}
+main .ddc-register-tools {
+  gap: 12px;
+}
+main .ddc-record-fields > div {
+  padding: 14px 6px !important;
+}
+.welcome main {
+  max-width: 1150px !important;
+}
+.welcome .panel {
+  padding: 60px !important;
+}
+.welcome #heading {
+  font-size: 34px !important;
+}
+
+#concept {
+  color: #10182b;
+  border-right: 1px solid #d5dce6;
+  font: 18px "Leelawadee UI";
+  height: max(100vh, 1000px);
+}
+#concept .logox {
+  border-bottom: 1px solid #dce1ea;
+  margin-inline: -15px;
+  padding: 0 22px;
+  gap: 14px;
+  font-size: 19px;
+  height: 68px;
+}
+#concept .logox img {
+  filter: none;
+  width: 83px;
+  border-right: 1px solid #dce1ea;
+  padding-right: 12px;
+}
+#concept small {
+  color: #50586b;
+  font-size: 16px;
+  margin: 26px 12px 10px;
+}
+.navrow {
+  height: 51px;
+  margin: 1px 0;
+  gap: 15px;
+  padding-inline: 15px;
+  font-weight: 500;
+}
+.navrow svg {
+  color: inherit !important;
+  width: 23px !important;
+  height: 23px !important;
+}
+.navrow.sel {
+  background: #dff6ec;
+  color: #006239;
+}
+.navrow.sel i {
+  display: none;
+}
+.backx {
+  border-top: 1px solid #d6dfe9;
+  font-size: 17px;
+  font-weight: 600;
+  color: #545e70;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 14px 0 4px;
+  padding: 10px 12px;
+}
+.backx span {
+  font: 26px "Segoe UI";
+}
+.barx [data-sidebar="trigger"] {
+  display: flex;
+}
+main {
+  padding-inline: 26px !important;
+}
+main .ff-metrics .ff-metric:nth-child(n) {
+  background: #fff !important;
+  border-radius: 13px !important;
+  color: #0a152d !important;
+}
+main .ff-metrics .ff-metric:first-child .ff-metric-icon {
+  background: #def7ec !important;
+  color: #076c46 !important;
+}
+main .ff-metrics .ff-metric:nth-child(4) .ff-metric-icon {
+  background: #ffe6e4 !important;
+  color: #b92424 !important;
+}
+main :is(.ff-heading h1, .sales-header h1) {
+  font-size: 34px !important;
+}
+main .ff-panel {
+  border-radius: 13px !important;
+}
+main .ff-progress dl {
+  display: flex;
+  justify-content: space-around;
+}
+main .ff-progress dl > div {
+  flex: 1;
+}
+main .ff-progress dl dt {
+  color: #525a6b;
+}
+main .tablex tbody tr:nth-child(even) {
+  background: white;
+}
+main .ddc-entry-grid > p {
+  background: #f5f8fa;
+}
+main
+  :is(
+    input:not([type="checkbox"], [type="radio"]),
+    textarea,
+    [role="combobox"]
+  ) {
+  background: #fff !important;
+  border-color: #c4ccd8 !important;
+}
+main .ff-table tbody tr td {
+  background: white !important;
+}
+main .ff-table tfoot td {
+  background: #e3f5ec !important;
+}
+main .ff-list .ff-table tbody td {
+  padding-block: 10px !important;
+}
+main .ddc-record-fields dt {
+  color: #576277 !important;
+}
+main .ddc-record-fields dd {
+  color: #111c31;
+}
+#concept .logox {
+  font: 700 18px "Segoe UI";
+  white-space: nowrap;
+  letter-spacing: -0.35px;
+  gap: 12px;
+  padding-inline: 20px;
+}
+#concept .logox b {
+  font-weight: 700;
+}
+#concept .logox img {
+  width: 89px;
+}
+#concept {
+  height: max(100vh, 970px);
+}
+.backx ~ .navrow {
+  height: 44px;
+  font-size: 16px;
+}

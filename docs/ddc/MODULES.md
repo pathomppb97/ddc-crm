@@ -16,10 +16,11 @@ Status legend: **Implemented** = working screens + persistence + tests. **Partia
 | Agriculture applications | Implemented | Agricultural machine models (manufacturer, equipment type, series, years) ↔ products many-to-many, verification with evidence |
 | RFQ | Implemented | Registration, items, requirements, target prices, delivery dates, engineering review (stamped), cost estimate reference |
 | Quotations | Implemented | Lines with discounts, totals, revisions, configurable approval rules by amount / currency / role, segregation of duties, notifications, customer status |
+| Order fulfillment | Implemented in the shared Cloudflare CRM | Customer orders, dated stock observations and commitments, independent PR approval, PO progress, dispatches, customer receipts and order-to-customer lead time. [Operator guide](ORDER-FULFILLMENT.md) |
 | OEM / ODM development | Implemented | Projects, requirements, feasibility, process / material / tooling notes, milestones by department, samples, customer approval, risks, documents |
 | OBM & aftermarket | Implemented | Brands, distributor / dealer network per territory, product coverage. Repeat-purchase analysis needs ERP orders (Partial) |
 | Complaints & service cases | Implemented | Categories, priorities, departments, affected products / lots, communication log, 8D / NCR / CAPA references, closure |
-| Dashboard | Implemented | KPIs with 10 filters (URL based), drill-down links, monthly trend, product interest chart, Excel export; estimated / quoted / ERP values separated |
+| Dashboard | Implemented | Current LINE orders by receipt date and unit, monthly and daily order counts, separate net billing by document date, scheduled SOs, order and document drilldowns, dated visit demand, undated survey requirements, scoped KPI export and D1 record coverage. [Data audit and operator walkthrough](DASHBOARD-EVIDENCE.md) |
 | RBAC | Implemented | 9 roles, editable matrix, own-record scope, enforced by RLS |
 | Audit log | Implemented | Database trigger, per-record history on every detail page, audit list |
 | Notifications | Implemented | Approval requests / decisions in-app; overdue follow-ups. No e-mail notifications |

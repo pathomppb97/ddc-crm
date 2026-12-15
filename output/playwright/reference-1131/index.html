@@ -1,0 +1,655 @@
+<!doctype html><meta charset="utf-8" /><title>DDC CRM | Design reference</title
+><style>
+  body {
+    margin: 4%;
+    background: #f0f4f6;
+    color: #142f42;
+    font: 16px Segoe UI;
+  }
+  main {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(370px, 100%), 1fr));
+    gap: 24px;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    padding: 14px;
+  }
+  a:hover {
+    outline: 2px solid teal;
+  }
+  img {
+    width: 100%;
+    aspect-ratio: 1.6;
+    object-fit: cover;
+    object-position: top;
+  }
+  input {
+    width: 100%;
+    padding: 14px;
+    margin: 16px 0 30px;
+    border: 1px solid #abc;
+    border-radius: 10px;
+    box-sizing: border-box;
+  }
+  small {
+    color: teal;
+  }
+</style>
+<h1>DDC Agriculture CRM &nbsp; / &nbsp; 139 screens</h1>
+15 Dec 2026 · Desktop · Local reference data · Internal use only<br />คลิกภาพเพื่อดูขนาดเต็ม<input
+  placeholder="Search by page, list, create, detail, edit"
+  oninput="
+    document
+      .querySelectorAll('a')
+      .forEach(
+        (a) =>
+          (a.hidden = !a.textContent
+            .toLowerCase()
+            .includes(this.value.toLowerCase())),
+      )
+  "
+/>
+<main>
+  <a href="00-login.png"
+    ><img loading="lazy" src="00-login.png" /><br /><b>00 · login</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="01-dashboard.png"
+    ><img loading="lazy" src="01-dashboard.png" /><br /><b>01 · dashboard</b
+    ><br /><small>1586 × 2929</small></a
+  ><a href="02-fulfillment.png"
+    ><img loading="lazy" src="02-fulfillment.png" /><br /><b>02 · fulfillment</b
+    ><br /><small>1586 × 1061</small></a
+  ><a href="03-order-detail.png"
+    ><img loading="lazy" src="03-order-detail.png" /><br /><b
+      >03 · order · detail</b
+    ><br /><small>1586 × 1043</small></a
+  ><a href="04-procurement.png"
+    ><img loading="lazy" src="04-procurement.png" /><br /><b>04 · procurement</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="05-shipment.png"
+    ><img loading="lazy" src="05-shipment.png" /><br /><b>05 · shipment</b
+    ><br /><small>1586 × 1306</small></a
+  ><a href="06-history.png"
+    ><img loading="lazy" src="06-history.png" /><br /><b>06 · history</b
+    ><br /><small>1586 × 1280</small></a
+  ><a href="07-order-edit.png"
+    ><img loading="lazy" src="07-order-edit.png" /><br /><b>07 · order · edit</b
+    ><br /><small>1586 × 1559</small></a
+  ><a href="08-order-create.png"
+    ><img loading="lazy" src="08-order-create.png" /><br /><b
+      >08 · order · create</b
+    ><br /><small>1586 × 1586</small></a
+  ><a href="101-field-visit.png"
+    ><img loading="lazy" src="101-field-visit.png" /><br /><b
+      >101 · field · visit</b
+    ><br /><small>1586 × 2446</small></a
+  ><a href="102-timeline.png"
+    ><img loading="lazy" src="102-timeline.png" /><br /><b>102 · timeline</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="103-catalog.png"
+    ><img loading="lazy" src="103-catalog.png" /><br /><b>103 · catalog</b
+    ><br /><small>1586 × 3009</small></a
+  ><a href="104-calendar.png"
+    ><img loading="lazy" src="104-calendar.png" /><br /><b>104 · calendar</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="105-profile.png"
+    ><img loading="lazy" src="105-profile.png" /><br /><b>105 · profile</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="106-settings.png"
+    ><img loading="lazy" src="106-settings.png" /><br /><b>106 · settings</b
+    ><br /><small>1586 × 3231</small></a
+  ><a href="107-import.png"
+    ><img loading="lazy" src="107-import.png" /><br /><b>107 · import</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="108-changelog.png"
+    ><img loading="lazy" src="108-changelog.png" /><br /><b>108 · changelog</b
+    ><br /><small>1586 × 6786</small></a
+  ><a href="109-permissions.png"
+    ><img loading="lazy" src="109-permissions.png" /><br /><b
+      >109 · permissions</b
+    ><br /><small>1586 × 1638</small></a
+  ><a href="110-lan-account.png"
+    ><img loading="lazy" src="110-lan-account.png" /><br /><b
+      >110 · lan · account</b
+    ><br /><small>1586 × 1478</small></a
+  ><a href="201-action_items-1-list.png"
+    ><img loading="lazy" src="201-action_items-1-list.png" /><br /><b
+      >201 · action items · 1 · list</b
+    ><br /><small>1586 × 2294</small></a
+  ><a href="201-action_items-2-create.png"
+    ><img loading="lazy" src="201-action_items-2-create.png" /><br /><b
+      >201 · action items · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="201-action_items-3-detail.png"
+    ><img loading="lazy" src="201-action_items-3-detail.png" /><br /><b
+      >201 · action items · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="201-action_items-4-edit.png"
+    ><img loading="lazy" src="201-action_items-4-edit.png" /><br /><b
+      >201 · action items · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="202-activities-1-list.png"
+    ><img loading="lazy" src="202-activities-1-list.png" /><br /><b
+      >202 · activities · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="202-activities-2-create.png"
+    ><img loading="lazy" src="202-activities-2-create.png" /><br /><b
+      >202 · activities · 2 · create</b
+    ><br /><small>1586 × 1375</small></a
+  ><a href="203-activity_participants-2-create.png"
+    ><img loading="lazy" src="203-activity_participants-2-create.png" /><br /><b
+      >203 · activity participants · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="204-activity_photos-2-create.png"
+    ><img loading="lazy" src="204-activity_photos-2-create.png" /><br /><b
+      >204 · activity photos · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="205-activity_products-2-create.png"
+    ><img loading="lazy" src="205-activity_products-2-create.png" /><br /><b
+      >205 · activity products · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="206-company_addresses-2-create.png"
+    ><img loading="lazy" src="206-company_addresses-2-create.png" /><br /><b
+      >206 · company addresses · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="207-company_business_models-2-create.png"
+    ><img
+      loading="lazy"
+      src="207-company_business_models-2-create.png"
+    /><br /><b>207 · company business models · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="208-company_product_interests-2-create.png"
+    ><img
+      loading="lazy"
+      src="208-company_product_interests-2-create.png"
+    /><br /><b>208 · company product interests · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="209-company_territories-2-create.png"
+    ><img loading="lazy" src="209-company_territories-2-create.png" /><br /><b
+      >209 · company territories · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="210-customer_capacity_profiles-2-create.png"
+    ><img
+      loading="lazy"
+      src="210-customer_capacity_profiles-2-create.png"
+    /><br /><b>210 · customer capacity profiles · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="211-customer_part_usage-2-create.png"
+    ><img loading="lazy" src="211-customer_part_usage-2-create.png" /><br /><b
+      >211 · customer part usage · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="212-companies-1-list.png"
+    ><img loading="lazy" src="212-companies-1-list.png" /><br /><b
+      >212 · companies · 1 · list</b
+    ><br /><small>1586 × 1451</small></a
+  ><a href="212-companies-2-create.png"
+    ><img loading="lazy" src="212-companies-2-create.png" /><br /><b
+      >212 · companies · 2 · create</b
+    ><br /><small>1586 × 1615</small></a
+  ><a href="212-companies-3-detail.png"
+    ><img loading="lazy" src="212-companies-3-detail.png" /><br /><b
+      >212 · companies · 3 · detail</b
+    ><br /><small>1586 × 4713</small></a
+  ><a href="212-companies-4-edit.png"
+    ><img loading="lazy" src="212-companies-4-edit.png" /><br /><b
+      >212 · companies · 4 · edit</b
+    ><br /><small>1586 × 1617</small></a
+  ><a href="213-deal_competitors-2-create.png"
+    ><img loading="lazy" src="213-deal_competitors-2-create.png" /><br /><b
+      >213 · deal competitors · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="214-deal_products-2-create.png"
+    ><img loading="lazy" src="214-deal_products-2-create.png" /><br /><b
+      >214 · deal products · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="215-leads-1-list.png"
+    ><img loading="lazy" src="215-leads-1-list.png" /><br /><b
+      >215 · leads · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="215-leads-2-create.png"
+    ><img loading="lazy" src="215-leads-2-create.png" /><br /><b
+      >215 · leads · 2 · create</b
+    ><br /><small>1586 × 1325</small></a
+  ><a href="217-quotation_items-2-create.png"
+    ><img loading="lazy" src="217-quotation_items-2-create.png" /><br /><b
+      >217 · quotation items · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="218-quotations-1-list.png"
+    ><img loading="lazy" src="218-quotations-1-list.png" /><br /><b
+      >218 · quotations · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="218-quotations-2-create.png"
+    ><img loading="lazy" src="218-quotations-2-create.png" /><br /><b
+      >218 · quotations · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="219-rfq_items-2-create.png"
+    ><img loading="lazy" src="219-rfq_items-2-create.png" /><br /><b
+      >219 · rfq items · 2 · create</b
+    ><br /><small>1586 × 1015</small></a
+  ><a href="220-rfqs-1-list.png"
+    ><img loading="lazy" src="220-rfqs-1-list.png" /><br /><b
+      >220 · rfqs · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="220-rfqs-2-create.png"
+    ><img loading="lazy" src="220-rfqs-2-create.png" /><br /><b
+      >220 · rfqs · 2 · create</b
+    ><br /><small>1586 × 1197</small></a
+  ><a href="221-service_case_communications-2-create.png"
+    ><img
+      loading="lazy"
+      src="221-service_case_communications-2-create.png"
+    /><br /><b>221 · service case communications · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="222-service_case_products-2-create.png"
+    ><img loading="lazy" src="222-service_case_products-2-create.png" /><br /><b
+      >222 · service case products · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="223-service_cases-1-list.png"
+    ><img loading="lazy" src="223-service_cases-1-list.png" /><br /><b
+      >223 · service cases · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="223-service_cases-2-create.png"
+    ><img loading="lazy" src="223-service_cases-2-create.png" /><br /><b
+      >223 · service cases · 2 · create</b
+    ><br /><small>1586 × 1607</small></a
+  ><a href="224-brands-1-list.png"
+    ><img loading="lazy" src="224-brands-1-list.png" /><br /><b
+      >224 · brands · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="224-brands-2-create.png"
+    ><img loading="lazy" src="224-brands-2-create.png" /><br /><b
+      >224 · brands · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="225-product_machine_applications-1-list.png"
+    ><img
+      loading="lazy"
+      src="225-product_machine_applications-1-list.png"
+    /><br /><b>225 · product machine applications · 1 · list</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="225-product_machine_applications-2-create.png"
+    ><img
+      loading="lazy"
+      src="225-product_machine_applications-2-create.png"
+    /><br /><b>225 · product machine applications · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="226-machine_models-1-list.png"
+    ><img loading="lazy" src="226-machine_models-1-list.png" /><br /><b
+      >226 · machine models · 1 · list</b
+    ><br /><small>1586 × 1401</small></a
+  ><a href="226-machine_models-2-create.png"
+    ><img loading="lazy" src="226-machine_models-2-create.png" /><br /><b
+      >226 · machine models · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="226-machine_models-3-detail.png"
+    ><img loading="lazy" src="226-machine_models-3-detail.png" /><br /><b
+      >226 · machine models · 3 · detail</b
+    ><br /><small>1586 × 1396</small></a
+  ><a href="226-machine_models-4-edit.png"
+    ><img loading="lazy" src="226-machine_models-4-edit.png" /><br /><b
+      >226 · machine models · 4 · edit</b
+    ><br /><small>1586 × 1202</small></a
+  ><a href="227-manufacturers-1-list.png"
+    ><img loading="lazy" src="227-manufacturers-1-list.png" /><br /><b
+      >227 · manufacturers · 1 · list</b
+    ><br /><small>1586 × 1401</small></a
+  ><a href="227-manufacturers-2-create.png"
+    ><img loading="lazy" src="227-manufacturers-2-create.png" /><br /><b
+      >227 · manufacturers · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="227-manufacturers-3-detail.png"
+    ><img loading="lazy" src="227-manufacturers-3-detail.png" /><br /><b
+      >227 · manufacturers · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="227-manufacturers-4-edit.png"
+    ><img loading="lazy" src="227-manufacturers-4-edit.png" /><br /><b
+      >227 · manufacturers · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="228-product_customer_references-2-create.png"
+    ><img
+      loading="lazy"
+      src="228-product_customer_references-2-create.png"
+    /><br /><b>228 · product customer references · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="229-product_hierarchy_nodes-1-list.png"
+    ><img loading="lazy" src="229-product_hierarchy_nodes-1-list.png" /><br /><b
+      >229 · product hierarchy nodes · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="229-product_hierarchy_nodes-2-create.png"
+    ><img
+      loading="lazy"
+      src="229-product_hierarchy_nodes-2-create.png"
+    /><br /><b>229 · product hierarchy nodes · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="229-product_hierarchy_nodes-3-detail.png"
+    ><img
+      loading="lazy"
+      src="229-product_hierarchy_nodes-3-detail.png"
+    /><br /><b>229 · product hierarchy nodes · 3 · detail</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="229-product_hierarchy_nodes-4-edit.png"
+    ><img loading="lazy" src="229-product_hierarchy_nodes-4-edit.png" /><br /><b
+      >229 · product hierarchy nodes · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="230-product_relations-2-create.png"
+    ><img loading="lazy" src="230-product_relations-2-create.png" /><br /><b
+      >230 · product relations · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="231-product_revisions-2-create.png"
+    ><img loading="lazy" src="231-product_revisions-2-create.png" /><br /><b
+      >231 · product revisions · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="232-product_specifications-2-create.png"
+    ><img
+      loading="lazy"
+      src="232-product_specifications-2-create.png"
+    /><br /><b>232 · product specifications · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="232-product_specifications-3-detail.png"
+    ><img
+      loading="lazy"
+      src="232-product_specifications-3-detail.png"
+    /><br /><b>232 · product specifications · 3 · detail</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="232-product_specifications-4-edit.png"
+    ><img loading="lazy" src="232-product_specifications-4-edit.png" /><br /><b
+      >232 · product specifications · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="233-products-1-list.png"
+    ><img loading="lazy" src="233-products-1-list.png" /><br /><b
+      >233 · products · 1 · list</b
+    ><br /><small>1586 × 1401</small></a
+  ><a href="233-products-2-create.png"
+    ><img loading="lazy" src="233-products-2-create.png" /><br /><b
+      >233 · products · 2 · create</b
+    ><br /><small>1586 × 1315</small></a
+  ><a href="233-products-3-detail.png"
+    ><img loading="lazy" src="233-products-3-detail.png" /><br /><b
+      >233 · products · 3 · detail</b
+    ><br /><small>1586 × 2102</small></a
+  ><a href="233-products-4-edit.png"
+    ><img loading="lazy" src="233-products-4-edit.png" /><br /><b
+      >233 · products · 4 · edit</b
+    ><br /><small>1586 × 1317</small></a
+  ><a href="234-dealer_product_coverage-2-create.png"
+    ><img
+      loading="lazy"
+      src="234-dealer_product_coverage-2-create.png"
+    /><br /><b>234 · dealer product coverage · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="235-dealer_networks-1-list.png"
+    ><img loading="lazy" src="235-dealer_networks-1-list.png" /><br /><b
+      >235 · dealer networks · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="235-dealer_networks-2-create.png"
+    ><img loading="lazy" src="235-dealer_networks-2-create.png" /><br /><b
+      >235 · dealer networks · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="236-dev_project_milestones-2-create.png"
+    ><img
+      loading="lazy"
+      src="236-dev_project_milestones-2-create.png"
+    /><br /><b>236 · dev project milestones · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="237-dev_projects-1-list.png"
+    ><img loading="lazy" src="237-dev_projects-1-list.png" /><br /><b
+      >237 · dev projects · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="237-dev_projects-2-create.png"
+    ><img loading="lazy" src="237-dev_projects-2-create.png" /><br /><b
+      >237 · dev projects · 2 · create</b
+    ><br /><small>1586 × 1683</small></a
+  ><a href="238-dev_project_requirements-2-create.png"
+    ><img
+      loading="lazy"
+      src="238-dev_project_requirements-2-create.png"
+    /><br /><b>238 · dev project requirements · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="239-dev_project_risks-2-create.png"
+    ><img loading="lazy" src="239-dev_project_risks-2-create.png" /><br /><b
+      >239 · dev project risks · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="240-dev_project_samples-2-create.png"
+    ><img loading="lazy" src="240-dev_project_samples-2-create.png" /><br /><b
+      >240 · dev project samples · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="241-approval_rules-1-list.png"
+    ><img loading="lazy" src="241-approval_rules-1-list.png" /><br /><b
+      >241 · approval rules · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="241-approval_rules-2-create.png"
+    ><img loading="lazy" src="241-approval_rules-2-create.png" /><br /><b
+      >241 · approval rules · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="242-audit_log-1-list.png"
+    ><img loading="lazy" src="242-audit_log-1-list.png" /><br /><b
+      >242 · audit log · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="243-business_models-1-list.png"
+    ><img loading="lazy" src="243-business_models-1-list.png" /><br /><b
+      >243 · business models · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="243-business_models-2-create.png"
+    ><img loading="lazy" src="243-business_models-2-create.png" /><br /><b
+      >243 · business models · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="243-business_models-3-detail.png"
+    ><img loading="lazy" src="243-business_models-3-detail.png" /><br /><b
+      >243 · business models · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="243-business_models-4-edit.png"
+    ><img loading="lazy" src="243-business_models-4-edit.png" /><br /><b
+      >243 · business models · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="244-custom_field_definitions-1-list.png"
+    ><img
+      loading="lazy"
+      src="244-custom_field_definitions-1-list.png"
+    /><br /><b>244 · custom field definitions · 1 · list</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="244-custom_field_definitions-2-create.png"
+    ><img
+      loading="lazy"
+      src="244-custom_field_definitions-2-create.png"
+    /><br /><b>244 · custom field definitions · 2 · create</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="245-ddc_roles-2-create.png"
+    ><img loading="lazy" src="245-ddc_roles-2-create.png" /><br /><b
+      >245 · ddc roles · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="245-ddc_roles-3-detail.png"
+    ><img loading="lazy" src="245-ddc_roles-3-detail.png" /><br /><b
+      >245 · ddc roles · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="245-ddc_roles-4-edit.png"
+    ><img loading="lazy" src="245-ddc_roles-4-edit.png" /><br /><b
+      >245 · ddc roles · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="246-document_references-2-create.png"
+    ><img loading="lazy" src="246-document_references-2-create.png" /><br /><b
+      >246 · document references · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="246-document_references-3-detail.png"
+    ><img loading="lazy" src="246-document_references-3-detail.png" /><br /><b
+      >246 · document references · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="246-document_references-4-edit.png"
+    ><img loading="lazy" src="246-document_references-4-edit.png" /><br /><b
+      >246 · document references · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="247-master_options-1-list.png"
+    ><img loading="lazy" src="247-master_options-1-list.png" /><br /><b
+      >247 · master options · 1 · list</b
+    ><br /><small>1586 × 1401</small></a
+  ><a href="247-master_options-2-create.png"
+    ><img loading="lazy" src="247-master_options-2-create.png" /><br /><b
+      >247 · master options · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="247-master_options-3-detail.png"
+    ><img loading="lazy" src="247-master_options-3-detail.png" /><br /><b
+      >247 · master options · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="247-master_options-4-edit.png"
+    ><img loading="lazy" src="247-master_options-4-edit.png" /><br /><b
+      >247 · master options · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="248-option_categories-2-create.png"
+    ><img loading="lazy" src="248-option_categories-2-create.png" /><br /><b
+      >248 · option categories · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="248-option_categories-3-detail.png"
+    ><img loading="lazy" src="248-option_categories-3-detail.png" /><br /><b
+      >248 · option categories · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="248-option_categories-4-edit.png"
+    ><img loading="lazy" src="248-option_categories-4-edit.png" /><br /><b
+      >248 · option categories · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="249-pipeline_stages-2-create.png"
+    ><img loading="lazy" src="249-pipeline_stages-2-create.png" /><br /><b
+      >249 · pipeline stages · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="249-pipeline_stages-3-detail.png"
+    ><img loading="lazy" src="249-pipeline_stages-3-detail.png" /><br /><b
+      >249 · pipeline stages · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="249-pipeline_stages-4-edit.png"
+    ><img loading="lazy" src="249-pipeline_stages-4-edit.png" /><br /><b
+      >249 · pipeline stages · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="250-pipelines-1-list.png"
+    ><img loading="lazy" src="250-pipelines-1-list.png" /><br /><b
+      >250 · pipelines · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="250-pipelines-2-create.png"
+    ><img loading="lazy" src="250-pipelines-2-create.png" /><br /><b
+      >250 · pipelines · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="250-pipelines-3-detail.png"
+    ><img loading="lazy" src="250-pipelines-3-detail.png" /><br /><b
+      >250 · pipelines · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="250-pipelines-4-edit.png"
+    ><img loading="lazy" src="250-pipelines-4-edit.png" /><br /><b
+      >250 · pipelines · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="251-territories-1-list.png"
+    ><img loading="lazy" src="251-territories-1-list.png" /><br /><b
+      >251 · territories · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="251-territories-2-create.png"
+    ><img loading="lazy" src="251-territories-2-create.png" /><br /><b
+      >251 · territories · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="251-territories-3-detail.png"
+    ><img loading="lazy" src="251-territories-3-detail.png" /><br /><b
+      >251 · territories · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="251-territories-4-edit.png"
+    ><img loading="lazy" src="251-territories-4-edit.png" /><br /><b
+      >251 · territories · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="252-customer_fleets-1-list.png"
+    ><img loading="lazy" src="252-customer_fleets-1-list.png" /><br /><b
+      >252 · customer fleets · 1 · list</b
+    ><br /><small>1586 × 1791</small></a
+  ><a href="252-customer_fleets-3-detail.png"
+    ><img loading="lazy" src="252-customer_fleets-3-detail.png" /><br /><b
+      >252 · customer fleets · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="253-customer_purchase_history-1-list.png"
+    ><img
+      loading="lazy"
+      src="253-customer_purchase_history-1-list.png"
+    /><br /><b>253 · customer purchase history · 1 · list</b><br /><small
+      >1586 × 1527</small
+    ></a
+  ><a href="253-customer_purchase_history-3-detail.png"
+    ><img
+      loading="lazy"
+      src="253-customer_purchase_history-3-detail.png"
+    /><br /><b>253 · customer purchase history · 3 · detail</b><br /><small
+      >1586 × 992</small
+    ></a
+  ><a href="254-customer_requirements-1-list.png"
+    ><img loading="lazy" src="254-customer_requirements-1-list.png" /><br /><b
+      >254 · customer requirements · 1 · list</b
+    ><br /><small>1586 × 1527</small></a
+  ><a href="254-customer_requirements-3-detail.png"
+    ><img loading="lazy" src="254-customer_requirements-3-detail.png" /><br /><b
+      >254 · customer requirements · 3 · detail</b
+    ><br /><small>1586 × 1082</small></a
+  ><a href="255-customer_samples-1-list.png"
+    ><img loading="lazy" src="255-customer_samples-1-list.png" /><br /><b
+      >255 · customer samples · 1 · list</b
+    ><br /><small>1586 × 1547</small></a
+  ><a href="255-customer_samples-3-detail.png"
+    ><img loading="lazy" src="255-customer_samples-3-detail.png" /><br /><b
+      >255 · customer samples · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="256-customer_source_rows-1-list.png"
+    ><img loading="lazy" src="256-customer_source_rows-1-list.png" /><br /><b
+      >256 · customer source rows · 1 · list</b
+    ><br /><small>1586 × 1365</small></a
+  ><a href="256-customer_source_rows-3-detail.png"
+    ><img loading="lazy" src="256-customer_source_rows-3-detail.png" /><br /><b
+      >256 · customer source rows · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="257-deals-1-list.png"
+    ><img loading="lazy" src="257-deals-1-list.png" /><br /><b
+      >257 · deals · 1 · list</b
+    ><br /><small>1586 × 1128</small></a
+  ><a href="257-deals-2-create.png"
+    ><img loading="lazy" src="257-deals-2-create.png" /><br /><b
+      >257 · deals · 2 · create</b
+    ><br /><small>1586 × 1128</small></a
+  ><a href="258-contacts-1-list.png"
+    ><img loading="lazy" src="258-contacts-1-list.png" /><br /><b
+      >258 · contacts · 1 · list</b
+    ><br /><small>1586 × 1610</small></a
+  ><a href="258-contacts-2-create.png"
+    ><img loading="lazy" src="258-contacts-2-create.png" /><br /><b
+      >258 · contacts · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="258-contacts-3-detail.png"
+    ><img loading="lazy" src="258-contacts-3-detail.png" /><br /><b
+      >258 · contacts · 3 · detail</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="258-contacts-4-edit.png"
+    ><img loading="lazy" src="258-contacts-4-edit.png" /><br /><b
+      >258 · contacts · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="259-sales-1-list.png"
+    ><img loading="lazy" src="259-sales-1-list.png" /><br /><b
+      >259 · sales · 1 · list</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="259-sales-2-create.png"
+    ><img loading="lazy" src="259-sales-2-create.png" /><br /><b
+      >259 · sales · 2 · create</b
+    ><br /><small>1586 × 992</small></a
+  ><a href="259-sales-4-edit.png"
+    ><img loading="lazy" src="259-sales-4-edit.png" /><br /><b
+      >259 · sales · 4 · edit</b
+    ><br /><small>1586 × 992</small></a
+  >
+</main>

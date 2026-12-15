@@ -54,3 +54,11 @@ export const formatMoney = (
   });
   return currency ? `${text} ${currency}` : text;
 };
+
+/** Preserve source identifiers in the record while presenting a readable heading. */
+export function customerHeading(value: unknown, locale: DdcLocale) {
+  const name = String(value ?? "").trim();
+  if (!name || /^ERP_Code_/i.test(name))
+    return locale === "th" ? "รอยืนยันชื่อลูกค้า" : "Name pending confirmation";
+  return name;
+}

@@ -1,20 +1,43 @@
 import { useMemo, useState } from "react";
-import { useGetList, useTranslate } from "ra-core";
+import { useCanAccess, useGetList, useTranslate } from "ra-core";
 import { Link } from "react-router";
 import { Package, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useDdcLocale } from "../../ui/labels";
-import { partImages } from "../PartImages";
+import { partMedia, PartThumbnail } from "../PartImages";
+import { demandByUnit, matchesPart } from "./fieldOverview";
+import "./field-workspace.css";
+
+const mediaPriority = { cad: 0, illustration: 1, photo: 2, missing: 3 };
 
 export const PartCatalogPage = () => {
   const locale = useDdcLocale();
   const translate = useTranslate();
   const [query, setQuery] = useState("");
   const [familyFilter, setFamilyFilter] = useState("all");
+  const [imageFilter, setImageFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState("images");
+  const [demandOnly, setDemandOnly] = useState(false);
+  const th = locale === "th";
+  const { canAccess: canVisit } = useCanAccess({
+    resource: "activities",
+    action: "create",
+  });
+  const reset = () => {
+    setQuery("");
+    setFamilyFilter("all");
+    setDemandOnly(false);
+    setImageFilter("all");
+  };
 
-  const { data: products = [], isPending } = useGetList("products", {
+  const {
+    data: products = [],
+    isPending,
+    isError,
+    refetch,
+  } = useGetList("products", {
     pagination: { page: 1, perPage: 1000 },
     sort: { field: "part_number", order: "ASC" },
   });
@@ -23,20 +46,19 @@ export const PartCatalogPage = () => {
     pagination: { page: 1, perPage: 50 },
     sort: { field: "sort_order", order: "ASC" },
   });
-  const { data: activityProducts = [] } = useGetList("activity_products", {
+  const {
+    data: activityProducts = [],
+    isPending: demandPending,
+    isError: demandError,
+  } = useGetList("activity_products", {
     pagination: { page: 1, perPage: 2000 },
     sort: { field: "id", order: "ASC" },
   });
 
-  const demandByProduct = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const row of activityProducts) {
-      if (row.product_id == null || row.quantity == null) continue;
-      const k = String(row.product_id);
-      map.set(k, (map.get(k) ?? 0) + Number(row.quantity));
-    }
-    return map;
-  }, [activityProducts]);
+  const demandByProduct = useMemo(
+    () => demandByUnit(activityProducts, products),
+    [activityProducts, products],
+  );
 
   const familyNameById = useMemo(
     () =>
@@ -49,35 +71,58 @@ export const PartCatalogPage = () => {
     [families, locale],
   );
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return products.filter((p) => {
-      if (familyFilter === "other") {
-        if (p.node_id != null) return false;
-      } else if (familyFilter !== "all" && String(p.node_id) !== familyFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return [p.part_number, p.name, p.name_en, p.material, p.description].some(
-        (v) =>
-          String(v ?? "")
-            .toLowerCase()
-            .includes(q),
-      );
-    });
-  }, [products, familyFilter, query]);
+  const matches = useMemo(() => {
+    return products
+      .filter((p) => {
+        if (demandOnly && !demandByProduct.has(String(p.id))) return false;
+        if (familyFilter === "other") {
+          if (p.node_id != null) return false;
+        } else if (
+          familyFilter !== "all" &&
+          String(p.node_id) !== familyFilter
+        ) {
+          return false;
+        }
+        return matchesPart(p, query);
+      })
+      .map((prod) => ({
+        prod,
+        images: partMedia(prod.part_number, prod.custom_fields),
+      }));
+  }, [products, familyFilter, query, demandOnly, demandByProduct]);
+  const withImages = matches.filter(({ images }) => images.length > 0).length;
+  const withStep = matches.filter(
+    ({ images }) => images[0]?.original?.kind === "cad",
+  ).length;
+  const withDraft = matches.filter(
+    ({ images }) => images[0]?.original?.kind === "illustration",
+  ).length;
+  const filtered = matches.filter(({ images }) => {
+    if (imageFilter === "all") return true;
+    if (imageFilter === "available") return images.length > 0;
+    if (imageFilter === "missing") return images.length === 0;
+    return images[0]?.original?.kind === imageFilter;
+  });
+
+  if (sortOrder === "images") {
+    filtered.sort(
+      (a, b) =>
+        mediaPriority[a.images[0]?.kind ?? "missing"] -
+        mediaPriority[b.images[0]?.kind ?? "missing"],
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 py-5 pb-24 md:pb-10">
+    <div className="field-workspace field-catalog">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="tabular-nums">
-            {translate("ddc.field.part_catalog")} ({filtered.length})
+            {translate("ddc.field.part_catalog")}
           </h1>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {locale === "th"
-              ? "ค้นหาพาร์ทเกษตร DDC เพื่อเปิดดูสเปคหน้างานหรือเพิ่มเข้าบันทึกการเข้าพบ"
-              : "Field reference for DDC Agriculture parts and field demand totals"}
+              ? "STEP คือภาพเรนเดอร์จากไฟล์แบบ ส่วน DRAFT คือภาพจำลองประกอบการขาย โปรดตรวจสอบแบบก่อนยืนยันสเปก"
+              : "STEP renders come from CAD files. DRAFT renders are illustrative. Check the drawing before confirming specifications."}
           </p>
         </div>
         <Button
@@ -90,28 +135,70 @@ export const PartCatalogPage = () => {
         </Button>
       </div>
 
-      <div className="space-y-2.5">
-        <div className="relative max-w-xl">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={
-              locale === "th"
-                ? "ค้นหารหัสพาร์ท (1DD05011) ขนาด (5mm, 17T) หรือรุ่นรถ (JD, CASE, CAMECO)"
-                : "Search part number, spec, or machine model"
-            }
-            className="h-10 bg-card pl-9"
-          />
+      <section
+        className="field-filters"
+        aria-label={th ? "ค้นหาและกรองสินค้า" : "Search and filter products"}
+      >
+        <div className="field-filter-row">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              type="search"
+              aria-label={th ? "ค้นหาสินค้า" : "Search products"}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={
+                locale === "th"
+                  ? "ค้นหารหัสพาร์ท ชื่อ ขนาด หรือรุ่นรถ"
+                  : "Search part number, spec, or machine model"
+              }
+              className="h-10 bg-card pl-9"
+            />
+          </div>
+          <select
+            className="ddc-select ddc-select--inline"
+            aria-label={th ? "สถานะภาพสินค้า" : "Product images"}
+            value={imageFilter}
+            onChange={(event) => setImageFilter(event.target.value)}
+          >
+            <option value="all">
+              {th
+                ? `ทั้งหมด · มีภาพ ${withImages}/${matches.length}`
+                : `All · ${withImages}/${matches.length} with images`}
+            </option>
+            <option value="available">
+              {th ? "มีภาพสินค้า" : "With images"} ({withImages})
+            </option>
+            <option value="cad">
+              {th ? "เรนเดอร์จาก STEP" : "STEP renders"} ({withStep})
+            </option>
+            <option value="illustration">
+              {th ? "ภาพจำลอง DRAFT" : "DRAFT renders"} ({withDraft})
+            </option>
+            <option value="missing">
+              {th ? "รอภาพสินค้า" : "Awaiting images"} (
+              {matches.length - withImages})
+            </option>
+          </select>
+          <label className="field-check">
+            <input
+              type="checkbox"
+              checked={demandOnly}
+              onChange={(e) => setDemandOnly(e.target.checked)}
+              disabled={!demandOnly && (demandPending || demandError)}
+            />
+            {th ? "มีความต้องการจากการเข้าพบ" : "With field demand"}
+          </label>
         </div>
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+        <div className="field-chips">
           <button
             type="button"
             onClick={() => setFamilyFilter("all")}
             data-active={familyFilter === "all"}
+            aria-pressed={familyFilter === "all"}
             className="ddc-chip"
           >
             {locale === "th" ? "ทั้งหมด" : "All"}
@@ -122,6 +209,7 @@ export const PartCatalogPage = () => {
               type="button"
               onClick={() => setFamilyFilter(String(f.id))}
               data-active={familyFilter === String(f.id)}
+              aria-pressed={familyFilter === String(f.id)}
               className="ddc-chip"
             >
               {locale === "en" && f.name_en ? f.name_en : f.name}
@@ -131,14 +219,59 @@ export const PartCatalogPage = () => {
             type="button"
             onClick={() => setFamilyFilter("other")}
             data-active={familyFilter === "other"}
+            aria-pressed={familyFilter === "other"}
             className="ddc-chip"
           >
             {locale === "th" ? "Shear Plate / อื่นๆ" : "Shear Plate / Other"}
           </button>
         </div>
-      </div>
+        <div className="field-results">
+          <span role="status">
+            {th
+              ? `แสดง ${filtered.length} จาก ${products.length} พาร์ท`
+              : `Showing ${filtered.length} of ${products.length} parts`}
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              className="ddc-select ddc-select--inline"
+              aria-label={th ? "การเรียงสินค้า" : "Product order"}
+              value={sortOrder}
+              onChange={(event) => setSortOrder(event.target.value)}
+            >
+              <option value="images">
+                {th ? "สินค้ามีภาพก่อน" : "Images first"}
+              </option>
+              <option value="code">
+                {th ? "เรียงตามรหัส" : "Part number"}
+              </option>
+            </select>
+            {(query ||
+              demandOnly ||
+              familyFilter !== "all" ||
+              imageFilter !== "all") && (
+              <button type="button" onClick={reset}>
+                {th ? "ล้างตัวกรอง" : "Clear filters"}
+              </button>
+            )}
+          </div>
+        </div>
+        {demandError && (
+          <p role="alert">
+            {th
+              ? "โหลดข้อมูลความต้องการจากการเข้าพบไม่สำเร็จ"
+              : "Field demand could not be loaded."}
+          </p>
+        )}
+      </section>
 
-      {isPending ? (
+      {isError ? (
+        <div role="alert" className="field-results">
+          {th ? "โหลดรายการสินค้าไม่สำเร็จ" : "Could not load products."}
+          <button type="button" onClick={() => void refetch()}>
+            {th ? "ลองอีกครั้ง" : "Retry"}
+          </button>
+        </div>
+      ) : isPending || (demandOnly && demandPending) ? (
         <div
           className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
           aria-busy="true"
@@ -165,10 +298,9 @@ export const PartCatalogPage = () => {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((prod, idx) => {
-            const thumb = partImages(prod.custom_fields?.photo_images)[0]?.src;
-            const demand = demandByProduct.get(String(prod.id)) ?? 0;
+        <div className="field-products">
+          {filtered.map(({ prod, images }, idx) => {
+            const demand = demandByProduct.get(String(prod.id));
             const famName =
               prod.node_id != null
                 ? familyNameById.get(String(prod.node_id))
@@ -180,46 +312,43 @@ export const PartCatalogPage = () => {
                 className="flex flex-col justify-between"
               >
                 <CardContent className="flex flex-1 flex-col gap-3">
-                  <div className="flex items-start gap-3">
-                    {thumb ? (
-                      <img
-                        src={thumb}
-                        alt={String(prod.part_number)}
-                        className="size-16 shrink-0 rounded-md border border-border bg-muted/60 object-cover"
-                        loading={idx < 3 ? "eager" : "lazy"}
-                      />
-                    ) : (
-                      <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
-                        <Package className="size-6" aria-hidden="true" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">
-                          {prod.part_number}
+                  <PartThumbnail
+                    images={images}
+                    partNumber={prod.part_number}
+                    eager={idx < 3}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">
+                        {prod.part_number}
+                      </span>
+                      {famName && (
+                        <span className="truncate text-xs text-muted-foreground">
+                          {famName}
                         </span>
-                        {famName && (
-                          <span className="truncate text-xs text-muted-foreground">
-                            {famName}
-                          </span>
-                        )}
-                      </div>
-                      <Link
-                        to={`/products/${prod.id}/show`}
-                        className="mt-1.5 block text-sm font-semibold leading-snug text-foreground underline-offset-2 hover:text-primary hover:underline"
-                      >
-                        {prod.name}
-                      </Link>
-                      {demand > 0 && (
-                        <div className="mt-1 text-xs font-medium text-primary tabular-nums">
-                          {locale === "th"
-                            ? `ยอดต้องการภาคสนาม: ${demand.toLocaleString("th-TH")} ${prod.uom || "pcs"}`
-                            : `Field demand: ${demand.toLocaleString("en-US")} ${prod.uom || "pcs"}`}
-                        </div>
                       )}
                     </div>
+                    <Link
+                      to={`/products/${prod.id}/show`}
+                      className="mt-1.5 block text-sm font-semibold leading-snug text-foreground underline-offset-2 hover:text-primary hover:underline"
+                    >
+                      {locale === "en" && prod.name_en
+                        ? prod.name_en
+                        : prod.name}
+                    </Link>
+                    {demand && (
+                      <div className="mt-1 text-xs font-medium text-primary tabular-nums">
+                        {th ? "ยอดที่ต้องการ " : "Field demand "}
+                        {[...demand]
+                          .map(
+                            ([unit, qty]) =>
+                              `${qty.toLocaleString(th ? "th-TH" : "en-GB")} ${unit || (th ? "ไม่ระบุหน่วย" : "unit unknown")}`,
+                          )
+                          .join(" · ")}
+                      </div>
+                    )}
                   </div>
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                     <Link
                       to={`/products/${prod.id}/show`}
                       className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
@@ -228,15 +357,26 @@ export const PartCatalogPage = () => {
                         ? "ดูสเปคและรายละเอียด"
                         : "View specs & details"}
                     </Link>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      nativeButton={false}
-                      render={<Link to={`/field-visit?productId=${prod.id}`} />}
-                    >
-                      <Plus className="size-3.5" aria-hidden="true" />
-                      {locale === "th" ? "บันทึกพบลูกค้า" : "Add to visit"}
-                    </Button>
+                    {canVisit && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        nativeButton={false}
+                        render={
+                          <Link
+                            to={`/field-visit?productId=${encodeURIComponent(prod.id)}`}
+                          />
+                        }
+                        aria-label={
+                          th
+                            ? `เพิ่ม ${prod.part_number} ในบันทึก`
+                            : `Add ${prod.part_number} to visit`
+                        }
+                      >
+                        <Plus className="size-3.5" aria-hidden="true" />
+                        {locale === "th" ? "เพิ่มในบันทึก" : "Add to visit"}
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>

@@ -1,0 +1,11 @@
+{
+  "companies": [{ "id": 1, "name": "Example company" }],
+  "contacts": [
+    {
+      "id": 1,
+      "company_id": 1,
+      "first_name": "Example",
+      "last_name": "Contact"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
+import { customerHeading } from "../../ui/labels";
 import { useMemo, useState } from "react";
 import {
+  useCanAccess,
   useDataProvider,
   useGetIdentity,
   useGetList,
@@ -19,10 +21,11 @@ import {
   Phone,
   Plus,
   Tractor,
+  Truck,
   UserPlus,
   Users,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -40,6 +43,8 @@ import {
   type FleetEntry,
 } from "../../domain/fieldSales";
 import { useDdcLocale } from "../../ui/labels";
+import { useFulfillmentAccess } from "../../providers/useFulfillmentAccess";
+import "./field-workspace.css";
 import {
   CustomerGroupBadge,
   CustomerGroupIcon,
@@ -49,6 +54,15 @@ import {
 export const Customer360Panel = () => {
   const record = useRecordContext<Record<string, any>>();
   const locale = useDdcLocale();
+  const canReadOrders = useFulfillmentAccess();
+  const { canAccess: canVisit } = useCanAccess({
+    resource: "activities",
+    action: "create",
+  });
+  const { canAccess: canReadVisits } = useCanAccess({
+    resource: "activities",
+    action: "list",
+  });
   const notify = useNotify();
   const refresh = useRefresh();
   const dataProvider = useDataProvider();
@@ -191,13 +205,14 @@ export const Customer360Panel = () => {
       : extractCoordsFromText(
           `${record.google_maps_url ?? ""} ${record.name ?? ""} ${record.address ?? ""}`,
         );
+  const mapQuery = [record.name, record.city, record.province]
+    .filter((v) => v && !/^(ERP_Code_|unknown$)/i.test(String(v)))
+    .join(" ");
   const mapsUrl =
     record.google_maps_url ||
-    buildGoogleMapsUrl(
-      parsedCoords?.lat,
-      parsedCoords?.lng,
-      [record.name, record.city, record.province].filter(Boolean).join(" "),
-    );
+    (parsedCoords || mapQuery
+      ? buildGoogleMapsUrl(parsedCoords?.lat, parsedCoords?.lng, mapQuery)
+      : null);
 
   const latestCap = capacities[0];
   const latestFleets = Array.isArray(latestCap?.fleet_breakdown)
@@ -276,7 +291,7 @@ export const Customer360Panel = () => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="field-customer space-y-4">
       {/* Customer 360 Header Card */}
       <Card>
         <CardContent className="space-y-3 pt-5">
@@ -295,13 +310,17 @@ export const Customer360Panel = () => {
                   />
                 )}
               </div>
-              <h2 className="text-xl font-bold">{record.name}</h2>
+              <h2 className="text-xl font-bold">
+                {customerHeading(record.name, locale)}
+              </h2>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="size-3.5" />
                   {[
                     record.city ? `อ.${record.city}` : null,
-                    record.province ? `จ.${record.province}` : null,
+                    record.province && !/^unknown$/i.test(record.province)
+                      ? `จ.${record.province}`
+                      : null,
                     record.location_note,
                   ]
                     .filter(Boolean)
@@ -317,32 +336,49 @@ export const Customer360Panel = () => {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="field-customer-actions">
               {mapsUrl && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-10"
-                  render={
-                    <a
-                      href={mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    />
-                  }
+                <a
+                  className={buttonVariants({
+                    variant: "outline",
+                    size: "sm",
+                    className: "h-10",
+                  })}
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  <ExternalLink className="size-4" />
+                  <ExternalLink className="size-4" aria-hidden="true" />
                   Google Maps
-                </Button>
+                </a>
               )}
-              <Button
-                size="sm"
-                className="h-10 font-semibold"
-                render={<Link to={`/field-visit?companyId=${record.id}`} />}
-              >
-                <Plus className="size-4" />
-                {locale === "th" ? "บันทึกเข้าพบรายนี้" : "Log visit"}
-              </Button>
+              {canVisit && (
+                <Link
+                  className={buttonVariants({
+                    size: "sm",
+                    className: "h-10 font-semibold",
+                  })}
+                  to={`/field-visit?companyId=${encodeURIComponent(record.id)}`}
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  {locale === "th" ? "บันทึกเข้าพบรายนี้" : "Log visit"}
+                </Link>
+              )}
+              {canReadOrders && (
+                <Link
+                  className={buttonVariants({
+                    size: "sm",
+                    variant: "outline",
+                    className: "h-10",
+                  })}
+                  to={`/fulfillment?companyId=${encodeURIComponent(record.id)}`}
+                >
+                  <Truck className="size-4" aria-hidden="true" />
+                  {locale === "th"
+                    ? "ติดตามออเดอร์ลูกค้ารายนี้"
+                    : "Track customer orders"}
+                </Link>
+              )}
             </div>
           </div>
 
@@ -374,10 +410,13 @@ export const Customer360Panel = () => {
 
           {/* 4-Tab Customer 360° Workspace */}
           <Tabs defaultValue="timeline" className="w-full pt-1">
-            <TabsList className="grid h-auto! w-full grid-cols-2 gap-1 p-1 sm:grid-cols-4">
+            <TabsList
+              aria-label={locale === "th" ? "ข้อมูลลูกค้า" : "Customer details"}
+              className="field-customer-tabs grid h-auto! w-full grid-cols-2 gap-1 p-1 sm:grid-cols-4"
+            >
               <TabsTrigger value="timeline" className="min-h-9 gap-1.5 text-xs">
                 <Clock className="size-3.5" />
-                {locale === "th" ? "ไทม์ไลน์" : "Timeline"} (
+                {locale === "th" ? "ประวัติ" : "Timeline"} (
                 {sortedActivities.length})
               </TabsTrigger>
               <TabsTrigger value="contacts" className="min-h-9 gap-1.5 text-xs">
@@ -386,7 +425,8 @@ export const Customer360Panel = () => {
               </TabsTrigger>
               <TabsTrigger value="capacity" className="min-h-9 gap-1.5 text-xs">
                 <Tractor className="size-3.5" />
-                Cap. ({capacities.length + excelFleets.length})
+                {locale === "th" ? "การใช้งาน" : "Capacity"} (
+                {capacities.length + excelFleets.length})
               </TabsTrigger>
               <TabsTrigger value="photos" className="min-h-9 gap-1.5 text-xs">
                 <Camera className="size-3.5" />
@@ -396,6 +436,17 @@ export const Customer360Panel = () => {
 
             {/* TAB 1: TIMELINE */}
             <TabsContent value="timeline" className="mt-3 space-y-2.5">
+              {canReadVisits && sortedActivities.length > 0 && (
+                <Link
+                  className="field-visit-link"
+                  to={`/timeline?companyId=${encodeURIComponent(record.id)}`}
+                >
+                  <Clock className="size-4" aria-hidden="true" />
+                  {locale === "th"
+                    ? "ค้นหาและส่งออกประวัติการเข้าพบ"
+                    : "Search and export visit history"}
+                </Link>
+              )}
               {sortedActivities.length === 0 ? (
                 <div className="rounded-xl border border-dashed py-8 text-center text-sm text-muted-foreground">
                   {locale === "th"
@@ -516,31 +567,40 @@ export const Customer360Panel = () => {
               {addingContact && (
                 <div className="space-y-2 rounded-xl border bg-muted/20 p-3">
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <Input
-                      value={ctName}
-                      onChange={(e) => setCtName(e.target.value)}
-                      placeholder="ชื่อ / ชื่อเล่น *"
-                      className="h-10"
-                    />
-                    <Input
-                      value={ctRole}
-                      onChange={(e) => setCtRole(e.target.value)}
-                      placeholder="ตำแหน่ง / บทบาท"
-                      className="h-10"
-                    />
-                    <Input
-                      inputMode="tel"
-                      value={ctPhone}
-                      onChange={(e) => setCtPhone(e.target.value)}
-                      placeholder="เบอร์โทร"
-                      className="h-10"
-                    />
-                    <Input
-                      value={ctLine}
-                      onChange={(e) => setCtLine(e.target.value)}
-                      placeholder="LINE ID"
-                      className="h-10"
-                    />
+                    <label className="field-labelled">
+                      {locale === "th" ? "ชื่อผู้ติดต่อ *" : "Contact name *"}
+                      <Input
+                        required
+                        value={ctName}
+                        onChange={(e) => setCtName(e.target.value)}
+                        className="h-10"
+                      />
+                    </label>
+                    <label className="field-labelled">
+                      {locale === "th" ? "ตำแหน่งหรือบทบาท" : "Role or title"}
+                      <Input
+                        value={ctRole}
+                        onChange={(e) => setCtRole(e.target.value)}
+                        className="h-10"
+                      />
+                    </label>
+                    <label className="field-labelled">
+                      {locale === "th" ? "เบอร์โทร" : "Phone"}
+                      <Input
+                        inputMode="tel"
+                        value={ctPhone}
+                        onChange={(e) => setCtPhone(e.target.value)}
+                        className="h-10"
+                      />
+                    </label>
+                    <label className="field-labelled">
+                      LINE ID
+                      <Input
+                        value={ctLine}
+                        onChange={(e) => setCtLine(e.target.value)}
+                        className="h-10"
+                      />
+                    </label>
                   </div>
                   <div className="flex justify-end gap-2">
                     <Button
@@ -593,8 +653,8 @@ export const Customer360Panel = () => {
                             </div>
                           )}
                           <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                            {phone && <span>📞 {phone}</span>}
-                            {ct.line_id && <span>💬 LINE: {ct.line_id}</span>}
+                            {phone && <span>{phone}</span>}
+                            {ct.line_id && <span>LINE {ct.line_id}</span>}
                           </div>
                         </div>
                         <div className="flex shrink-0 gap-1">
@@ -604,7 +664,8 @@ export const Customer360Panel = () => {
                               variant="outline"
                               className="size-9"
                               render={<a href={toTelHref(phone)!} />}
-                              aria-label="Call"
+                              nativeButton={false}
+                              aria-label={`${locale === "th" ? "โทรหา" : "Call"} ${fullName}`}
                             >
                               <Phone className="size-4" />
                             </Button>
@@ -621,7 +682,8 @@ export const Customer360Panel = () => {
                                   rel="noopener noreferrer"
                                 />
                               }
-                              aria-label="LINE"
+                              nativeButton={false}
+                              aria-label={`LINE ${fullName}`}
                             >
                               <MessageCircle className="size-4" />
                             </Button>
@@ -644,12 +706,14 @@ export const Customer360Panel = () => {
                         ? `ข้อมูล Cap. ล่าสุด (ฤดู ${latestCap.season_label})`
                         : `Latest Capacity (Season ${latestCap.season_label})`}
                     </span>
-                    <Link
-                      to={`/field-visit?companyId=${record.id}`}
-                      className="text-primary underline"
-                    >
-                      {locale === "th" ? "อัปเดต Cap." : "Update"}
-                    </Link>
+                    {canVisit && (
+                      <Link
+                        to={`/field-visit?companyId=${encodeURIComponent(record.id)}`}
+                        className="text-primary underline"
+                      >
+                        {locale === "th" ? "อัปเดตการใช้งาน" : "Update"}
+                      </Link>
+                    )}
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="rounded-lg bg-muted/40 p-2.5">

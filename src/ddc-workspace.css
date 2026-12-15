@@ -1,8 +1,4 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Coral (deal 1/3, seed b2b-agricultural-machinery-sprocket-83e0·a15fa8bc·2026-11-30·r0) · redesign: full
- * nav: DDC warm-stone rail + unified command bar · signature: 5-group field sales register · states: loading, empty, error, full
- * axes: light/grotesk-sans/warm · modes: light+dark · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · weakest: V, workspace rules previously added double borders and a logo box; replaced with single hairline sheets and bare brand mark */
-
+/* Shared CRM controls and records */
 :where(
   a,
   button,
@@ -479,4 +475,261 @@ a.ddc-kpi-tile:hover {
 
 .ddc-workbar button:active {
   opacity: 0.85;
+}
+
+/* Resource lists and data entry share the same emphasis and keyboard affordances. */
+#main-content {
+  scroll-margin-top: var(--ff-bar-height);
+}
+#main-content :where(button, a, input, textarea, select, tr, [tabindex]) {
+  scroll-margin-block: calc(var(--ff-bar-height) + 20px) 110px;
+}
+#main-content [data-slot="table-head"] {
+  height: 44px;
+  color: var(--color-ink-2);
+  font-size: 14px;
+  background: var(--muted);
+}
+#main-content [data-slot="table-row"]:focus-visible {
+  outline-offset: -3px;
+  background: var(--color-brand-soft);
+}
+#main-content [data-slot="table-body"] tr:hover {
+  background: color-mix(in srgb, var(--color-brand-soft) 46%, var(--card));
+}
+#main-content .ddc-resource-list [data-slot="table-cell"] {
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 14px;
+}
+.ddc-resource-list {
+  min-width: 0;
+}
+.ddc-resource-list h2 {
+  margin-block: 0;
+}
+.ddc-resource-list > div:has(.ddc-register-title) {
+  align-items: center;
+  gap: 12px;
+  margin-block: 0 18px;
+}
+.ddc-register-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(25px, 2.1vw, 34px);
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.ddc-register-title > span {
+  padding: 3px 12px;
+  border-radius: 99px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-soft-ink);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+.ddc-resource-list a[href$="/create"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+.ddc-resource-list a[href$="/create"]:hover {
+  background: var(--color-brand-hover);
+}
+.ddc-resource-list .ddc-list-query {
+  width: min(365px, 100%);
+  min-width: min(320px, 100%);
+}
+.ddc-resource-list form:has(.ddc-list-query) {
+  max-width: 100%;
+}
+.ddc-resource-list input:not([type="checkbox"], [type="radio"]),
+.ddc-record-form
+  :is(input:not([type="checkbox"], [type="radio"]), [role="combobox"]) {
+  background: var(--card);
+  min-height: 42px;
+  border-radius: var(--radius-input);
+}
+.ddc-contact-name {
+  display: flex;
+  min-width: 155px;
+  max-width: 340px;
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+}
+.ddc-contact-name strong {
+  color: var(--color-brand-soft-ink);
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ddc-contact-name small {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.ddc-register-tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 0 10px;
+}
+.ddc-view-switch {
+  margin-inline-start: auto;
+  color: var(--primary);
+  font-size: 14px;
+  gap: 7px;
+  align-items: center;
+  font-weight: 600;
+  padding: 4px;
+}
+.ddc-view-switch svg {
+  width: 17px;
+  height: 17px;
+}
+.ddc-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+  text-align: center;
+  padding: 40px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+}
+.ddc-empty strong {
+  font-size: 19px;
+  color: var(--foreground);
+}
+.ddc-empty > svg {
+  color: var(--primary);
+  width: 32px;
+  height: 32px;
+}
+.ddc-record-form {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: clamp(14px, 2vw, 26px);
+  min-width: 0;
+}
+.ddc-record-form .ddc-save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding: 14px 0;
+}
+.ddc-record-form .ddc-save-bar button {
+  min-height: 40px;
+  min-width: 100px;
+}
+.ddc-entry-grid label,
+.ddc-record-fields dt {
+  font-size: 14px;
+  color: var(--color-ink-2);
+}
+.ddc-record-fields > div,
+.ddc-record-fields dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ddc-record-fields dd {
+  font-size: 16px;
+}
+.ddc-record-cards article {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 10px;
+  background: var(--card);
+  padding: 0 14px 12px;
+  overflow-wrap: anywhere;
+}
+.ddc-record-cards article > a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--primary);
+  font-weight: 600;
+  padding: 14px 0 8px;
+  font-size: 17px;
+}
+.ddc-record-cards article > a svg {
+  flex: none;
+  width: 19px;
+}
+.ddc-record-cards dl > div {
+  display: grid;
+  grid-template-columns: 38% minmax(0, 1fr);
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.ddc-record-cards dt {
+  color: var(--muted-foreground);
+}
+@media (max-width: 767px) {
+  .ddc-record-form .ddc-save-bar {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .ddc-resource-list > div:has(.ddc-register-title) > div {
+    justify-content: flex-start;
+    flex-basis: 100%;
+  }
+  .ddc-resource-list > div:has(.ddc-register-title) {
+    margin-bottom: 12px;
+  }
+  .ddc-resource-list :is(a, button):not([role="checkbox"]) {
+    min-height: 38px;
+  }
+  .ddc-resource-list .ddc-list-query {
+    min-width: 0;
+    width: 100%;
+  }
+  .ddc-entry-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ddc-resource-list [data-source="q"] {
+  flex: 0 1 370px;
+  max-width: 100%;
+  min-width: 0;
+}
+.ddc-resource-list [data-source="q"] > div {
+  width: 100%;
+  min-width: 0;
+}
+.ddc-resource-list [data-source="q"] input {
+  width: 100%;
+}
+
+.ddc-sales-empty {
+  margin-top: 18px;
+  padding-block: clamp(24px, 6vh, 66px);
+}
+.ddc-sales-empty > svg {
+  width: 54px;
+  height: 54px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--color-brand-soft);
+}
+.ddc-sales-empty h3,
+.ddc-sales-empty h6 {
+  color: var(--foreground);
+}
+.ddc-sales-empty a[href$="/create"] {
+  color: var(--primary-foreground);
+  background: var(--primary);
 }

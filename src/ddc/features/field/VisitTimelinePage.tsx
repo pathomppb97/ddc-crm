@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { useGetList, useTranslate } from "ra-core";
-import { Link } from "react-router";
+import { useCanAccess, useGetList, useTranslate } from "ra-core";
+import { Link, useSearchParams } from "react-router";
 import {
   CalendarDays,
   Clock,
@@ -23,6 +23,8 @@ import {
 } from "../../domain/fieldSales";
 import { useDdcLocale } from "../../ui/labels";
 import { downloadXlsx } from "../spreadsheet";
+import { matchesPart } from "./fieldOverview";
+import "./field-workspace.css";
 import {
   CustomerGroupBadge,
   CustomerGroupIcon,
@@ -33,6 +35,14 @@ export const VisitTimelinePage = () => {
   const locale = useDdcLocale();
   const translate = useTranslate();
   const { groups, resolveForCompany } = useCustomerGroupOptions();
+  const th = locale === "th";
+  const { canAccess: canVisit } = useCanAccess({
+    resource: "activities",
+    action: "create",
+  });
+  const [params, setParams] = useSearchParams();
+  const companyId = params.get("companyId");
+  const [withFollowUp, setWithFollowUp] = useState(false);
 
   const [query, setQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState<string>("all");
@@ -42,7 +52,21 @@ export const VisitTimelinePage = () => {
     title: string;
   } | null>(null);
 
-  const { data: activities = [], isPending } = useGetList("activities", {
+  const {
+    data: activities = [],
+    total,
+    isPending,
+    isError,
+    refetch,
+  } = useGetList("activities", {
+    filter: companyId
+      ? {
+          company_id:
+            String(Number(companyId)) === companyId
+              ? Number(companyId)
+              : companyId,
+        }
+      : {},
     pagination: { page: 1, perPage: 200 },
     sort: { field: "logged_at", order: "DESC" },
   });
@@ -138,6 +162,8 @@ export const VisitTimelinePage = () => {
           new Date(a.logged_at ?? a.start_at ?? a.created_at ?? 0).getTime(),
       )
       .filter((act) => {
+        if (companyId && String(act.company_id) !== companyId) return false;
+        if (withFollowUp && !act.follow_up_date) return false;
         const company =
           act.company_id != null
             ? companyById.get(String(act.company_id))
@@ -150,12 +176,41 @@ export const VisitTimelinePage = () => {
           return false;
         }
         if (!q) return true;
+        if (
+          productsByActivity.get(String(act.id))?.some((line) => {
+            const product = productById.get(String(line.product_id));
+            return (
+              (product && matchesPart(product, q)) ||
+              [line.custom_part_name, line.notes].some((value) =>
+                String(value ?? "")
+                  .toLowerCase()
+                  .includes(q),
+              )
+            );
+          })
+        )
+          return true;
+        if (
+          participantsByActivity.get(String(act.id))?.some((person) => {
+            const contact = contactById.get(String(person.contact_id));
+            return (
+              contact &&
+              [contact.first_name, contact.last_name]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase()
+                .includes(q)
+            );
+          })
+        )
+          return true;
         return [
           act.subject,
           act.discussion,
           act.outcome,
           act.location,
           company?.name,
+          company?.customer_code,
           company?.province,
         ].some((val) =>
           String(val ?? "")
@@ -165,12 +220,30 @@ export const VisitTimelinePage = () => {
       });
   }, [
     activities,
+    companyId,
     companyById,
+    withFollowUp,
+    productsByActivity,
+    productById,
+    participantsByActivity,
+    contactById,
     groupFilter,
     salesFilter,
     query,
     resolveForCompany,
   ]);
+
+  const resetFilters = () => {
+    setQuery("");
+    setGroupFilter("all");
+    setSalesFilter("all");
+    setWithFollowUp(false);
+  };
+  const hasFilters =
+    !!query || groupFilter !== "all" || salesFilter !== "all" || withFollowUp;
+  const visitUrl = companyId
+    ? `/field-visit?companyId=${encodeURIComponent(companyId)}`
+    : "/field-visit";
 
   const handleExport = () => {
     const rows = sortedAndFiltered.map((act) => {
@@ -219,17 +292,17 @@ export const VisitTimelinePage = () => {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 py-5 pb-24 md:pb-10">
+    <div className="field-workspace field-history">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1>{translate("ddc.field.visit_timeline")}</h1>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {locale === "th"
-              ? "เรียงลำดับตามวันเวลาที่ทีมขายภาคสนามลงข้อมูลล่าสุด"
-              : "Chronological team visit log ordered by latest timestamp"}
+              ? "เรียงจากบันทึกล่าสุดของทีมขาย"
+              : "Sales team visits, most recent first"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -240,32 +313,60 @@ export const VisitTimelinePage = () => {
             <FileSpreadsheet className="size-4" aria-hidden="true" />
             {translate("ddc.import.export_excel")}
           </Button>
-          <Button
-            size="default"
-            nativeButton={false}
-            render={<Link to="/field-visit" />}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            {translate("ddc.field.quick_visit")}
-          </Button>
+          {canVisit && (
+            <Button
+              size="default"
+              nativeButton={false}
+              render={<Link to={visitUrl} />}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {translate("ddc.field.quick_visit")}
+            </Button>
+          )}
         </div>
       </div>
 
       {/* Inline Search & Group Filter Strip */}
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap gap-2">
-          <div className="relative min-w-52 flex-1">
+      <section
+        className="field-filters"
+        aria-label={th ? "ค้นหาและกรองประวัติ" : "Search and filter visits"}
+      >
+        {companyId && (
+          <div className="field-results">
+            <Link
+              className="font-semibold text-primary"
+              to={`/companies/${encodeURIComponent(companyId)}/show`}
+            >
+              {companyById.get(companyId)?.name ??
+                (th ? "ข้อมูลลูกค้า" : "Customer profile")}
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                const next = new URLSearchParams(params);
+                next.delete("companyId");
+                setParams(next);
+              }}
+            >
+              {th ? "ดูทุกลูกค้า" : "All customers"}
+            </button>
+          </div>
+        )}
+        <div className="field-filter-row">
+          <div className="relative min-w-0 flex-1">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
             />
             <Input
+              type="search"
+              aria-label={th ? "ค้นหาประวัติการเข้าพบ" : "Search visits"}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={
                 locale === "th"
-                  ? "ค้นหาลูกค้า จังหวัด รายละเอียดการคุย..."
-                  : "Search customer, province, discussion..."
+                  ? "ค้นหาลูกค้า ผู้ติดต่อ จังหวัด พาร์ท หรือบันทึก"
+                  : "Search customer, contact, province, part or notes"
               }
               className="h-9 bg-card pl-9"
             />
@@ -285,13 +386,22 @@ export const VisitTimelinePage = () => {
               </option>
             ))}
           </select>
+          <label className="field-check">
+            <input
+              type="checkbox"
+              checked={withFollowUp}
+              onChange={(e) => setWithFollowUp(e.target.checked)}
+            />
+            {th ? "มีวันนัดติดตาม" : "Has a follow-up date"}
+          </label>
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+        <div className="field-chips">
           <button
             type="button"
             onClick={() => setGroupFilter("all")}
             data-active={groupFilter === "all"}
+            aria-pressed={groupFilter === "all"}
             className="ddc-chip"
           >
             {locale === "th" ? "ทุกกลุ่ม" : "All groups"}
@@ -302,6 +412,7 @@ export const VisitTimelinePage = () => {
               type="button"
               onClick={() => setGroupFilter(g.code)}
               data-active={groupFilter === g.code}
+              aria-pressed={groupFilter === g.code}
               className="ddc-chip"
             >
               <CustomerGroupIcon code={g.code} className="size-3.5" />
@@ -309,10 +420,34 @@ export const VisitTimelinePage = () => {
             </button>
           ))}
         </div>
-      </div>
+        <div className="field-results">
+          <span role="status">
+            {th
+              ? `พบ ${sortedAndFiltered.length} รายการ`
+              : `${sortedAndFiltered.length} matching visits`}
+            {total != null &&
+              total > activities.length &&
+              (th
+                ? ` จาก ${activities.length} รายการล่าสุดใน ${total} รายการ`
+                : ` among the latest ${activities.length} of ${total}`)}
+          </span>
+          {hasFilters && (
+            <button type="button" onClick={resetFilters}>
+              {th ? "ล้างตัวกรอง" : "Clear filters"}
+            </button>
+          )}
+        </div>
+      </section>
 
       {/* Timeline Feed */}
-      {isPending ? (
+      {isError ? (
+        <div role="alert" className="field-results">
+          {th ? "โหลดประวัติไม่สำเร็จ" : "Could not load visits."}
+          <button type="button" onClick={() => void refetch()}>
+            {th ? "ลองอีกครั้ง" : "Retry"}
+          </button>
+        </div>
+      ) : isPending ? (
         <div className="space-y-3" aria-busy="true">
           {Array.from({ length: 3 }).map((_, idx) => (
             <div
@@ -330,17 +465,19 @@ export const VisitTimelinePage = () => {
             />
             <p className="text-sm text-muted-foreground">
               {locale === "th"
-                ? "ยังไม่มีบันทึกการเข้าพบลูกค้าตามเงื่อนไขนี้ กดปุ่มด้านล่างเพื่อเริ่มบันทึก"
-                : "No visit logs match this filter yet. Create your first field visit."}
+                ? "ไม่พบบันทึกการเข้าพบตามเงื่อนไขนี้"
+                : "No visits match these filters."}
             </p>
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={<Link to="/field-visit" />}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              {translate("ddc.field.quick_visit")}
-            </Button>
+            {canVisit && (
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<Link to={visitUrl} />}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                {translate("ddc.field.quick_visit")}
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
@@ -384,7 +521,7 @@ export const VisitTimelinePage = () => {
                           locale,
                         )}
                       </span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {typeOpt && (
                           <span className="rounded bg-secondary px-2 py-0.5 font-medium text-secondary-foreground">
                             {locale === "en" && typeOpt.name_en
@@ -394,7 +531,7 @@ export const VisitTimelinePage = () => {
                         )}
                         <Link
                           to={`/activities/${act.id}/show`}
-                          className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                          className="font-semibold text-primary underline-offset-2 hover:underline"
                         >
                           {locale === "th" ? "รายละเอียด" : "Details"}
                         </Link>
@@ -551,15 +688,31 @@ export const VisitTimelinePage = () => {
                       </div>
                     )}
 
-                    {act.follow_up_date && (
-                      <div className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ddc-banner-warning">
-                        <CalendarDays className="size-3.5" aria-hidden="true" />
-                        <span>
-                          {locale === "th" ? "นัดติดตาม: " : "Follow-up: "}
-                          {act.follow_up_date}
-                        </span>
-                      </div>
-                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {act.follow_up_date && (
+                        <div className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ddc-banner-warning">
+                          <CalendarDays
+                            className="size-3.5"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {locale === "th" ? "นัดติดตาม: " : "Follow-up: "}
+                            {act.follow_up_date}
+                          </span>
+                        </div>
+                      )}
+                      {canVisit && company && (
+                        <Link
+                          to={`/field-visit?companyId=${encodeURIComponent(company.id)}`}
+                          className="field-visit-link"
+                        >
+                          <Plus aria-hidden="true" className="size-4" />
+                          {th
+                            ? "บันทึกการเข้าพบครั้งใหม่"
+                            : "Log another visit"}
+                        </Link>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               </li>

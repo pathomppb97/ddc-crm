@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ERP_ENABLED, requireErpEnabled } from "../featureFlags";
 import { HttpError, type GetListParams, type ResourceCallbacks } from "ra-core";
 import type { KpiDataset } from "../domain/kpis";
+import { buildFamilyLookup } from "../domain/productFamily";
 import type { Permission } from "../domain/permissions";
 import { RESOURCE_DEFS } from "../resources/registry";
 import {
@@ -289,18 +290,7 @@ export const assembleDashboardData = (raw: {
   invoices: KpiDataset["invoices"];
   lifecycle: Row[];
 }): KpiDataset & { truncated: boolean } => {
-  const nodeById = new Map(raw.nodes.map((n) => [String(n.id), n]));
-  const familyOfNode = (nodeId: unknown): number | string | null => {
-    let current = nodeId == null ? undefined : nodeById.get(String(nodeId));
-    for (let depth = 0; current && depth < 10; depth += 1) {
-      if (current.level === "family") return current.id as number;
-      current =
-        current.parent_id == null
-          ? undefined
-          : nodeById.get(String(current.parent_id));
-    }
-    return null;
-  };
+  const familyOfNode = buildFamilyLookup(raw.nodes);
   const productNode = new Map(
     raw.products.map((p) => [String(p.id), p.node_id]),
   );

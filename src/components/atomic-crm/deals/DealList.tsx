@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { InputProps } from "ra-core";
 import {
   useCanAccess,
+  CanAccess,
   useGetIdentity,
   useListContext,
   useTranslate,
@@ -93,7 +94,6 @@ const DealList = () => {
           "archived_at@is": null,
           ...(pipelineId ? { pipeline_id: pipelineId } : {}),
         }}
-        title={false}
         sort={{ field: "index", order: "DESC" }}
         filters={dealFilters}
         actions={<DealActions />}
@@ -142,9 +142,15 @@ const DealActions = () => (
   <TopToolbar>
     <PipelineSelector />
     <FilterButton />
-    <DataImportButton resource="deals" />
-    <ExportButton />
-    <CreateButton label="resources.deals.action.new" />
+    <CanAccess resource="deals" action="import">
+      <DataImportButton resource="deals" />
+    </CanAccess>
+    <CanAccess resource="deals" action="export">
+      <ExportButton />
+    </CanAccess>
+    <CanAccess resource="deals" action="create">
+      <CreateButton label="resources.deals.action.new" />
+    </CanAccess>
   </TopToolbar>
 );
 

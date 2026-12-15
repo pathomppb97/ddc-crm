@@ -86,6 +86,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
     submitPending.current = true;
     setLoading(true);
     setAuthError(undefined);
+    setPasswordVisible(false);
 
     try {
       await login(values, redirectTo);
@@ -124,9 +125,14 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                   Agriculture CRM
                 </p>
               </div>
-              <h1 id="crm-login-heading">
-                {isThai ? "ยินดีต้อนรับ" : "Welcome"}
-              </h1>
+              <h1 id="crm-login-heading">{signInLabel}</h1>
+              {lanAccountsEnabled && (
+                <p className="ag-login__hint">
+                  {isThai
+                    ? "ใช้บัญชีพนักงานที่ผู้ดูแลระบบกำหนดให้"
+                    : "Use the employee account provided by your administrator."}
+                </p>
+              )}
             </header>
 
             {(lanAccountsEnabled || !disableEmailPasswordAuthentication) && (
@@ -154,6 +160,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                         : "name@company.com"
                     }
                     autoComplete="username"
+                    maxLength={lanAccountsEnabled ? 32 : undefined}
                     autoCapitalize="none"
                     spellCheck={false}
                     validate={required()}
@@ -168,6 +175,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                         isThai ? "กรอกรหัสผ่านของคุณ" : "Enter your password"
                       }
                       autoComplete="current-password"
+                      maxLength={lanAccountsEnabled ? 128 : undefined}
                       autoCapitalize="none"
                       spellCheck={false}
                       validate={required()}
@@ -178,6 +186,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                       className="ag-login__reveal"
                       aria-controls="crm-login-password"
                       aria-label={passwordAction}
+                      aria-pressed={passwordVisible}
                       onClick={() => setPasswordVisible((visible) => !visible)}
                     >
                       {passwordVisible ? (
@@ -188,7 +197,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                     </Button>
                   </div>
                   {lanAccountsEnabled ? (
-                    <p className="text-sm text-[#96a69a]">
+                    <p className="ag-login__hint">
                       {isThai
                         ? "ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบ"
                         : "Forgot your password? Contact your administrator."}

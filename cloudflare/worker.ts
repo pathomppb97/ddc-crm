@@ -1,3 +1,13 @@
+import { handleWorkspaceMedia } from "./workspaceMedia.ts";
+import {
+  employeeDirectory,
+  evaluatePatch,
+  mayRead,
+  projectAudit,
+  subjectFor,
+  visibleRows,
+  type Change,
+} from "./workspacePolicy.ts";
 import { DEFAULT_ROLE_KEYS } from "../src/ddc/domain/defaultPermissions.ts";
 import { ErpMcpError, type ErpDataset } from "./erpMcp.ts";
 import { readErpOData } from "./erpOData.ts";
@@ -8,6 +18,10 @@ import {
   invalidateErpServiceToken,
 } from "./erpServiceAuth.ts";
 import { serveLoginPage } from "./loginPage.ts";
+import { handleFulfillmentApi } from "./fulfillment.ts";
+import { handleDashboardEvidence } from "./dashboardEvidence.ts";
+import { handleDashboardHistory } from "./dashboardHistory.ts";
+import { jsonResponse, readJsonObject, SECURITY_HEADERS } from "./http.ts";
 
 const SESSION_SECONDS = 8 * 60 * 60;
 const PBKDF2_ITERATIONS = 100_000;
@@ -27,17 +41,6 @@ const ALLOWED_MEDIA_FOLDERS = new Set([
   "field-visits",
   "attachments",
   "avatars",
-]);
-const ADMIN_ONLY_COLLECTIONS = new Set([
-  "role_permissions",
-  "ddc_roles",
-  "permission_resources",
-  "role_field_permissions",
-  "approval_rules",
-  "teams",
-  "team_members",
-  "data_scopes",
-  "sales",
 ]);
 const EMPLOYEE_ROLES = new Set(
   DEFAULT_ROLE_KEYS.filter((role) => role !== "super_admin"),
@@ -62,13 +65,6 @@ interface AccountRow {
   hash: string;
   disabled: number;
 }
-
-const SECURITY_HEADERS: Record<string, string> = {
-  "Cache-Control": "private, no-store",
-  "X-Content-Type-Options": "nosniff",
-  "X-Frame-Options": "DENY",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-};
 
 function toHex(bytes: ArrayBuffer | Uint8Array): string {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -167,40 +163,6 @@ function publicAccount(
     roleKey: row.role_key,
     disabled: Boolean(row.disabled),
   };
-}
-
-function jsonResponse(
-  status: number,
-  payload: unknown,
-  extraHeaders?: Record<string, string>,
-): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      ...SECURITY_HEADERS,
-      ...extraHeaders,
-    },
-  });
-}
-
-async function readJsonObject(
-  request: Request,
-  maxBytes: number,
-): Promise<Record<string, unknown> | Response> {
-  const text = await request.text();
-  if (encoder.encode(text).length > maxBytes) {
-    return jsonResponse(413, { error: "Payload too large" });
-  }
-  try {
-    const parsed = JSON.parse(text) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return jsonResponse(400, { error: "Invalid JSON body" });
-    }
-    return parsed as Record<string, unknown>;
-  } catch {
-    return jsonResponse(400, { error: "Malformed JSON body" });
-  }
 }
 
 async function findAuthenticatedAccount(
@@ -654,23 +616,19 @@ async function upsertSalesProfile(
       position: string;
     };
   },
+  attempt = 0,
 ): Promise<Record<string, unknown>> {
   const salesId = 1_000_000 + params.accountId;
-  const [colRow, meta] = await Promise.all([
-    env.DB.prepare(
-      "SELECT body, revision FROM crm_collections WHERE name = 'sales'",
-    ).first<{ body: string; revision: number | null }>(),
-    readMetaMap(env),
-  ]);
-
+  const colRow = await env.DB.prepare(
+    "SELECT body, revision FROM crm_collections WHERE name = 'sales'",
+  ).first<{ body: string; revision: number }>();
   const list = colRow
     ? (JSON.parse(colRow.body) as Array<Record<string, unknown>>)
     : [];
   const idx = list.findIndex((item) => item.id === salesId);
   const existing = idx >= 0 ? list[idx] : {};
 
-  const isAdminRole =
-    params.roleKey === "super_admin" || params.roleKey === "system_admin";
+  const isAdminRole = params.roleKey === "super_admin";
 
   const nextRecord: Record<string, unknown> = {
     ...existing,
@@ -710,21 +668,27 @@ async function upsertSalesProfile(
   }
 
   const nextColRev = (colRow?.revision ?? 1) + 1;
-  const nextGlobalRev = Number(meta.get("revision") ?? "1") + 1;
   const nowIso = new Date().toISOString();
-
-  await env.DB.batch([
-    env.DB.prepare(
-      "INSERT INTO crm_collections (name, body, updated_at, revision) VALUES ('sales', ?, ?, ?) ON CONFLICT(name) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at, revision = excluded.revision",
-    ).bind(JSON.stringify(list), nowIso, nextColRev),
-    env.DB.prepare(
-      "INSERT INTO crm_meta (key, value) VALUES ('revision', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    ).bind(String(nextGlobalRev)),
-    env.DB.prepare(
-      "INSERT INTO crm_meta (key, value) VALUES ('updated_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    ).bind(nowIso),
-  ]);
-
+  try {
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO crm_collections (name, body, updated_at, revision) VALUES ('sales', ?, ?, ?) ON CONFLICT(name) DO UPDATE SET body = CASE WHEN crm_collections.revision = ? THEN excluded.body ELSE NULL END, updated_at = excluded.updated_at, revision = excluded.revision",
+      ).bind(JSON.stringify(list), nowIso, nextColRev, colRow?.revision ?? 0),
+      env.DB.prepare(
+        "INSERT INTO crm_meta (key, value) VALUES ('revision', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER)+1",
+      ),
+      env.DB.prepare(
+        "INSERT INTO crm_meta (key, value) VALUES ('updated_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      ).bind(nowIso),
+    ]);
+  } catch (error) {
+    if (
+      attempt < 2 &&
+      String(error).includes("NOT NULL constraint failed: crm_collections.body")
+    )
+      return upsertSalesProfile(env, params, attempt + 1);
+    throw error;
+  }
   return nextRecord;
 }
 
@@ -801,6 +765,8 @@ async function handleMediaApi(
     });
   }
 
+  if (!env.MEDIA || url.pathname.startsWith("/api/media/media/d1-"))
+    return handleWorkspaceMedia(request, env.DB, url, account);
   if (url.pathname === "/api/media/upload" && request.method === "POST") {
     if (!env.MEDIA) {
       return jsonResponse(503, {
@@ -932,30 +898,67 @@ async function handleWorkspaceApi(
     });
   }
 
+  const subject = subjectFor(account);
+  const actor = { actorId: subject.salesId, roleKey: account.role_key };
+  if (
+    url.pathname === "/api/crm/workspace/revision" &&
+    request.method === "GET"
+  ) {
+    const revision = await env.DB.prepare(
+      "SELECT value FROM crm_meta WHERE key='revision'",
+    ).first<string>("value");
+    return jsonResponse(200, { ...actor, revision: Number(revision) });
+  }
   if (url.pathname === "/api/crm/workspace" && request.method === "GET") {
-    const meta = await readMetaMap(env);
-    if (meta.get("seeded") !== "true") {
+    const [metadata, collections, employees, history] = await env.DB.batch<
+      Record<string, unknown>
+    >([
+      env.DB.prepare("SELECT key,value FROM crm_meta"),
+      env.DB.prepare(
+        "SELECT name, body, revision FROM crm_collections ORDER BY name",
+      ),
+      env.DB.prepare(
+        "SELECT id, username, role_key, disabled FROM crm_accounts ORDER BY id",
+      ),
+      env.DB.prepare(
+        "SELECT id,actor_id,created_at,detail_json FROM crm_audit_logs WHERE action='workspace_patch' ORDER BY id DESC LIMIT ?",
+      ).bind(mayRead(subject, "audit_log") ? 150 : 0),
+    ]);
+    const meta = new Map(
+      metadata.results.map((r) => [String(r.key), String(r.value)]),
+    );
+    if (meta.get("seeded") !== "true")
       return jsonResponse(200, {
+        ...actor,
         seeded: false,
         revision: 0,
         sourceVersion: null,
         db: {},
         collectionRevisions: {},
       });
-    }
-    const { results } = await env.DB.prepare(
-      "SELECT name, body, revision FROM crm_collections ORDER BY name",
-    ).all<{ name: string; body: string; revision: number | null }>();
-    const db: Record<string, unknown[]> = {};
+    const db: Record<string, Record<string, unknown>[]> = {};
     const collectionRevisions: Record<string, number> = {};
-    for (const row of results) {
-      db[row.name] = JSON.parse(row.body) as unknown[];
-      collectionRevisions[row.name] =
-        typeof row.revision === "number" && row.revision >= 1
-          ? row.revision
-          : 1;
+    for (const row of collections.results) {
+      const name = String(row.name);
+      db[name] = mayRead(subject, name)
+        ? visibleRows(subject, name, JSON.parse(String(row.body)))
+        : [];
+      collectionRevisions[name] = Number(row.revision) || 1;
     }
+    db.sales = employeeDirectory(
+      employees.results as unknown as Parameters<typeof employeeDirectory>[0],
+      db.sales ?? [],
+      subject,
+    );
+    if (history.results.length)
+      db.audit_log = [
+        ...(db.audit_log ?? []),
+        ...projectAudit(
+          history.results as unknown as Parameters<typeof projectAudit>[0],
+        ),
+      ];
     return jsonResponse(200, {
+      ...actor,
       seeded: true,
       revision: Number(meta.get("revision") ?? "1"),
       sourceVersion: meta.get("source_version") ?? null,
@@ -1081,124 +1084,191 @@ async function handleWorkspaceApi(
       });
     }
 
-    const forbiddenCollections: string[] = [];
+    if (body.actorId !== actor.actorId || body.roleKey !== actor.roleKey) {
+      return jsonResponse(409, {
+        error: "บัญชีหรือสิทธิ์เปลี่ยนแล้ว กรุณาโหลดใหม่",
+      });
+    }
+    if (
+      !rawClientCollectionRevs ||
+      typeof rawClientCollectionRevs !== "object" ||
+      Array.isArray(rawClientCollectionRevs) ||
+      entries.length > 90 ||
+      entries.some(
+        ([name, rows]) =>
+          !COLLECTION_PATTERN.test(name) || !Array.isArray(rows),
+      )
+    ) {
+      return jsonResponse(400, {
+        error: "Invalid workspace collections or revision information",
+      });
+    }
+    const clientRevs = rawClientCollectionRevs as Record<string, unknown>;
+    const names = entries.map(([name]) => name);
+    const required = new Set(names);
+    if (
+      names.some((name) =>
+        [
+          "activity_photos",
+          "activity_participants",
+          "activity_products",
+        ].includes(name),
+      )
+    )
+      required.add("activities");
+    if (required.has("rfq_items")) required.add("rfqs");
+    if (required.has("quotation_items") || required.has("quotation_approvals"))
+      required.add("quotations");
+    if (required.has("quotations")) {
+      required.add("quotation_approvals");
+      required.add("quotation_items");
+      required.add("approval_rules");
+    }
+    if (required.has("deal_products") || required.has("deal_competitors"))
+      required.add("deals");
+    const [metadata, existing] = await env.DB.batch<Record<string, unknown>>([
+      env.DB.prepare(
+        "SELECT key,value FROM crm_meta WHERE key IN ('revision','seeded')",
+      ),
+      env.DB.prepare(
+        "SELECT name,body,revision FROM crm_collections WHERE name IN (" +
+          Array.from(required, () => "?").join(",") +
+          ")",
+      ).bind(...required),
+    ]);
+    const meta = new Map(
+      metadata.results.map((r) => [String(r.key), String(r.value)]),
+    );
+    if (meta.get("seeded") !== "true")
+      return jsonResponse(409, { error: "Workspace not ready" });
+    const currentGlobalRevision = Number(meta.get("revision"));
+    const currentRevisions = new Map(
+      existing.results.map((r) => [String(r.name), Number(r.revision)]),
+    );
+    const conflict = () =>
+      jsonResponse(409, {
+        error:
+          "ข้อมูลถูกแก้ไขโดยผู้ใช้อื่น กรุณาโหลดข้อมูลล่าสุดและตรวจสอบอีกครั้ง",
+        conflictingCollections: names,
+      });
+    if (
+      names.some(
+        (name) =>
+          !currentRevisions.has(name) ||
+          !Number.isSafeInteger(clientRevs[name]) ||
+          clientRevs[name] !== currentRevisions.get(name),
+      )
+    )
+      return conflict();
+    type Rows = Record<string, unknown>[];
+    const stored = new Map<string, Rows>(
+      existing.results.map((r) => [String(r.name), JSON.parse(String(r.body))]),
+    );
+    const proposed = new Map(stored);
+    for (const [name, rows] of entries) proposed.set(name, rows as Rows);
     const serializedEntries: Array<[string, string]> = [];
+    const changesForAudit: Change[] = [];
     for (const [name, rows] of entries) {
-      if (!COLLECTION_PATTERN.test(name) || !Array.isArray(rows)) {
-        return jsonResponse(400, { error: `Invalid collection: ${name}` });
-      }
-      if (
-        account.role_key !== "super_admin" &&
-        ADMIN_ONLY_COLLECTIONS.has(name)
-      ) {
-        forbiddenCollections.push(name);
-      }
-      const serialized = JSON.stringify(rows);
-      if (encoder.encode(serialized).length > MAX_COLLECTION_BYTES) {
-        return jsonResponse(413, {
-          error: `ข้อมูลตาราง ${name} มีขนาดเกินขีดจำกัด 900 KB / Collection '${name}' exceeds 900 KB limit`,
+      const evaluated = evaluatePatch(
+        subject,
+        name,
+        stored.get(name) ?? [],
+        rows as Rows,
+        proposed,
+        stored,
+      );
+      if (!evaluated)
+        return jsonResponse(403, {
+          error: "ไม่มีสิทธิ์แก้ไขรายการนี้ หรือข้อมูลไม่ถูกต้อง",
           collection: name,
         });
-      }
-      serializedEntries.push([name, serialized]);
-    }
-
-    if (forbiddenCollections.length > 0) {
-      return jsonResponse(403, {
-        error:
-          "สิทธิ์ไม่เพียงพอสำหรับการแก้ไขข้อมูลผู้ดูแลระบบ / Super Admin access required",
-        forbiddenCollections,
-      });
-    }
-
-    const [meta, { results: existingRows }] = await Promise.all([
-      readMetaMap(env),
-      env.DB.prepare("SELECT name, revision FROM crm_collections").all<{
-        name: string;
-        revision: number | null;
-      }>(),
-    ]);
-
-    const currentGlobalRevision = Number(meta.get("revision") ?? "1");
-    const currentCollectionRevisions: Record<string, number> = {};
-    for (const row of existingRows) {
-      currentCollectionRevisions[row.name] =
-        typeof row.revision === "number" && row.revision >= 1
-          ? row.revision
-          : 1;
-    }
-
-    const hasClientCollectionRevs =
-      Boolean(rawClientCollectionRevs) &&
-      typeof rawClientCollectionRevs === "object" &&
-      !Array.isArray(rawClientCollectionRevs);
-
-    if (hasClientCollectionRevs) {
-      const clientColRevs = rawClientCollectionRevs as Record<string, unknown>;
-      const conflictingCollections: string[] = [];
-      for (const [name] of serializedEntries) {
-        const expectedColRev = clientColRevs[name];
-        const actualColRev = currentCollectionRevisions[name] ?? 0;
-        if (
-          typeof expectedColRev === "number" &&
-          Number.isSafeInteger(expectedColRev) &&
-          expectedColRev !== actualColRev
-        ) {
-          conflictingCollections.push(name);
-        }
-      }
-      if (conflictingCollections.length > 0) {
-        return jsonResponse(409, {
-          error:
-            "ข้อมูลถูกแก้ไขโดยผู้ใช้อื่น กรุณาโหลดหน้าใหม่ / Workspace revision conflict",
-          revision: currentGlobalRevision,
-          collectionRevisions: currentCollectionRevisions,
-          conflictingCollections,
+      if (!evaluated.changes.length) continue;
+      const serialized = JSON.stringify(evaluated.rows);
+      if (encoder.encode(serialized).length > MAX_COLLECTION_BYTES)
+        return jsonResponse(413, {
+          error: "Collection exceeds 900 KB",
+          collection: name,
         });
-      }
-    } else if (currentGlobalRevision !== expectedRevision) {
-      return jsonResponse(409, {
-        error:
-          "ข้อมูลถูกแก้ไขโดยผู้ใช้อื่น กรุณาโหลดหน้าใหม่ / Workspace revision conflict",
-        revision: currentGlobalRevision,
-        collectionRevisions: currentCollectionRevisions,
-        conflictingCollections: serializedEntries.map(([name]) => name),
-      });
+      serializedEntries.push([name, serialized]);
+      changesForAudit.push(...evaluated.changes);
     }
-
-    const now = nowSeconds();
+    if (!serializedEntries.length)
+      return jsonResponse(400, { error: "No record changes" });
+    const assignments = changesForAudit.filter(
+      (c) =>
+        c.table_name === "action_items" &&
+        (c.action === "INSERT" ||
+          (c.action === "UPDATE" && c.changed_fields.includes("sales_id"))),
+    );
+    if (assignments.length) {
+      const { results } = await env.DB.prepare(
+        "SELECT id FROM crm_accounts WHERE disabled=0",
+      ).all<{ id: number }>();
+      const eligible = new Set(results.map((a) => String(a.id + 1_000_000)));
+      const tasks = new Map(
+        proposed.get("action_items")?.map((t) => [String(t.id), t]),
+      );
+      if (
+        assignments.some(
+          (change) =>
+            !eligible.has(String(tasks.get(change.record_id)?.sales_id)),
+        )
+      )
+        return jsonResponse(422, {
+          error: "กรุณาเลือกบัญชีพนักงานที่ยังใช้งานอยู่",
+        });
+    }
     const nextRevision = currentGlobalRevision + 1;
-    const updatedCollectionRevisions: Record<string, number> = {
-      ...currentCollectionRevisions,
-    };
-
-    const statements: D1PreparedStatement[] = [];
+    const updatedCollectionRevisions: Record<string, number> = {};
+    // A failed compare-and-set violates the NOT NULL constraint and D1 rolls
+    // back the whole batch, including child rows and the audit entry.
+    const statements = [
+      env.DB.prepare(
+        "UPDATE crm_meta SET value=CASE WHEN value=? AND EXISTS (SELECT 1 FROM crm_accounts WHERE id=? AND role_key=? AND disabled=0) THEN ? ELSE NULL END WHERE key='revision'",
+      ).bind(
+        String(currentGlobalRevision),
+        account.id,
+        account.role_key,
+        String(nextRevision),
+      ),
+    ];
     for (const [name, serialized] of serializedEntries) {
-      const nextColRev = (currentCollectionRevisions[name] ?? 0) + 1;
+      const nextColRev = Number(currentRevisions.get(name)) + 1;
       updatedCollectionRevisions[name] = nextColRev;
       statements.push(
         env.DB.prepare(
-          "INSERT OR REPLACE INTO crm_collections (name, body, revision, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)",
-        ).bind(name, serialized, nextColRev, now, account.username),
+          "UPDATE crm_collections SET body=CASE WHEN revision=? THEN ? ELSE NULL END, revision=?,updated_at=?,updated_by=? WHERE name=?",
+        ).bind(
+          nextColRev - 1,
+          serialized,
+          nextColRev,
+          nowSeconds(),
+          account.username,
+          name,
+        ),
       );
     }
-
     statements.push(
-      env.DB.prepare(
-        "INSERT OR REPLACE INTO crm_meta (key, value) VALUES ('revision', ?)",
-      ).bind(String(nextRevision)),
       prepareAuditLog(
         env,
         account,
         "workspace_patch",
-        serializedEntries.map(([name]) => name).join(","),
+        names.join(","),
         nextRevision,
-        { collections: serializedEntries.map(([name]) => name) },
+        { collections: names, changes: changesForAudit },
       ),
     );
-
-    await env.DB.batch(statements);
-
+    try {
+      await env.DB.batch(statements);
+    } catch (error) {
+      if (
+        /NOT NULL constraint failed: crm_(meta\.value|collections\.body)/.test(
+          String(error),
+        )
+      )
+        return conflict();
+      throw error;
+    }
     console.log(
       JSON.stringify({
         event: "workspace_updated",
@@ -1218,18 +1288,34 @@ async function handleWorkspaceApi(
     if (account.role_key !== "super_admin") {
       return jsonResponse(403, { error: "Super Admin access required" });
     }
-    const [meta, { results }] = await Promise.all([
-      readMetaMap(env),
+    const [
+      metadata,
+      workspace,
+      fulfillmentOrders,
+      fulfillmentHistory,
+      mediaManifest,
+    ] = await env.DB.batch<Record<string, unknown>>([
+      env.DB.prepare("SELECT key, value FROM crm_meta"),
       env.DB.prepare(
         "SELECT name, body, revision FROM crm_collections ORDER BY name",
-      ).all<{ name: string; body: string; revision: number | null }>(),
+      ),
+      env.DB.prepare("SELECT * FROM crm_fulfillment_orders ORDER BY id"),
+      env.DB.prepare(
+        "SELECT * FROM crm_fulfillment_history ORDER BY order_id, revision",
+      ),
+      env.DB.prepare(
+        "SELECT media_key,content_type,byte_size,created_at FROM crm_workspace_media ORDER BY media_key",
+      ),
     ]);
-
+    const meta = new Map(
+      metadata.results.map((row) => [String(row.key), String(row.value)]),
+    );
     const collections: Record<string, unknown[]> = {};
     const collectionRevisions: Record<string, number> = {};
-    for (const row of results) {
-      collections[row.name] = JSON.parse(row.body) as unknown[];
-      collectionRevisions[row.name] =
+    for (const row of workspace.results) {
+      const name = String(row.name);
+      collections[name] = JSON.parse(String(row.body)) as unknown[];
+      collectionRevisions[name] =
         typeof row.revision === "number" && row.revision >= 1
           ? row.revision
           : 1;
@@ -1245,6 +1331,9 @@ async function handleWorkspaceApi(
         sourceVersion: meta.get("source_version") ?? null,
         collections,
         collectionRevisions,
+        fulfillmentOrders: fulfillmentOrders.results,
+        fulfillmentHistory: fulfillmentHistory.results,
+        mediaManifest: mediaManifest.results,
       },
       {
         "Content-Disposition": `attachment; filename="ddc-crm-snapshot-${dateStamp}.json"`,
@@ -1465,6 +1554,20 @@ export default {
 
       if (url.pathname.startsWith("/api/media/")) {
         return await handleMediaApi(request, env, url, account);
+      }
+
+      if (url.pathname === "/api/crm/dashboard-evidence") {
+        return await handleDashboardEvidence(request, env.DB, account);
+      }
+      if (url.pathname === "/api/crm/dashboard-history") {
+        return await handleDashboardHistory(request, env.DB, account);
+      }
+
+      if (
+        url.pathname === "/api/crm/fulfillment" ||
+        url.pathname.startsWith("/api/crm/fulfillment/")
+      ) {
+        return await handleFulfillmentApi(request, url, env.DB, account);
       }
 
       if (url.pathname.startsWith("/api/crm/")) {

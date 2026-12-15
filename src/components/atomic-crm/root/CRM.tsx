@@ -5,8 +5,8 @@ import type {
   LayoutComponent,
 } from "ra-core";
 import { CustomRoutes, localStorageStore, Resource } from "ra-core";
-import { useEffect, useMemo } from "react";
-import { Route } from "react-router";
+import { lazy, useEffect, useMemo } from "react";
+import { Navigate, Route } from "react-router";
 import { Admin } from "@/components/admin/admin";
 import { ForgotPasswordPage } from "@/components/supabase/forgot-password-page";
 import { SetPasswordPage } from "@/components/supabase/set-password-page";
@@ -55,12 +55,18 @@ import { ErpAdminPage } from "@/ddc/features/ErpAdminPage";
 import { PermissionsPage } from "@/ddc/features/PermissionsPage";
 import { LanAccountsPage } from "@/ddc/features/LanAccountsPage";
 import { lanAccountsEnabled } from "@/ddc/providers/lanAuth";
+import { remoteWorkspaceEnabled } from "@/ddc/providers/remoteWorkspace";
 import {
   ddcResourceElements,
   ddcSupportResources,
 } from "@/ddc/resources/ddcResources";
 
 const defaultStore = localStorageStore(undefined, "CRM");
+const FulfillmentPage = lazy(() =>
+  import("@/ddc/features/fulfillment/FulfillmentPage").then((module) => ({
+    default: module.FulfillmentPage,
+  })),
+);
 
 export type CRMProps = {
   dataProvider?: CrmDataProvider;
@@ -228,6 +234,8 @@ export const CRM = ({
   );
 };
 
+const ManageAccounts = () => <Navigate to="/lan-account?manage=1" replace />;
+
 const DesktopAdmin = (
   props: CoreAdminProps & {
     dashboard?: DashboardComponent;
@@ -263,6 +271,9 @@ const DesktopAdmin = (
       </CustomRoutes>
 
       <CustomRoutes>
+        {remoteWorkspaceEnabled && (
+          <Route path="/fulfillment" element={<FulfillmentPage />} />
+        )}
         {lanAccountsEnabled && (
           <Route path="/lan-account" element={<LanAccountsPage />} />
         )}
@@ -285,7 +296,22 @@ const DesktopAdmin = (
       <Resource name="contact_notes" />
       <Resource name="deal_notes" />
       <Resource name="tasks" />
-      <Resource name="sales" {...sales} />
+      <Resource
+        name="sales"
+        {...(remoteWorkspaceEnabled
+          ? {
+              list: ManageAccounts,
+              create: ManageAccounts,
+              show: ManageAccounts,
+              edit: ManageAccounts,
+              recordRepresentation: (record: Record<string, unknown>) =>
+                [record.first_name, record.last_name]
+                  .filter(Boolean)
+                  .join(" ")
+                  .trim() || String(record.username || "#" + record.id),
+            }
+          : sales)}
+      />
       <Resource name="tags" />
     </Admin>
   );

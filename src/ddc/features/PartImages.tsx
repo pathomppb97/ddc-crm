@@ -1,7 +1,15 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { useGetList, useInput, useRecordContext } from "ra-core";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { ImageOff, ZoomIn } from "lucide-react";
+import { catalogMedia, type CatalogMedia } from "./catalogMedia";
 import { useDdcLocale } from "../ui/labels";
 import { SectionCard } from "../ui/GenericResource";
 import { deleteMediaByUrl, uploadMediaFile } from "../providers/mediaStorage";
@@ -46,70 +54,196 @@ export async function readPartImage(file: File): Promise<PartImage> {
   };
 }
 
+type DisplayImage = Pick<PartImage, "id" | "name" | "src"> & {
+  kind: CatalogMedia["kind"] | "photo";
+  original?: CatalogMedia;
+};
+
+function uploads(images: PartImage[], kind: "photo" | "cad"): DisplayImage[] {
+  return images.map(({ id, name, src }) => ({ id, name, src, kind }));
+}
+
+// Catalog renders stay separate from the editable user attachments.
+export function partMedia(
+  partNumber: unknown,
+  fields?: Record<string, unknown> | null,
+): DisplayImage[] {
+  const original = catalogMedia(partNumber);
+  if (!original)
+    return [
+      ...uploads(partImages(fields?.photo_images), "photo"),
+      ...uploads(partImages(fields?.cad_images), "cad"),
+    ];
+  return [
+    {
+      id: "catalog-" + original.sku,
+      name: original.name,
+      src: original.src,
+      kind: original.kind,
+      original,
+    },
+  ];
+}
+
+function imageLabel(image: DisplayImage, th: boolean) {
+  if (image.original) return th ? "ภาพเรนเดอร์" : "3D render";
+  if (image.kind === "photo") return th ? "รูปถ่าย" : "Photo";
+  return th ? "ภาพ CAD" : "CAD";
+}
+
+function renderNote(th: boolean) {
+  return th
+    ? "ภาพจำลองจากข้อมูลสินค้า รูปร่างและสีอาจต่างจากชิ้นงานจริง โปรดตรวจสอบแบบก่อนยืนยันสเปก"
+    : "Illustration based on catalog information. Shape and finish may vary. Check the drawing before confirming specifications.";
+}
+
+function imageSource(image: DisplayImage, th: boolean) {
+  const { original } = image;
+  if (!original) return th ? "ผู้ใช้อัปโหลด" : "User upload";
+  const source = original.source.trim();
+  const safeSource =
+    source && !/[\\/]/.test(source) ? source : "DDC Agriculture CRM";
+  return safeSource + " · " + original.sku;
+}
+
+export function PartThumbnail({
+  images,
+  partNumber,
+  variant = "catalog",
+  eager = false,
+}: {
+  images: DisplayImage[];
+  partNumber?: unknown;
+  variant?: "catalog" | "visit" | "detail";
+  eager?: boolean;
+}) {
+  const th = useDdcLocale() === "th";
+  const [failed, setFailed] = useState<string[]>([]);
+  const image = images.find((item) => !failed.includes(item.src));
+  const compact = variant === "visit";
+  const frame = compact
+    ? "h-24 w-24 shrink-0"
+    : variant === "detail" && image?.original
+      ? "h-[min(48dvh,28rem)] w-full"
+      : "h-56 w-full";
+  if (!image) {
+    return (
+      <div
+        className={`${compact ? frame + " flex-col" : "min-h-16 w-full"} flex items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/40 px-2 text-center text-xs text-muted-foreground`}
+      >
+        <ImageOff className="size-5" aria-hidden="true" />
+        {failed.length
+          ? th
+            ? "โหลดภาพไม่ได้"
+            : "Image unavailable"
+          : th
+            ? "รอภาพสินค้า"
+            : "Awaiting image"}
+      </div>
+    );
+  }
+  const kind = imageLabel(image, th);
+  const source = imageSource(image, th);
+  const draft = image.kind === "illustration";
+  const credit = image.original
+    ? draft
+      ? "DRAFT"
+      : "STEP"
+    : th
+      ? "อัปโหลด"
+      : "Upload";
+  const description = [kind, credit, source].join(" · ");
+  const backdrop = image.original
+    ? "bg-linear-to-b from-[#eceef0] to-[#e5e7e9]"
+    : "bg-white p-1.5";
+  const name =
+    image.name.split(/[\\/]/).pop() || String(partNumber ?? "") || kind;
+  const title = String(partNumber ?? "") || name;
+  const label =
+    variant === "detail" ? name : (th ? "ขยายภาพ " : "Enlarge image ") + title;
+  return (
+    <Dialog>
+      <DialogTrigger
+        type="button"
+        aria-label={label}
+        aria-description={description}
+        title={description}
+        className={`${frame} group relative flex cursor-zoom-in flex-col items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-700 outline-offset-2 transition-colors hover:border-emerald-500 focus-visible:outline-2 focus-visible:outline-emerald-600`}
+      >
+        <img
+          key={image.src}
+          src={image.src}
+          alt={title}
+          className={`min-h-0 w-full flex-1 object-contain ${backdrop}`}
+          loading={eager ? "eager" : "lazy"}
+          onError={() => setFailed((previous) => [...previous, image.src])}
+        />
+        <span
+          className={`flex w-full items-center justify-between gap-1 bg-slate-50 font-medium ${compact ? "px-1.5 py-1 text-[11px]" : "px-3 py-1.5 text-[13px]"}`}
+        >
+          <span
+            className={`truncate ${draft ? "text-amber-800" : image.original ? "text-emerald-800" : ""}`}
+          >
+            {compact ? (image.original ? credit : kind) : `${kind} · ${credit}`}
+          </span>
+          <ZoomIn
+            aria-hidden="true"
+            className={
+              compact ? "size-3.5 shrink-0" : "size-4 shrink-0 text-emerald-800"
+            }
+          />
+        </span>
+      </DialogTrigger>
+      <DialogContent className="max-h-[92dvh] gap-3 overflow-auto sm:max-w-5xl">
+        <DialogTitle className="break-words pr-8 leading-normal">
+          {image.original && title !== name ? `${title} · ${name}` : title}
+        </DialogTitle>
+        <DialogDescription className="break-words">
+          {description}
+          {draft && <span className="mt-1 block">{renderNote(th)}</span>}
+        </DialogDescription>
+        <img
+          src={image.src}
+          alt={name}
+          className={`max-h-[70dvh] w-full rounded-lg object-contain ${backdrop}`}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Gallery({
   images,
   remove,
 }: {
-  images: PartImage[];
+  images: DisplayImage[];
   remove?: (id: string) => void;
 }) {
-  const locale = useDdcLocale();
-  const [selected, setSelected] = useState<PartImage | null>(null);
+  const th = useDdcLocale() === "th";
   return (
-    <>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {images.map((image) => (
-          <figure key={image.id} className="min-w-0 rounded-lg border p-2">
-            <button
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
+      {images.map((image) => (
+        <figure key={image.id} className="min-w-0">
+          <PartThumbnail images={[image]} variant="detail" />
+          <figcaption className="mt-2 break-words text-sm text-muted-foreground">
+            {image.original
+              ? imageSource(image, th)
+              : image.name.split(/[\\/]/).pop()}
+          </figcaption>
+          {remove && !image.original && (
+            <Button
               type="button"
-              className="w-full"
-              onClick={() => setSelected(image)}
-              aria-label={image.name}
+              size="sm"
+              variant="outline"
+              className="mt-2"
+              onClick={() => remove(image.id)}
             >
-              <img
-                src={image.src}
-                alt={image.name}
-                className="h-40 w-full rounded object-contain"
-                loading="lazy"
-              />
-            </button>
-            <figcaption className="mt-2 break-all text-xs">
-              {image.name}
-            </figcaption>
-            {remove ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="mt-2"
-                onClick={() => remove(image.id)}
-              >
-                {locale === "th" ? "นำรูปออก" : "Remove image"}
-              </Button>
-            ) : null}
-          </figure>
-        ))}
-      </div>
-      {selected ? (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setSelected(null);
-          }}
-        >
-          <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-4xl">
-            <DialogTitle className="break-all pr-8">
-              {selected.name}
-            </DialogTitle>
-            <img
-              src={selected.src}
-              alt={selected.name}
-              className="mt-3 max-h-[70vh] w-full object-contain"
-            />
-          </DialogContent>
-        </Dialog>
-      ) : null}
-    </>
+              {th ? "นำรูปออก" : "Remove image"}
+            </Button>
+          )}
+        </figure>
+      ))}
+    </div>
   );
 }
 
@@ -194,7 +328,10 @@ function ImageInput({ source, title }: { source: string; title: string }) {
       ) : null}
       <div className="mt-3">
         <Gallery
-          images={images}
+          images={uploads(
+            images,
+            source === "custom_fields.photo_images" ? "photo" : "cad",
+          )}
           remove={
             busy
               ? undefined
@@ -219,9 +356,10 @@ export function PartImagesForm() {
     <div className="mt-4 flex w-full flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         {locale === "th"
-          ? "กดบันทึกเพื่อใช้รูปกับ Part นี้ ภาพ 3D ใช้ภาพ Export/Render จาก CAD; ไฟล์แบบต้นฉบับแนบในเอกสารอ้างอิง"
-          : "Save the Part to apply images. For 3D images, use CAD exports/renders; link original CAD files in Document references."}
-        {import.meta.env.VITE_IS_DEMO === "true"
+          ? "แนบรูปถ่ายหรือภาพ CAD ที่ตรงกับรหัสพาร์ท แล้วกดบันทึก สำหรับสินค้าที่มีภาพเรนเดอร์ ระบบจะเก็บรูปแนบไว้ในหน้าแก้ไขและใช้ภาพเรนเดอร์ในแค็ตตาล็อก"
+          : "Attach photos or CAD images for this part and save. Where a catalog render exists, attachments stay in the editor and the catalog shows the render."}
+        {import.meta.env.VITE_IS_DEMO === "true" &&
+        import.meta.env.VITE_REMOTE_WORKSPACE !== "true"
           ? locale === "th"
             ? " Local workspace: กดบันทึกแล้วรูปจะเก็บในเบราว์เซอร์นี้ ไม่แชร์ข้ามเครื่อง"
             : " Local workspace: saved images persist in this browser and are not shared across devices."
@@ -269,11 +407,17 @@ export function PartImagesPanel() {
   const currentRev = String(record.current_revision ?? "").trim();
   const hasRevision = Boolean(currentRev) || revisions.length > 0;
   const hasMachineApps = machineApps.length > 0;
-  const photoImgs = partImages(record.custom_fields?.photo_images);
-  const cadImgs = partImages(record.custom_fields?.cad_images);
-  const hasPhotos = photoImgs.length > 0;
-  const hasCad3d = cadImgs.length > 0;
-  const engineeringApproved = hasRevision && hasMachineApps;
+  const images = partMedia(record.part_number, record.custom_fields);
+  const photoImgs = images.filter((image) => image.kind === "photo");
+  const cadImgs = images.filter((image) => image.kind === "cad");
+  const render = images[0]?.original;
+  const photoCount = partImages(record.custom_fields?.photo_images).length;
+  const cadCount =
+    partImages(record.custom_fields?.cad_images).length +
+    (render?.kind === "cad" ? 1 : 0);
+  const hasPhotos = photoCount > 0;
+  const hasCad3d = cadCount > 0;
+  const needsReference = !hasRevision || !hasMachineApps;
 
   const readinessItems = [
     {
@@ -283,8 +427,8 @@ export function PartImagesPanel() {
         locale === "th" ? "Revision แบบปัจจุบัน" : "Current drawing revision",
       status: hasRevision
         ? locale === "th"
-          ? `ยืนยันแล้ว (${currentRev || `${revisions.length} รายการ`})`
-          : `Confirmed (${currentRev || `${revisions.length} record(s)`})`
+          ? `บันทึกแล้ว (${currentRev || `${revisions.length} รายการ`})`
+          : `Recorded (${currentRev || `${revisions.length} record(s)`})`
         : locale === "th"
           ? "รอฝ่ายวิศวกรรมยืนยัน"
           : "Pending engineering confirmation",
@@ -298,8 +442,8 @@ export function PartImagesPanel() {
           : "Compatible machine models",
       status: hasMachineApps
         ? locale === "th"
-          ? `ยืนยันแล้ว (${machineApps.length} รุ่น)`
-          : `Confirmed (${machineApps.length} model(s))`
+          ? `บันทึกแล้ว (${machineApps.length} รุ่น)`
+          : `Recorded (${machineApps.length} model(s))`
         : locale === "th"
           ? "รอฝ่ายวิศวกรรมยืนยัน"
           : "Pending engineering confirmation",
@@ -310,8 +454,8 @@ export function PartImagesPanel() {
       label: locale === "th" ? "รูปถ่ายชิ้นงาน" : "Part photos",
       status: hasPhotos
         ? locale === "th"
-          ? `พร้อมใช้งาน (${photoImgs.length} รูป)`
-          : `Available (${photoImgs.length})`
+          ? `พร้อมใช้งาน (${photoCount} รูป)`
+          : `Available (${photoCount})`
         : locale === "th"
           ? "ยังไม่มีรูป"
           : "No photos yet",
@@ -322,8 +466,8 @@ export function PartImagesPanel() {
       label: locale === "th" ? "ภาพ 3D จาก CAD" : "3D CAD images",
       status: hasCad3d
         ? locale === "th"
-          ? `พร้อมใช้งาน (${cadImgs.length} ภาพ)`
-          : `Available (${cadImgs.length})`
+          ? `พร้อมใช้งาน (${cadCount} ภาพ)`
+          : `Available (${cadCount})`
         : locale === "th"
           ? "ยังไม่มีรูป"
           : "No 3D images yet",
@@ -339,14 +483,14 @@ export function PartImagesPanel() {
             : "Engineering Data Readiness"
         }
       >
-        {!engineeringApproved ? (
+        {needsReference ? (
           <p
             role="status"
             className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200"
           >
             {locale === "th"
-              ? "พาร์ทนี้ยังไม่มีการยืนยัน Revision แบบและรุ่นเครื่องจักรจากฝ่ายวิศวกรรม — ฝ่ายขายกรุณาสอบถามฝ่ายวิศวกรรมก่อนอ้างอิงเทียบรุ่นให้ลูกค้า"
-              : "Drawing revision and compatible machine models are pending Engineering approval — Sales must verify with Engineering before quoting cross-references."}
+              ? "กรุณาตรวจสอบข้อมูลที่ยังขาดกับฝ่ายวิศวกรรมก่อนเทียบรุ่นให้ลูกค้า"
+              : "Check missing details with Engineering before quoting cross-references."}
           </p>
         ) : null}
         <dl className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
@@ -369,36 +513,49 @@ export function PartImagesPanel() {
           ))}
         </dl>
       </SectionCard>
-      <div className="grid gap-4 xl:grid-cols-2">
-        {(
-          [
+      {render ? (
+        <SectionCard
+          title={locale === "th" ? "ภาพเรนเดอร์สินค้า" : "Product render"}
+        >
+          <Gallery images={images} />
+          {render.kind === "illustration" && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {renderNote(locale === "th")}
+            </p>
+          )}
+        </SectionCard>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {(
             [
-              "photo_images",
-              "รูปถ่ายชิ้นงาน / Part photos",
-              "Part photos",
-              photoImgs,
-            ],
-            [
-              "cad_images",
-              "ภาพ 3D จาก CAD / 3D images",
-              "3D images from CAD",
-              cadImgs,
-            ],
-          ] as const
-        ).map(([source, th, en, images]) => (
-          <SectionCard key={source} title={locale === "th" ? th : en}>
-            {images.length ? (
-              <Gallery images={[...images]} />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {locale === "th"
-                  ? "ยังไม่มีรูป — เพิ่มได้ที่แก้ไข Part"
-                  : "No images yet — add images in Edit Part."}
-              </p>
-            )}
-          </SectionCard>
-        ))}
-      </div>
+              [
+                "photo_images",
+                "รูปถ่ายชิ้นงาน / Part photos",
+                "Part photos",
+                photoImgs,
+              ],
+              [
+                "cad_images",
+                "ภาพ 3D จาก CAD / 3D images",
+                "3D images from CAD",
+                cadImgs,
+              ],
+            ] as const
+          ).map(([source, th, en, images]) => (
+            <SectionCard key={source} title={locale === "th" ? th : en}>
+              {images.length ? (
+                <Gallery images={[...images]} />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {locale === "th"
+                    ? "ยังไม่มีรูป — เพิ่มได้ที่แก้ไข Part"
+                    : "No images yet — add images in Edit Part."}
+                </p>
+              )}
+            </SectionCard>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

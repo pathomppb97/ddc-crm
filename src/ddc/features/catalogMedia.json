@@ -1,0 +1,272 @@
+{
+  "1DD02646": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "เฟืองรถตัดอ้อย จอห์นเดียร์ 11T มีฮับ ชุบซิ้งค์",
+    "file": "1DD02646.webp"
+  },
+  "1DD02647": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "เฟืองรถตัดอ้อย จอห์นเดียร์ 17T ชุบซิ้งค์",
+    "file": "1DD02647.webp"
+  },
+  "1DD02648": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "เฟืองรถตัดอ้อย จอห์นเดียร์ 17T มีฮับ ชุบซิ้งค์",
+    "file": "1DD02648.webp"
+  },
+  "1DD05005": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x266x5mm 30° *",
+    "file": "1DD05005.webp"
+  },
+  "1DD05007": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x266x5mm 16° *",
+    "file": "1DD05007.webp"
+  },
+  "1DD05008": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x266x5mm 25° *",
+    "file": "1DD05008.webp"
+  },
+  "1DD05009": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x260x5mm 20°",
+    "file": "1DD05009.webp"
+  },
+  "1DD05010": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x260x5mm 7°+14°",
+    "file": "1DD05010.webp"
+  },
+  "1DD05011": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x260x4mm 20°",
+    "file": "1DD05011.webp"
+  },
+  "1DD05012": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x260x5mm 16°",
+    "file": "1DD05012.webp"
+  },
+  "1DD05014": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x260x4.5mm 20°",
+    "file": "1DD05014.webp"
+  },
+  "1DD05021": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x260x4mm 20° (กล่อง Re-work)",
+    "file": "1DD05021.webp"
+  },
+  "1DD05023": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x260x5mm 16° (กล่อง Re-work)",
+    "file": "1DD05023.webp"
+  },
+  "1DD05026": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดสับท่อน 65mm A8000,8800",
+    "file": "1DD05026.webp"
+  },
+  "1DD05027": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดสับท่อน 95mm CH3520",
+    "file": "1DD05027.webp"
+  },
+  "1DD17001": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "Base Cutter Shear Plate JD3520",
+    "file": "1DD17001.webp"
+  },
+  "1DD17002": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "Base Cutter Shear Plate JD570",
+    "file": "1DD17002.webp"
+  },
+  "1DD17003": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "Swing Table Trunnion Pin",
+    "file": "1DD17003.webp"
+  },
+  "1DD17004": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ลูกกลิ้งโซ่สะพาน CAMECO",
+    "file": "1DD17004.webp"
+  },
+  "1DD17005": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "เฟือง Adaptor",
+    "file": "1DD17005.webp"
+  },
+  "1DD17006": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "Slewing แท่นหางรถตัดอ้อย",
+    "file": "1DD17006.webp"
+  },
+  "1DD17007": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบพัดลม CASE A8000",
+    "file": "1DD17007.webp"
+  },
+  "1DD17008": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบพัดลม JOHNDEERE CH570",
+    "file": "1DD17008.webp"
+  },
+  "1DD17009": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบพัดลม JOHNDEERE 3520",
+    "file": "1DD17009.webp"
+  },
+  "1DD17604": {
+    "kind": "cad",
+    "source": "1DD17604_FG04.STEP",
+    "name": "Base Cutter Shear Plate FG04",
+    "file": "1DD17604.webp"
+  },
+  "1DD17606": {
+    "kind": "cad",
+    "source": "1DD17606_FG06.STEP",
+    "name": "Base Cutter Shear Plate FG06",
+    "file": "1DD17606.webp"
+  },
+  "1DD17610": {
+    "kind": "cad",
+    "source": "1DD17610_FG10.STEP",
+    "name": "Base Cutter Shear Plate FG10",
+    "file": "1DD17610.webp"
+  },
+  "1DD17617": {
+    "kind": "cad",
+    "source": "1DD17617_FG17.STEP",
+    "name": "Base Cutter Shear Plate FG17",
+    "file": "1DD17617.webp"
+  },
+  "1DD17625": {
+    "kind": "cad",
+    "source": "1DD17625_FG25.STEP",
+    "name": "Base Cutter Shear Plate FG25",
+    "file": "1DD17625.webp"
+  },
+  "1DD17626": {
+    "kind": "cad",
+    "source": "1DD17626_FG26.STEP",
+    "name": "Base Cutter Shear Plate FG26",
+    "file": "1DD17626.webp"
+  },
+  "1DD17629": {
+    "kind": "cad",
+    "source": "1DD17629_FG29.STEP",
+    "name": "Base Cutter Shear Plate FG29",
+    "file": "1DD17629.webp"
+  },
+  "1DD17630": {
+    "kind": "cad",
+    "source": "1DD17630_FG30.STEP",
+    "name": "Base Cutter Shear Plate FG30",
+    "file": "1DD17630.webp"
+  },
+  "1JD02001": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "SPROCKET JOHN DEERE-17T",
+    "file": "1JD02001.webp"
+  },
+  "1JD02002": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "SPROCKET JOHN DEERE-11T WITH HUB",
+    "file": "1JD02002.webp"
+  },
+  "1JD05001": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย 90x260x5mm 16°",
+    "file": "1JD05001.webp"
+  },
+  "1JD17001": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "Base Cutter Shear Plate 8holes ชุบEDP",
+    "file": "1JD17001.webp"
+  },
+  "1JD17002": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "Base Cutter Shear Plate 12holes ชุบEDP",
+    "file": "1JD17002.webp"
+  },
+  "1JD17003": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "Swing Table Trunnion Pin",
+    "file": "1JD17003.webp"
+  },
+  "1SK05001": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย SPK 90x260x5mm 25°",
+    "file": "1SK05001.webp"
+  },
+  "1SK17001": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "Base Cutter Shear Plate CAMECO (14.3)",
+    "file": "1SK17001.webp"
+  },
+  "1SK17002": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "Base Cutter Shear Plate CAMECO (17.5)",
+    "file": "1SK17002.webp"
+  },
+  "1SP05001": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย SPR 90x260x5mm 16°",
+    "file": "1SP05001.webp"
+  },
+  "1SP05002": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย SPR 90x260x4mm 20°",
+    "file": "1SP05002.webp"
+  },
+  "1SP05003": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ใบมีดตัดโคนอ้อย SPR 90x260x4.5mm 20°",
+    "file": "1SP05003.webp"
+  },
+  "1YY05001": {
+    "kind": "illustration",
+    "source": "DDC Agriculture CRM",
+    "name": "ชุดใบมีดตัดกิ่งไม้",
+    "file": "1YY05001.webp"
+  }
+}

@@ -271,6 +271,17 @@ const DataTableRow = ({
     <TableRow
       key={record.id}
       onClick={handleClick}
+      tabIndex={rowClick ? 0 : undefined}
+      onKeyDown={(event) => {
+        if (
+          rowClick &&
+          event.key === "Enter" &&
+          event.target === event.currentTarget
+        ) {
+          event.preventDefault();
+          void handleClick();
+        }
+      }}
       className={cn(rowClick !== false && "cursor-pointer", className)}
     >
       {hasBulkActions ? (

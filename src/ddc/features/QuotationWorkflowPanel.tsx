@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
+import { Link } from "react-router";
 import {
+  DataProviderContext,
   useCanAccess,
   useGetIdentity,
   useGetList,
@@ -34,6 +36,7 @@ import { QUOTATION_STATUS_CHOICES } from "../resources/salesResources";
 import { useDdcLocale, useLabel } from "../ui/labels";
 import { errorMessage, useDdcDataProvider } from "./useDdcDataProvider";
 import { QuotationMultiLineEditor } from "./QuotationMultiLineEditor";
+import { hasQuoteQuantity, saveQuotationLines } from "./quotationBatch";
 
 export const isQuotationLocked = (record: RaRecord) =>
   !isEditable(record.status as QuotationStatus);
@@ -42,6 +45,7 @@ export const isQuotationLocked = (record: RaRecord) =>
 export const QuotationWorkflowPanel = () => {
   const record = useRecordContext();
   const dataProvider = useDdcDataProvider();
+  const provider = useContext(DataProviderContext);
   const translate = useTranslate();
   const locale = useDdcLocale();
   const label = useLabel();
@@ -71,11 +75,15 @@ export const QuotationWorkflowPanel = () => {
     },
     { enabled: record?.status === "pending_approval" },
   );
-  const { data: quoteLines = [] } = useGetList(
+  const {
+    data: quoteLines = [],
+    isPending: loadingLines,
+    isError: linesError,
+  } = useGetList(
     "quotation_items",
     {
       filter: { quotation_id: record?.id },
-      pagination: { page: 1, perPage: 500 },
+      pagination: { page: 1, perPage: Number.MAX_SAFE_INTEGER },
       sort: { field: "line_no", order: "ASC" },
     },
     { enabled: record?.id != null },
@@ -84,7 +92,7 @@ export const QuotationWorkflowPanel = () => {
     "rfq_items",
     {
       filter: { rfq_id: record?.rfq_id },
-      pagination: { page: 1, perPage: 500 },
+      pagination: { page: 1, perPage: Number.MAX_SAFE_INTEGER },
       sort: { field: "line_no", order: "ASC" },
     },
     { enabled: record?.rfq_id != null },
@@ -170,14 +178,16 @@ export const QuotationWorkflowPanel = () => {
     }
   };
 
+  const missingQuantities = missingRfqItems.filter(
+    (item) => !hasQuoteQuantity(item.quantity),
+  );
   const importMissingFromRfq = async () => {
     if (!missingRfqItems.length) return;
-    let nextLineNo = quoteLines.reduce(
+    const previousMax = quoteLines.reduce(
       (max, line) => Math.max(max, Number(line.line_no) || 0),
       0,
     );
-    for (const item of missingRfqItems) {
-      nextLineNo += 1;
+    const lines = missingRfqItems.map((item, index) => {
       const specNote = item.requested_specification
         ? `ข้อกำหนด RFQ: ${item.requested_specification}`
         : "";
@@ -185,24 +195,21 @@ export const QuotationWorkflowPanel = () => {
         item.target_price == null
           ? "ดึงจาก RFQ: กรุณาตรวจสอบและกรอกราคาต่อหน่วยก่อนส่งอนุมัติ"
           : "";
-      await dataProvider.create("quotation_items", {
-        data: {
-          quotation_id: record.id,
-          line_no: nextLineNo,
-          product_id: item.product_id ?? null,
-          rfq_item_id: item.id,
-          description: item.description || `รายการที่ ${nextLineNo}`,
-          quantity: Number(item.quantity) > 0 ? Number(item.quantity) : 1,
-          uom: item.uom || "pcs",
-          unit_price:
-            item.target_price != null && Number(item.target_price) >= 0
-              ? Number(item.target_price)
-              : 0,
-          discount_percent: 0,
-          notes: [specNote, priceNote].filter(Boolean).join("\n") || null,
-        },
-      });
-    }
+      return {
+        product_id: item.product_id ?? null,
+        rfq_item_id: item.id,
+        description: item.description || `รายการที่ ${previousMax + index + 1}`,
+        quantity: Number(item.quantity),
+        uom: item.uom || "pcs",
+        unit_price:
+          item.target_price != null && Number(item.target_price) >= 0
+            ? Number(item.target_price)
+            : 0,
+        discount_percent: 0,
+        notes: [specNote, priceNote].filter(Boolean).join("\n") || null,
+      };
+    });
+    await saveQuotationLines(provider, record.id, previousMax, lines);
   };
 
   const statusLabel = (value: string) =>
@@ -251,42 +258,62 @@ export const QuotationWorkflowPanel = () => {
         )}
 
         {/* Missing RFQ Items Alert + 1-Click Complete Import */}
-        {editable && missingRfqItems.length > 0 && (
-          <div className="ddc-banner-warning flex flex-wrap items-center justify-between gap-3 rounded-lg p-3 text-xs">
-            <div className="flex items-start gap-2 font-medium">
-              <AlertTriangle
-                className="mt-0.5 size-4 shrink-0"
-                aria-hidden="true"
-              />
-              <span>
-                {locale === "th"
-                  ? `ยังขาดรายการจาก RFQ ที่เชื่อมอยู่อีก ${missingRfqItems.length} รายการ (เพื่อป้องกันข้อมูลตกหล่นจากคำขอของลูกค้า)`
-                  : `${missingRfqItems.length} line(s) from the linked RFQ are not yet on this quotation.`}
-              </span>
+        {editable &&
+          !loadingLines &&
+          !linesError &&
+          missingRfqItems.length > 0 && (
+            <div className="ddc-banner-warning flex flex-wrap items-center justify-between gap-3 rounded-lg p-3 text-xs">
+              <div className="flex items-start gap-2 font-medium">
+                <AlertTriangle
+                  className="mt-0.5 size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  {locale === "th"
+                    ? `ยังขาดรายการจาก RFQ ที่เชื่อมอยู่อีก ${missingRfqItems.length} รายการ (เพื่อป้องกันข้อมูลตกหล่นจากคำขอของลูกค้า)`
+                    : `${missingRfqItems.length} line(s) from the linked RFQ are not yet on this quotation.`}
+                </span>
+              </div>
+              {missingQuantities.length > 0 && (
+                <p role="alert" className="basis-full text-sm">
+                  {locale === "th"
+                    ? "กรุณาแก้จำนวนใน RFQ ให้มากกว่า 0 ก่อนนำเข้า รายการ "
+                    : "Enter a positive quantity in the RFQ before importing lines "}
+                  {missingQuantities
+                    .map((item) => item.line_no ?? item.id)
+                    .join(", ")}
+                  {" · "}
+                  <Link
+                    to={`/rfqs/${encodeURIComponent(record.rfq_id)}/show`}
+                    className="font-semibold underline"
+                  >
+                    {locale === "th" ? "เปิด RFQ" : "Open RFQ"}
+                  </Link>
+                </p>
+              )}
+              {canEdit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || missingQuantities.length > 0}
+                  onClick={() =>
+                    run(
+                      importMissingFromRfq,
+                      locale === "th"
+                        ? `นำเข้ารายการจาก RFQ ครบ ${missingRfqItems.length} รายการแล้ว กรุณาตรวจสอบราคาต่อหน่วย`
+                        : `Imported ${missingRfqItems.length} missing RFQ lines. Review unit prices.`,
+                    )
+                  }
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  {locale === "th"
+                    ? `ดึงรายการจาก RFQ ที่ยังขาด (${missingRfqItems.length})`
+                    : `Import missing RFQ lines (${missingRfqItems.length})`}
+                </Button>
+              )}
             </div>
-            {canEdit && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    importMissingFromRfq,
-                    locale === "th"
-                      ? `นำเข้ารายการจาก RFQ ครบ ${missingRfqItems.length} รายการแล้ว กรุณาตรวจสอบราคาต่อหน่วย`
-                      : `Imported ${missingRfqItems.length} missing RFQ lines. Review unit prices.`,
-                  )
-                }
-              >
-                <Download className="size-3.5" aria-hidden="true" />
-                {locale === "th"
-                  ? `ดึงรายการจาก RFQ ที่ยังขาด (${missingRfqItems.length})`
-                  : `Import missing RFQ lines (${missingRfqItems.length})`}
-              </Button>
-            )}
-          </div>
-        )}
+          )}
 
         {/* Advisory completeness checks for editable quotations */}
         {editable &&

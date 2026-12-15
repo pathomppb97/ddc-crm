@@ -3,7 +3,7 @@ export type MediaFolder = "parts" | "field-visits" | "attachments" | "avatars";
 export interface UploadedMedia {
   url: string;
   key?: string;
-  storage: "r2" | "inline";
+  storage: "r2" | "d1" | "inline";
 }
 
 function readBlobAsDataUrl(blob: Blob): Promise<string> {
@@ -17,9 +17,8 @@ function readBlobAsDataUrl(blob: Blob): Promise<string> {
 }
 
 /**
- * Upload a media file to Cloudflare R2 via `/api/media/upload` when running in
- * remote Cloudflare mode. Falls back to inline base64 data URL if R2 is not
- * configured (HTTP 503) or when running in local/demo mode.
+ * The Worker selects R2 or private D1 storage. Only local workspaces may
+ * embed new files directly in a record.
  */
 export async function uploadMediaFile(
   file: Blob,
@@ -27,6 +26,11 @@ export async function uploadMediaFile(
   filename?: string,
 ): Promise<UploadedMedia> {
   if (import.meta.env.VITE_REMOTE_WORKSPACE === "true") {
+    if (!file.size || file.size > 5 * 1024 * 1024) {
+      throw new Error(
+        "กรุณาเลือกไฟล์ที่มีข้อมูลและขนาดไม่เกิน 5 MB / Choose a non-empty file up to 5 MB.",
+      );
+    }
     const formData = new FormData();
     const resolvedName =
       filename || (file instanceof File ? file.name : "upload.bin");
@@ -44,14 +48,10 @@ export async function uploadMediaFile(
       throw new Error("กรุณาเข้าสู่ระบบ / Sign in required");
     }
 
-    if (response.status === 503) {
-      const dataUrl = await readBlobAsDataUrl(file);
-      return { url: dataUrl, storage: "inline" };
-    }
-
     const payload = (await response.json().catch(() => ({}))) as {
       url?: string;
       key?: string;
+      storage?: "d1" | "r2";
       error?: string;
     };
 
@@ -69,7 +69,12 @@ export async function uploadMediaFile(
       );
     }
 
-    if (!response.ok || !payload.url) {
+    if (
+      !response.ok ||
+      !payload.key ||
+      payload.url !== "/api/media/" + payload.key ||
+      !payload.key.startsWith("media/")
+    ) {
       throw new Error(
         payload.error ||
           `อัปโหลดไฟล์ไม่สำเร็จ (${response.status}) / Media upload failed (${response.status}).`,
@@ -79,7 +84,7 @@ export async function uploadMediaFile(
     return {
       url: payload.url,
       key: payload.key,
-      storage: "r2",
+      storage: payload.storage === "d1" ? "d1" : "r2",
     };
   }
 
@@ -88,11 +93,16 @@ export async function uploadMediaFile(
 }
 
 /**
- * Best-effort delete of an R2-backed media object. Ignores non-media URLs,
- * 404 (already deleted), and 503 (R2 not configured).
+ * Only legacy R2 objects support removal. D1 files may remain referenced
+ * by other records and must not be removed when editing a draft.
  */
 export async function deleteMediaByUrl(url: string): Promise<void> {
-  if (!url || !url.startsWith("/api/media/")) return;
+  if (
+    !/^\/api\/media\/media\/(parts|field-visits|attachments|avatars)\/[a-zA-Z0-9_-]+\.[a-z]+$/.test(
+      url,
+    )
+  )
+    return;
   try {
     const response = await fetch(url, {
       method: "DELETE",

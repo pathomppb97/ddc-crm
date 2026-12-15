@@ -1,0 +1,54 @@
+# DDC Agriculture CRM • Workspace design
+
+## Product and scope
+
+The production surface is the existing [DDC Agriculture CRM](https://ddc-crm.ddc-booth-operations.workers.dev). A signed-out visitor receives a standalone Worker login. The authenticated React app uses the existing hash routes. This release covers that app, its administration pages, the Worker login, and the alternate React sign-in screen. The separate enterprise control center, ERP services, background jobs, database schema and permission grants are outside the visual release.
+
+## Audit and decisions
+
+| Observed constraint | Decision | Trade-off and check |
+| --- | --- | --- |
+| Navigation and text size changed when opening an order | Use a single workbar, logo, sidebar, and bilingual names | The theme and refresh controls move into the user menu. Verify Ctrl+K, mobile drawer and the theme submenu. |
+| The previous back-office switch expanded a long list | Group permitted routes by work area and expose them through search | One group opens at a time. The current module also opens on a deep link. |
+| Field staff had to scroll a long form to reach required sections | Add section navigation, validation focus, draft feedback and a route to the summary | Keep the original save flow and preserve unsaved draft contents. |
+| Enterprise customer tables crowded narrow screens | Default to six customer columns and mobile contact cards | Full columns remain selectable. Authored column designs and preview take precedence. |
+| Imported message numbers displaced customer names | Reuse order identity, contact and reference matching across the register and search | Imported IDs stay searchable. Requested timing, contractual due date and ETA remain separate. Source notes and revision history remain intact. |
+| Sales period filters and pending work have different time scopes | Label the scope of the order links, expose active sales filters and keep supporting KPIs expandable | Test the register drilldowns and Excel exports alongside the date range. |
+| Account changes could be triggered from a long table | Filter accounts, require confirmation before sensitive changes and mask reset inputs | Verify cancellation without changing a live employee account. The existing LAN role defaults remain in effect. |
+
+## Visual guidance
+
+Use the red DDC mark, the Agriculture CRM name and IBM Plex Sans Thai for authenticated pages. The standalone login uses locally available system fonts, a self-contained DDC mark and a cane-field illustration. It has no dependency on the gated application assets.
+
+| Role | Light | Dark |
+| --- | --- | --- |
+| Canvas | #F5F7FA | #0B1320 |
+| Card, sidebar and workbar | #FFFFFF | #141F2F |
+| Primary text | #101A2D | #F1F6FC |
+| Supporting text | #526076 | #B5C3D6 |
+| Borders | #D6DEE8 | #35455A |
+| Primary action | #006849 | Emerald from the dark theme |
+
+Use 14px panel radii and 9px input radii. Preserve text labels for status, quantity units and follow-up actions. Reserve red for failures and overdue items, amber for pending work and green for selected or completed actions. Keep missing stock distinct from a recorded zero. Keep the current customer code visible when a name requires confirmation.
+
+## Access and operation
+
+- Use the sidebar for primary tasks. On mobile, the fixed bar exposes permitted shortcuts and the menu drawer. The header menu command collapses the desktop rail.
+- Ctrl+K or Command+K opens the search field. Type at least two characters to search records. Arrow keys select, Enter opens and Escape closes. Search routes are derived from available menu items. Order results require the existing Worker authorization check and per-identity register response.
+- Keep list filters, edit locks, source references, customer group filters, direct links and the original URL scheme. Use the role granted by the Worker for account actions. The visible matrix and the LAN authentication defaults are separate authorization paths.
+- The Worker uses the existing D1 database, cookie gate and workspace revision contract. Do not infer live ERP inventory, procurement approval or receipt from notes.
+
+## Source map and verification
+
+| Area | Primary source |
+| --- | --- |
+| Route definitions | [CRM.tsx](../../src/components/atomic-crm/root/CRM.tsx), [registry.ts](../../src/ddc/resources/registry.ts) |
+| Signed-out screen | [loginPage.ts](../../cloudflare/loginPage.ts) |
+| Navigation and search | [DdcLayout.tsx](../../src/ddc/layout/DdcLayout.tsx), [DdcSearch.tsx](../../src/ddc/layout/DdcSearch.tsx) |
+| Tokens and generated screens | [tokens.css](../../src/tokens.css), [GenericResource.tsx](../../src/ddc/ui/GenericResource.tsx) |
+| Dashboard and visits | [DdcDashboard.tsx](../../src/ddc/features/DdcDashboard.tsx), [FieldVisitPage.tsx](../../src/ddc/features/field/FieldVisitPage.tsx) |
+| Sales orders | [Register and identity](../../src/ddc/features/fulfillment/register.ts), [Order detail](../../src/ddc/features/fulfillment/OrderDetail.tsx) |
+| Authentication and shared data | [Worker](../../cloudflare/worker.ts), [LAN auth](../../src/ddc/providers/lanAuth.ts), [shared workspace](../../src/ddc/providers/remoteWorkspace.ts) |
+| Acceptance tests | [Workspace browser audit](../../scripts/verify-workspace-ux.mjs), [order and dashboard suite](../../scripts/verify-fulfillment.mjs) |
+
+After building the Cloudflare bundle, set DDC_WORKSPACE_AUDIT and DDC_FULFILLMENT_CAPTURES to an output directory and run `node scripts/verify-fulfillment.mjs`. The tests create temporary accounts and fixtures in an isolated Worker. The generated coverage file lists route, viewport, overflow and rendering checks. A successful screen check does not exercise every write path.

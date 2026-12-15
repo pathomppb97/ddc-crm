@@ -1,25 +1,38 @@
 import { createElement, Suspense, useState, type ReactNode } from "react";
-import { useCanAccess, useTranslate, type CoreLayoutProps } from "ra-core";
+import {
+  useCanAccess,
+  useCanAccessResources,
+  useRefresh,
+  useTranslate,
+  useUserMenu,
+  type CoreLayoutProps,
+} from "ra-core";
 import { ErrorBoundary } from "react-error-boundary";
-import { Link, useMatch } from "react-router";
+import { Link, useMatch, useLocation, matchPath } from "react-router";
 import type { LucideIcon } from "lucide-react";
 import {
-  Building2,
   CalendarDays,
   ChevronDown,
   ChevronRight,
-  ClipboardPlus,
+  ClipboardList,
+  BriefcaseBusiness,
+  Headset,
+  Boxes,
+  SlidersHorizontal,
+  LayoutGrid,
   Clock,
   Contact,
   Factory,
-  Home,
   Kanban,
   LayoutDashboard,
+  Menu,
   Package,
   PlugZap,
-  Plus,
+  RefreshCw,
   Settings,
   ShieldCheck,
+  SunMoon,
+  Truck,
   Upload,
   UserRound,
   Users,
@@ -28,12 +41,20 @@ import { Error } from "@/components/admin/error";
 import { Loading } from "@/components/admin/loading";
 import { LocalesMenuButton } from "@/components/admin/locales-menu-button";
 import { Notification } from "@/components/admin/notification";
-import { RefreshButton } from "@/components/admin/refresh-button";
-import { ThemeModeToggle } from "@/components/admin/theme-mode-toggle";
+import { useTheme } from "@/components/admin/use-theme";
 import { UserMenu } from "@/components/admin/user-menu";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { useUserMenu } from "ra-core";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from "@/components/ui/dropdown-menu";
 import { lanAccountsEnabled } from "@/ddc/providers/lanAuth";
+import { remoteWorkspaceEnabled } from "@/ddc/providers/remoteWorkspace";
+import { useFulfillmentAccess } from "@/ddc/providers/useFulfillmentAccess";
 import {
   Sidebar,
   SidebarContent,
@@ -45,7 +66,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { DataImportProvider } from "@/components/atomic-crm/dataImport/DataImportProvider";
@@ -55,7 +75,9 @@ import { GROUP_LABELS, RESOURCE_DEFS } from "../resources/registry";
 import type { Label, ResourceGroup } from "../resources/schema";
 import { useLabel } from "../ui/labels";
 import { DdcSearch } from "./DdcSearch";
+import { WorkspaceSync } from "./WorkspaceSync";
 import ddcLogo from "./ddc-logo.png";
+import "./fulfillment-shell.css";
 import {
   ERP_ENABLED,
   ERP_READ_ENABLED,
@@ -81,27 +103,41 @@ const extraItems: Partial<Record<ResourceGroup | "home", NavItem[]>> = {
       icon: LayoutDashboard,
       resource: "dashboard",
     },
+    ...(remoteWorkspaceEnabled
+      ? [
+          {
+            to: "/fulfillment",
+            label: {
+              th: "ออเดอร์และการส่งมอบ",
+              en: "Orders & delivery",
+            },
+            icon: Truck,
+            resource: "sales_orders",
+          },
+        ]
+      : []),
     {
       to: "/field-visit",
       label: { th: "บันทึกเข้าพบลูกค้า", en: "Log customer visit" },
-      icon: ClipboardPlus,
+      icon: ClipboardList,
       resource: "activities",
+      action: "create",
     },
     {
       to: "/timeline",
-      label: { th: "ไทม์ไลน์เข้าพบ (Log)", en: "Visit timeline (Log)" },
+      label: { th: "ประวัติการเข้าพบ", en: "Visit history" },
       icon: Clock,
       resource: "activities",
     },
     {
       to: "/companies",
-      label: { th: "ลูกค้า (5 กลุ่ม)", en: "Customers (5 groups)" },
-      icon: Building2,
+      label: { th: "ลูกค้า", en: "Customers" },
+      icon: Users,
       resource: "companies",
     },
     {
       to: "/catalog",
-      label: { th: "แค็ตตาล็อกพาร์ท DDC", en: "DDC part catalog" },
+      label: { th: "แค็ตตาล็อกสินค้า", en: "Product catalog" },
       icon: Package,
       resource: "products",
     },
@@ -115,7 +151,7 @@ const extraItems: Partial<Record<ResourceGroup | "home", NavItem[]>> = {
   sales: [
     {
       to: "/deals",
-      label: { th: "โอกาสการขาย (Kanban)", en: "Opportunities (Kanban)" },
+      label: { th: "โอกาสการขาย", en: "Opportunities" },
       icon: Kanban,
       resource: "deals",
     },
@@ -152,12 +188,16 @@ const extraItems: Partial<Record<ResourceGroup | "home", NavItem[]>> = {
           },
         ]
       : []),
-    {
-      to: "/sales",
-      label: { th: "ผู้ใช้งาน", en: "Users" },
-      icon: Users,
-      resource: "sales",
-    },
+    ...(remoteWorkspaceEnabled
+      ? []
+      : [
+          {
+            to: "/sales",
+            label: { th: "ผู้ใช้งาน", en: "Users" },
+            icon: Users,
+            resource: "sales",
+          },
+        ]),
     {
       to: "/permissions",
       label: { th: "สิทธิ์ตามบทบาท", en: "Role permissions" },
@@ -227,7 +267,10 @@ const itemsOf = (group: ResourceGroup): NavItem[] => [
   ...(extraItems[group] ?? []),
   ...RESOURCE_DEFS.filter(
     (def) =>
-      def.group === group && !def.childOnly && isResourceEnabled(def.name),
+      def.name !== "companies" &&
+      def.group === group &&
+      !def.childOnly &&
+      isResourceEnabled(def.name),
   )
     .sort((a, b) => rank(a.name) - rank(b.name))
     .map((def) => ({
@@ -238,19 +281,20 @@ const itemsOf = (group: ResourceGroup): NavItem[] => [
     })),
 ];
 
-const NavLink = ({ item }: { item: NavItem }) => {
+const NavItemLink = ({ item }: { item: NavItem }) => {
   const label = useLabel();
   const { setOpenMobile } = useSidebar();
-  const { canAccess, isPending } = useCanAccess({
-    resource: item.resource,
-    action: item.action ?? "list",
-  });
   const match = useMatch({ path: item.to, end: item.to === "/" });
-  if (isPending || !canAccess) return null;
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        render={<Link to={item.to} onClick={() => setOpenMobile(false)} />}
+        render={
+          <Link
+            to={item.to}
+            aria-current={match ? "page" : undefined}
+            onClick={() => setOpenMobile(false)}
+          />
+        }
         isActive={Boolean(match)}
         tooltip={label(item.label)}
       >
@@ -261,24 +305,138 @@ const NavLink = ({ item }: { item: NavItem }) => {
   );
 };
 
+const groupIcons: Record<ResourceGroup, LucideIcon> = {
+  sales: BriefcaseBusiness,
+  products: Boxes,
+  customers: Contact,
+  engineering: Factory,
+  service: Headset,
+  admin: SlidersHorizontal,
+  erp: PlugZap,
+};
+
+const modules = GROUP_ORDER.filter(
+  (group) => group !== "erp" || ERP_ENABLED || ERP_READ_ENABLED,
+).map((group) => ({ group, items: itemsOf(group) }));
+const primary = extraItems.home ?? [];
+const custom: NavItem[] = workspacePages.map((page) => ({
+  to: `/pages/${page.slug}`,
+  label: { th: page.title, en: page.title },
+  icon: LayoutDashboard,
+  resource: "dashboard",
+}));
+const destinations = [
+  ...primary,
+  ...custom,
+  ...modules.flatMap((m) => m.items),
+];
+const resourcesFor = (action: string) => [
+  ...new Set(
+    destinations
+      .filter((i) => i.to !== "/fulfillment" && (i.action ?? "list") === action)
+      .map((i) => i.resource),
+  ),
+];
+const readResources = resourcesFor("list");
+const editResources = resourcesFor("edit");
+
+function useNavigation() {
+  const { canAccess: read } = useCanAccessResources({
+    resources: readResources,
+    action: "list",
+  });
+  const { canAccess: edit } = useCanAccessResources({
+    resources: editResources,
+    action: "edit",
+  });
+  const orders = useFulfillmentAccess();
+  const { canAccess: createVisit } = useCanAccess({
+    resource: "activities",
+    action: "create",
+  });
+  const allowed = (item: NavItem) =>
+    item.to === "/fulfillment"
+      ? orders
+      : item.to === "/field-visit"
+        ? createVisit
+        : (item.action === "edit" ? edit : read)?.[item.resource];
+  return {
+    primary: primary.filter(allowed),
+    custom: custom.filter(allowed),
+    modules: modules
+      .map((m) => ({ ...m, items: m.items.filter(allowed) }))
+      .filter((m) => m.items.length),
+    destinations: destinations.filter(allowed),
+    orders,
+  };
+}
+type Navigation = ReturnType<typeof useNavigation>;
 const NavGroup = ({ title, items }: { title?: string; items: NavItem[] }) => (
   <SidebarGroup>
     {title ? <SidebarGroupLabel>{title}</SidebarGroupLabel> : null}
     <SidebarGroupContent>
       <SidebarMenu>
         {items.map((item) => (
-          <NavLink key={item.to} item={item} />
+          <NavItemLink key={item.to} item={item} />
         ))}
       </SidebarMenu>
     </SidebarGroupContent>
   </SidebarGroup>
 );
 
-const DdcSidebar = () => {
+function ModuleMenu({ nav }: { nav: Navigation }) {
+  const label = useLabel();
+  const { pathname } = useLocation();
+  const { setOpen, isMobile, open } = useSidebar();
+  const current = nav.modules.find((m) =>
+    m.items.some((i) => matchPath({ path: i.to, end: false }, pathname)),
+  )?.group;
+  const [choice, choose] = useState<{ path: string; group?: ResourceGroup }>();
+  const active = choice?.path === pathname ? choice.group : current;
+  if (!nav.modules.length) return null;
+  return (
+    <div className="ddc-modules">
+      <SidebarGroupLabel>
+        {label({ th: "ระบบหลังบ้าน", en: "Back office" })}
+      </SidebarGroupLabel>
+      {nav.modules.map(({ group, items }) => {
+        const title = label(GROUP_LABELS[group]);
+        const expanded = active === group;
+        return (
+          <div key={group}>
+            <button
+              type="button"
+              className="ddc-module-toggle"
+              aria-label={title}
+              title={title}
+              aria-expanded={expanded}
+              data-current={current === group}
+              onClick={() => {
+                if (!isMobile) setOpen(true);
+                choose({
+                  path: pathname,
+                  group: expanded && (isMobile || open) ? undefined : group,
+                });
+              }}
+            >
+              {createElement(groupIcons[group], { "aria-hidden": true })}
+              <span>{title}</span>
+              {expanded ? <ChevronDown /> : <ChevronRight />}
+            </button>
+            {expanded && (
+              <div className="ddc-submenu">
+                <NavGroup items={items} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+const DdcSidebar = ({ nav }: { nav: Navigation }) => {
   const label = useLabel();
   const translate = useTranslate();
-  const [showBackoffice, setShowBackoffice] = useState(false);
-
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="ddc-nav-brand">
@@ -306,92 +464,64 @@ const DdcSidebar = () => {
       <SidebarContent className="px-1.5 py-2">
         <NavGroup
           title={translate("ddc.field.nav_section")}
-          items={extraItems.home ?? []}
+          items={nav.primary}
         />
-        {workspacePages.length > 0 && (
+        {!!nav.custom.length && (
           <NavGroup
             title={label({ th: "หน้าเพิ่มเติม", en: "Workspace pages" })}
-            items={workspacePages.map((page) => ({
-              to: `/pages/${page.slug}`,
-              label: { th: page.title, en: page.title },
-              icon: LayoutDashboard,
-              resource: "dashboard",
-            }))}
+            items={nav.custom}
           />
         )}
-        <div className="mt-2 border-t border-sidebar-border px-2 pt-3 group-data-[collapsible=icon]:hidden">
-          <button
-            type="button"
-            aria-expanded={showBackoffice}
-            onClick={() => setShowBackoffice((v) => !v)}
-            className="flex w-full items-center justify-between rounded-md px-2 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          >
-            <span>{translate("ddc.field.backoffice_section")}</span>
-            {showBackoffice ? (
-              <ChevronDown className="size-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronRight className="size-3.5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-        {showBackoffice &&
-          GROUP_ORDER.filter(
-            (group) => ERP_READ_ENABLED || ERP_ENABLED || group !== "erp",
-          ).map((group) => (
-            <NavGroup
-              key={group}
-              title={label(GROUP_LABELS[group])}
-              items={itemsOf(group)}
-            />
-          ))}
+        <ModuleMenu nav={nav} />
       </SidebarContent>
     </Sidebar>
   );
 };
 
-const MobileBottomBar = () => {
-  const translate = useTranslate();
-  const isHome = Boolean(useMatch({ path: "/", end: true }));
-  const isCompanies = Boolean(useMatch({ path: "/companies/*" }));
-  const isCatalog = Boolean(useMatch({ path: "/catalog/*" }));
-  const isTimeline = Boolean(useMatch({ path: "/timeline/*" }));
-
-  const tabClass = (active: boolean) =>
-    `flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition-colors ${
-      active ? "text-primary font-semibold" : "text-muted-foreground"
-    }`;
-
+const mobileLabels: Record<string, Label> = {
+  "/": { th: "หน้าหลัก", en: "Home" },
+  "/fulfillment": { th: "ออเดอร์", en: "Orders" },
+  "/companies": { th: "ลูกค้า", en: "Customers" },
+  "/field-visit": { th: "เข้าพบ", en: "Visit" },
+  "/catalog": { th: "สินค้า", en: "Catalog" },
+};
+const MobileBottomBar = ({ nav }: { nav: Navigation }) => {
+  const { pathname } = useLocation();
+  const { toggleSidebar, openMobile } = useSidebar();
+  const label = useLabel();
+  const tabs = [
+    "/",
+    nav.orders ? "/fulfillment" : "/catalog",
+    "/field-visit",
+    "/companies",
+  ];
   return (
     <nav
-      aria-label="Field mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-border bg-card/95 px-1 backdrop-blur md:hidden"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      aria-label={label({ th: "ทางลัด", en: "Quick access" })}
+      className="ddc-mobile-bar md:hidden"
     >
-      <Link to="/" className={tabClass(isHome)}>
-        <Home className="size-5" aria-hidden="true" />
-        <span>{translate("ddc.field.mobile_home")}</span>
-      </Link>
-      <Link to="/companies" className={tabClass(isCompanies)}>
-        <Building2 className="size-5" aria-hidden="true" />
-        <span>{translate("ddc.field.mobile_customers")}</span>
-      </Link>
-      <div className="flex flex-1 justify-center">
-        <Link
-          to="/field-visit"
-          aria-label={translate("ddc.field.quick_visit")}
-          className="-mt-5 flex size-13 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm ring-4 ring-background transition-transform active:scale-95"
-        >
-          <Plus className="size-6" aria-hidden="true" />
-        </Link>
-      </div>
-      <Link to="/catalog" className={tabClass(isCatalog)}>
-        <Package className="size-5" aria-hidden="true" />
-        <span>{translate("ddc.field.mobile_parts")}</span>
-      </Link>
-      <Link to="/timeline" className={tabClass(isTimeline)}>
-        <Clock className="size-5" aria-hidden="true" />
-        <span>{translate("ddc.field.mobile_timeline")}</span>
-      </Link>
+      {tabs.map((path) => {
+        const item = nav.primary.find((i) => i.to === path);
+        if (!item) return null;
+        return (
+          <Link
+            key={path}
+            to={path}
+            aria-current={
+              matchPath({ path, end: path === "/" }, pathname)
+                ? "page"
+                : undefined
+            }
+          >
+            {createElement(item.icon, { "aria-hidden": true })}
+            <span>{label(mobileLabels[path])}</span>
+          </Link>
+        );
+      })}
+      <button type="button" aria-expanded={openMobile} onClick={toggleSidebar}>
+        <LayoutGrid aria-hidden="true" />
+        {label({ th: "ทุกเมนู", en: "Menus" })}
+      </button>
     </nav>
   );
 };
@@ -418,19 +548,70 @@ const UserMenuLink = ({
   );
 };
 
-const Header = () => {
-  const translate = useTranslate();
+const WorkspaceTools = () => {
+  const label = useLabel();
+  const refresh = useRefresh();
+  const { theme, setTheme } = useTheme();
+  const modes = {
+    light: { th: "สว่าง", en: "Light" },
+    dark: { th: "มืด", en: "Dark" },
+    system: { th: "ตามระบบ", en: "System" },
+  };
+  return (
+    <>
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>
+          <SunMoon />
+          {label({ th: "โหมดสี", en: "Theme" })}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent>
+          <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+            {Object.entries(modes).map(([value, name]) => (
+              <DropdownMenuRadioItem key={value} value={value}>
+                {label(name)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <DropdownMenuItem
+        onClick={() => {
+          if (remoteWorkspaceEnabled) {
+            window.dispatchEvent(new Event("ddc:workspace-check"));
+          } else refresh();
+        }}
+      >
+        <RefreshCw />
+        {label({ th: "รีเฟรชข้อมูลทั้งหมด", en: "Refresh all data" })}
+      </DropdownMenuItem>
+    </>
+  );
+};
+
+const Header = ({ nav }: { nav: Navigation }) => {
+  const label = useLabel();
+  const { isMobile, open, openMobile, toggleSidebar } = useSidebar();
   const { canAccess } = useCanAccess({
     resource: "configuration",
     action: "edit",
   });
   return (
     <header className="ddc-workbar sticky top-0 z-10 flex h-14 min-w-0 shrink-0 items-center gap-2 px-3 backdrop-blur-sm md:px-6">
-      <SidebarTrigger aria-label={translate("ra.action.open_menu")} />
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        aria-label={label({ th: "เมนูหลัก", en: "Main menu" })}
+        aria-expanded={isMobile ? openMobile : open}
+        onClick={toggleSidebar}
+        data-sidebar="trigger"
+      >
+        <Menu aria-hidden="true" className="size-7" />
+      </Button>
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <DdcSearch />
+        <DdcSearch items={nav.destinations} canReadOrders={nav.orders} />
       </div>
-      <div className="flex items-center gap-1">
+      {remoteWorkspaceEnabled && <WorkspaceSync />}
+      <div className="ddc-header-actions flex items-center gap-1">
         <NotificationsBell />
         {import.meta.env.DEV &&
           canAccess &&
@@ -444,9 +625,9 @@ const Header = () => {
               Page Admin
             </a>
           )}
-        <LocalesMenuButton />
-        <ThemeModeToggle />
-        <RefreshButton />
+        <div className="ddc-order-locale">
+          <LocalesMenuButton />
+        </div>
         <UserMenu>
           <UserMenuLink
             to={lanAccountsEnabled ? "/lan-account" : "/profile"}
@@ -457,28 +638,47 @@ const Header = () => {
                 : { th: "โปรไฟล์ของฉัน", en: "My profile" }
             }
           />
+          <WorkspaceTools />
         </UserMenu>
       </div>
     </header>
   );
 };
 
+function SkipToContent() {
+  const label = useLabel();
+  return (
+    <button
+      type="button"
+      className="ddc-skip"
+      onClick={() => document.getElementById("main-content")?.focus()}
+    >
+      {label({ th: "ข้ามไปเนื้อหา", en: "Skip to content" })}
+    </button>
+  );
+}
+
 export const DdcLayout = ({
   children,
 }: CoreLayoutProps & { children: ReactNode }) => {
   useConfigurationLoader();
+  const nav = useNavigation();
+  const { pathname } = useLocation();
   const [errorInfo, setErrorInfo] = useState<React.ErrorInfo | undefined>();
   return (
     <DataImportProvider>
-      <SidebarProvider>
-        <DdcSidebar />
+      <SidebarProvider className="ff-shell">
+        <SkipToContent />
+        <DdcSidebar nav={nav} />
         <div className="flex min-h-svh w-full min-w-0 flex-col">
-          <Header />
+          <Header nav={nav} />
           <main
             id="main-content"
+            tabIndex={-1}
             className="mx-auto w-full min-w-0 max-w-screen-2xl flex-1 overflow-x-clip px-4 pb-20 md:px-6 md:pb-6 xl:px-9"
           >
             <ErrorBoundary
+              resetKeys={[pathname]}
               onError={(_, info) => setErrorInfo(info)}
               fallbackRender={({ error, resetErrorBoundary }) => (
                 <Error
@@ -495,7 +695,7 @@ export const DdcLayout = ({
             </ErrorBoundary>
           </main>
         </div>
-        <MobileBottomBar />
+        <MobileBottomBar nav={nav} />
         <Notification mobileOffset={{ bottom: "76px" }} />
       </SidebarProvider>
     </DataImportProvider>

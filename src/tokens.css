@@ -15,9 +15,9 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  /* Hallmark spacing & motion scale */
+  /* Workspace spacing & motion scale */
   --space-3xs: 2px;
   --space-2xs: 4px;
   --space-xs: 8px;
@@ -29,8 +29,8 @@
   --space-3xl: 96px;
   --space-4xl: 144px;
 
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
   --text-md: 0.9375rem;
   --text-lg: 1.125rem;
   --text-xl: 1.375rem;
@@ -70,27 +70,23 @@
   --tracking-display: -0.02em;
   --display-weight: 600;
 
-  /* Coral warm-stone light surfaces + DDC Agriculture Emerald restrained brand accent */
-  --color-paper: oklch(96.6% 0.005 68);
-  --color-paper-2: oklch(94.4% 0.006 66);
-  --color-paper-3: oklch(91.6% 0.008 65);
-  --color-cotton: oklch(99.2% 0.0025 75);
-
-  --color-ink: oklch(20.5% 0.011 55);
-  --color-ink-2: oklch(31% 0.012 58);
-  --color-ink-muted: oklch(46.5% 0.011 60);
-
-  --color-rule: oklch(88.2% 0.008 64);
-  --color-rule-2: oklch(78% 0.01 62);
-  --color-field-edge: oklch(73.5% 0.011 62);
-
-  /* Brand signal: DDC Agriculture Emerald (#0f4c3a) — kept strictly under 5% viewport footprint */
-  --color-brand: oklch(37.5% 0.082 162);
-  --color-brand-hover: oklch(32.5% 0.082 162);
-  --color-brand-ink: oklch(98.5% 0.004 80);
-  --color-brand-soft: oklch(93.8% 0.022 162);
-  --color-brand-soft-ink: oklch(31% 0.078 162);
-  --color-focus: oklch(43% 0.11 162);
+  /* The same intent colors are shared by forms, tables and navigation. */
+  --color-paper: #f5f7fa;
+  --color-paper-2: #edf1f6;
+  --color-paper-3: #e2eaf2;
+  --color-cotton: #ffffff;
+  --color-ink: #101a2d;
+  --color-ink-2: #25344a;
+  --color-ink-muted: #526076;
+  --color-rule: #d6dee8;
+  --color-rule-2: #b7c4d2;
+  --color-field-edge: #a4b2c3;
+  --color-brand: #006849;
+  --color-brand-hover: #00543c;
+  --color-brand-ink: white;
+  --color-brand-soft: #def5eb;
+  --color-brand-soft-ink: #00583c;
+  --color-focus: #007754;
 
   /* Semantic states (OKLCH, high contrast) */
   --color-success: oklch(43% 0.105 154);
@@ -129,8 +125,8 @@
 
   /* Radii & quiet tactile light-mode card elevation */
   --radius: 0.5rem;
-  --radius-card: 10px;
-  --radius-input: 7px;
+  --radius-card: 14px;
+  --radius-input: 9px;
   --radius-pill: 999px;
   --rule-hair: 1px;
   --shadow-card:
@@ -139,7 +135,7 @@
     0 10px 28px -8px oklch(22% 0.012 55 / 0.12),
     0 2px 6px -2px oklch(22% 0.01 55 / 0.06);
 
-  /* shadcn/ui semantic mapping -> Hallmark tokens */
+  /* shadcn/ui semantic mapping -> workspace tokens */
   --background: var(--color-paper);
   --foreground: var(--color-ink);
   --card: var(--color-cotton);
@@ -159,12 +155,12 @@
   --input: var(--color-field-edge);
   --ring: var(--color-focus);
 
-  /* Sidebar: calm warm-stone architectural rail (red DDC logo sits directly on surface, no box) */
-  --sidebar: var(--color-paper-2);
+  /* Navigation */
+  --sidebar: var(--color-cotton);
   --sidebar-foreground: var(--color-ink-2);
   --sidebar-primary: var(--color-brand);
   --sidebar-primary-foreground: var(--color-brand-ink);
-  --sidebar-accent: var(--color-cotton);
+  --sidebar-accent: var(--color-paper-2);
   --sidebar-accent-foreground: var(--color-ink);
   --sidebar-border: var(--color-rule);
   --sidebar-ring: var(--color-focus);
@@ -189,23 +185,20 @@
   --avatar-9: oklch(88% 0.055 268);
 }
 
-/* Dark mode: derived warm-graphite parity (never muddy green, never inverted, zero drop shadows) */
+/* Low-glare companion palette */
 .dark,
 [data-mode="dark"] {
   color-scheme: dark;
-
-  --color-paper: oklch(14.5% 0.005 60);
-  --color-paper-2: oklch(18.5% 0.006 60);
-  --color-paper-3: oklch(23% 0.007 60);
-  --color-cotton: oklch(18.2% 0.006 60);
-
-  --color-ink: oklch(93.5% 0.005 72);
-  --color-ink-2: oklch(83% 0.007 68);
-  --color-ink-muted: oklch(69% 0.008 65);
-
-  --color-rule: oklch(27.5% 0.007 60);
-  --color-rule-2: oklch(34% 0.008 62);
-  --color-field-edge: oklch(38% 0.009 62);
+  --color-paper: #0b1320;
+  --color-paper-2: #202e40;
+  --color-paper-3: #2a3b52;
+  --color-cotton: #141f2f;
+  --color-ink: #f1f6fc;
+  --color-ink-2: #dbe4ef;
+  --color-ink-muted: #b5c3d6;
+  --color-rule: #35455a;
+  --color-rule-2: #485e75;
+  --color-field-edge: #647a94;
 
   /* Re-derived DDC Emerald: same hue 162deg, lightness raised, comfortable chroma */
   --color-brand: oklch(69% 0.112 162);

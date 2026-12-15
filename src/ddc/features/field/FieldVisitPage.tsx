@@ -1,5 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
+import {
+  DataProviderContext,
+  type Identifier,
+  useCanAccess,
   useDataProvider,
   useGetIdentity,
   useGetList,
@@ -20,7 +30,6 @@ import {
   MapPin,
   MessageCircle,
   Minus,
-  Package,
   Phone,
   Plus,
   RotateCcw,
@@ -56,7 +65,7 @@ import {
   type ReplacementIntervalUnit,
 } from "../../domain/fieldSales";
 import { useDdcLocale } from "../../ui/labels";
-import { partImages } from "../PartImages";
+import { partMedia, PartThumbnail } from "../PartImages";
 import { uploadMediaFile } from "../../providers/mediaStorage";
 import {
   CustomerGroupBadge,
@@ -64,8 +73,11 @@ import {
   useCustomerGroupOptions,
 } from "./CustomerGroupBadge";
 import { CustomerLocationFields } from "./CustomerLocationFields";
-
-const DRAFT_STORAGE_KEY = "ddc_field_visit_draft_v1";
+import { matchesPart } from "./fieldOverview";
+import { visitDraftKey } from "./visitPersistence";
+import { saveWorkspaceChanges } from "../../providers/workspaceTransaction";
+import { bangkokToday } from "../../domain/bangkokDay";
+import "./field-workspace.css";
 
 interface SelectedPartLine {
   key: string;
@@ -156,15 +168,15 @@ const emptyDraft = (): FieldVisitDraft => ({
   capExpanded: false,
   capSeason: "2569/70",
   capRole: "owner",
-  capFleets: [{ brand: "John Deere", model: "", count: 1 }],
+  capFleets: [{ brand: "", model: "", count: 0 }],
   capTonsPerVehicle: "",
   capTotalTons: "",
   capPartUsage: [
     {
       tempId: "usage-1",
-      partLabel: "ใบมีดตัดโคนอ้อย",
-      qtyPerChange: "10",
-      intervalValue: "350",
+      partLabel: "",
+      qtyPerChange: "",
+      intervalValue: "",
       intervalUnit: "tons",
       currentBrand: "",
     },
@@ -193,18 +205,65 @@ const QUICK_ACTIVITY_TYPES = [
 ];
 
 export const FieldVisitPage = () => {
+  const th = useDdcLocale() === "th";
+  const {
+    identity,
+    isPending: identityPending,
+    isError: identityError,
+  } = useGetIdentity();
+  const { canAccess, isPending } = useCanAccess({
+    resource: "activities",
+    action: "create",
+  });
+  if (isPending || identityPending)
+    return (
+      <p role="status">{th ? "กำลังตรวจสอบสิทธิ์…" : "Checking access…"}</p>
+    );
+  if (identityError || identity?.id == null || !String(identity.id).trim())
+    return (
+      <p role="alert">
+        {th
+          ? "ตรวจสอบบัญชีไม่สำเร็จ โปรดเข้าสู่ระบบอีกครั้ง"
+          : "Could not verify your account. Sign in again."}
+      </p>
+    );
+  if (!canAccess)
+    return (
+      <p role="alert">
+        {th
+          ? "บัญชีนี้ไม่มีสิทธิ์บันทึกการเข้าพบ"
+          : "This account cannot log visits."}
+      </p>
+    );
+  const draftKey = visitDraftKey(identity.id);
+  return (
+    <FieldVisitForm
+      key={draftKey}
+      draftKey={draftKey}
+      accountId={identity.id}
+    />
+  );
+};
+
+const FieldVisitForm = ({
+  draftKey,
+  accountId,
+}: {
+  draftKey: string;
+  accountId: Identifier;
+}) => {
   const locale = useDdcLocale();
   const translate = useTranslate();
   const notify = useNotify();
   const navigate = useNavigate();
   const dataProvider = useDataProvider();
-  const { identity } = useGetIdentity();
+  const workspaceProvider = useContext(DataProviderContext);
   const [searchParams] = useSearchParams();
   const { groups, byCode, resolveForCompany } = useCustomerGroupOptions();
 
   const [draft, setDraft] = useState<FieldVisitDraft>(() => {
     try {
-      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      const raw = localStorage.getItem(draftKey);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<FieldVisitDraft>;
         return { ...emptyDraft(), ...parsed };
@@ -216,17 +275,20 @@ export const FieldVisitPage = () => {
   });
   const [restoredDraft, setRestoredDraft] = useState<boolean>(() => {
     try {
-      return Boolean(localStorage.getItem(DRAFT_STORAGE_KEY));
+      return JSON.stringify(draft) !== JSON.stringify(emptyDraft());
     } catch {
       return false;
     }
   });
 
+  const [draftLocalError, setDraftLocalError] = useState(false);
+  const th = locale === "th";
   const [customerSearch, setCustomerSearch] = useState("");
   const [partSearch, setPartSearch] = useState("");
+  const [partLimit, setPartLimit] = useState(24);
   const [familyFilter, setFamilyFilter] = useState<string>("all");
   const [customPartName, setCustomPartName] = useState("");
-  const [customPartQty, setCustomPartQty] = useState("10");
+  const [customPartQty, setCustomPartQty] = useState("");
   const [contactFormOpen, setContactFormOpen] = useState(false);
   const [contactInput, setContactInput] = useState<
     Omit<DraftContact, "tempId">
@@ -242,6 +304,8 @@ export const FieldVisitPage = () => {
     useState<DraftPhoto["tag"]>("part_sample");
   const [lightboxPhoto, setLightboxPhoto] = useState<DraftPhoto | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const saveInProgress = useRef(false);
   const [nowText, setNowText] = useState(() =>
     formatThaiDateTime(new Date(), locale),
   );
@@ -262,13 +326,19 @@ export const FieldVisitPage = () => {
   useEffect(() => {
     try {
       const payload = JSON.stringify(draft);
-      if (payload.length < 3_500_000) {
-        localStorage.setItem(DRAFT_STORAGE_KEY, payload);
+      if (payload === JSON.stringify(emptyDraft())) {
+        localStorage.removeItem(draftKey);
+        setDraftLocalError(false);
+      } else if (payload.length < 3_500_000) {
+        localStorage.setItem(draftKey, payload);
+        setDraftLocalError(false);
+      } else {
+        setDraftLocalError(true);
       }
     } catch {
-      // Quota exceeded in private mode - keep in memory
+      setDraftLocalError(true);
     }
-  }, [draft]);
+  }, [draft, draftKey]);
 
   // Master data queries
   const {
@@ -280,7 +350,12 @@ export const FieldVisitPage = () => {
     pagination: { page: 1, perPage: 2000 },
     sort: { field: "name", order: "ASC" },
   });
-  const { data: products = [] } = useGetList("products", {
+  const {
+    data: products = [],
+    isPending: productsPending,
+    isError: productsError,
+    refetch: refetchProducts,
+  } = useGetList("products", {
     pagination: { page: 1, perPage: 1000 },
     sort: { field: "part_number", order: "ASC" },
   });
@@ -303,6 +378,18 @@ export const FieldVisitPage = () => {
         : null,
     [companies, draft.companyId],
   );
+  const { canAccess: canEditCompany, isPending: companyAccessPending } =
+    useCanAccess({
+      resource: "companies",
+      action: "update",
+      record: selectedCompany ?? undefined,
+      enabled: !!selectedCompany,
+    });
+  const checkingPin =
+    !!selectedCompany &&
+    draft.lat != null &&
+    draft.lng != null &&
+    companyAccessPending;
 
   // Contacts, Capacity, Part Usage & Excel Fleet for the chosen customer
   const { data: companyContacts = [] } = useGetList(
@@ -355,7 +442,8 @@ export const FieldVisitPage = () => {
         (c) => String(c.id) === String(companyIdParam),
       );
       if (target) {
-        selectExistingCompany(target);
+        if (String(target.id) !== draft.companyId)
+          selectExistingCompany(target);
         appliedParamRef.current = paramKey;
       }
     }
@@ -396,7 +484,9 @@ export const FieldVisitPage = () => {
   }, [searchParams, companies.length, products.length]);
 
   // Hydrate capacity defaults when switching customer
-  const hydratedCapForRef = useRef<string | null>(null);
+  const hydratedCapForRef = useRef<string | null>(
+    restoredDraft ? draft.companyId : null,
+  );
   useEffect(() => {
     if (!selectedCompany) return;
     const cid = String(selectedCompany.id);
@@ -416,7 +506,7 @@ export const FieldVisitPage = () => {
           ? fleets
           : [
               {
-                brand: "John Deere",
+                brand: "",
                 model: "",
                 count: Number(latestCap.total_vehicles || 0),
               },
@@ -551,29 +641,16 @@ export const FieldVisitPage = () => {
   // Filtered products
   const filteredProducts = useMemo(() => {
     const q = partSearch.trim().toLowerCase();
-    return products
-      .filter((p) => {
-        if (familyFilter !== "all") {
-          if (familyFilter === "other") {
-            if (p.node_id != null) return false;
-          } else if (String(p.node_id) !== familyFilter) {
-            return false;
-          }
+    return products.filter((p) => {
+      if (familyFilter !== "all") {
+        if (familyFilter === "other") {
+          if (p.node_id != null) return false;
+        } else if (String(p.node_id) !== familyFilter) {
+          return false;
         }
-        if (!q) return true;
-        return [
-          p.part_number,
-          p.name,
-          p.name_en,
-          p.material,
-          p.description,
-        ].some((v) =>
-          String(v ?? "")
-            .toLowerCase()
-            .includes(q),
-        );
-      })
-      .slice(0, 24);
+      }
+      return matchesPart(p, q);
+    });
   }, [products, familyFilter, partSearch]);
 
   const totalVehicles = totalFleetVehicles(draft.capFleets);
@@ -689,16 +766,26 @@ export const FieldVisitPage = () => {
   const updatePartLine = (key: string, patch: Partial<SelectedPartLine>) => {
     setDraft((prev) => ({
       ...prev,
-      partLines: prev.partLines
-        .map((line) => (line.key === key ? { ...line, ...patch } : line))
-        .filter((line) => line.quantity > 0),
+      partLines: prev.partLines.map((line) =>
+        line.key === key ? { ...line, ...patch } : line,
+      ),
     }));
   };
 
   const addCustomPartLine = () => {
     const name = customPartName.trim();
-    const qty = Math.max(1, Number(customPartQty) || 1);
+    const qty = Number(customPartQty);
     if (!name) return;
+    if (!Number.isFinite(qty) || qty <= 0) {
+      document.getElementById("visit-custom-qty")?.focus();
+      notify(
+        th
+          ? "กรุณาระบุจำนวนพาร์ทมากกว่า 0"
+          : "Enter a part quantity greater than zero.",
+        { type: "warning" },
+      );
+      return;
+    }
     setDraft((prev) => ({
       ...prev,
       partLines: [
@@ -716,7 +803,7 @@ export const FieldVisitPage = () => {
       ],
     }));
     setCustomPartName("");
-    setCustomPartQty("10");
+    setCustomPartQty("");
   };
 
   // Inline contact addition (staged in draft, persisted on save)
@@ -855,16 +942,17 @@ export const FieldVisitPage = () => {
   };
 
   const handleClearDraft = () => {
-    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    setSaveError("");
     setDraft(emptyDraft());
     setRestoredDraft(false);
     setCustomerSearch("");
     setPartSearch("");
   };
 
-  // Save entire Field Visit atomically across resources
   const handleSaveVisit = async () => {
+    if (saveInProgress.current || photoBusy || gpsBusy || checkingPin) return;
     if (!selectedCompany && !draft.creatingNewCustomer) {
+      document.getElementById("visit-customer-search")?.focus();
       notify(
         locale === "th"
           ? "กรุณาเลือกลูกค้า หรือกดเพิ่มลูกค้าใหม่ก่อนบันทึก"
@@ -874,14 +962,45 @@ export const FieldVisitPage = () => {
       return;
     }
     if (draft.creatingNewCustomer && !draft.newCustomerName.trim()) {
+      document.getElementById("visit-new-customer")?.focus();
       notify(
         locale === "th" ? "กรุณาระบุชื่อลูกค้าใหม่" : "Enter customer name",
         { type: "warning" },
       );
       return;
     }
-    const zeroQtyPart = draft.partLines.find((line) => line.quantity <= 0);
+    if (customPartName.trim() || customPartQty.trim()) {
+      document.getElementById("visit-custom-name")?.focus();
+      notify(
+        th
+          ? "เพิ่มพาร์ทนอกแค็ตตาล็อกลงในรายการหรือล้างช่องก่อนบันทึก"
+          : "Add the unlisted part to the visit or clear its fields before saving.",
+        { type: "warning" },
+      );
+      return;
+    }
+    if (
+      draft.capExpanded &&
+      draft.capPartUsage.some(
+        (row) =>
+          !row.partLabel.trim() &&
+          (row.currentBrand.trim() || row.qtyPerChange || row.intervalValue),
+      )
+    ) {
+      goToSection(4);
+      notify(
+        th
+          ? "กรุณาระบุชื่อพาร์ทในรอบเปลี่ยนอะไหล่"
+          : "Enter the part name for each replacement interval.",
+        { type: "warning" },
+      );
+      return;
+    }
+    const zeroQtyPart = draft.partLines.find(
+      (line) => !Number.isFinite(line.quantity) || line.quantity <= 0,
+    );
     if (zeroQtyPart) {
+      document.getElementById("visit-qty-" + zeroQtyPart.key)?.focus();
       notify(
         locale === "th"
           ? `กรุณาระบุจำนวนมากกว่า 0 สำหรับพาร์ท ${zeroQtyPart.partNumber || zeroQtyPart.name} หรือลบรายการออกก่อนบันทึก`
@@ -891,314 +1010,366 @@ export const FieldVisitPage = () => {
       return;
     }
 
+    saveInProgress.current = true;
     setSaving(true);
+    setSaveError("");
     try {
-      const nowIso = new Date().toISOString();
-      let companyId = selectedCompany?.id;
-      let companyName = selectedCompany?.name ?? draft.newCustomerName.trim();
-      const groupOptionId =
-        byCode.get(draft.newCustomerGroupCode)?.optionId ?? null;
-      const mapsUrl = buildGoogleMapsUrl(
-        draft.lat,
-        draft.lng,
-        draft.locationText,
-      );
+      const { companyId } = await saveWorkspaceChanges(
+        workspaceProvider,
+        async (tx) => {
+          const nowIso = new Date().toISOString();
+          let companyId = selectedCompany?.id;
+          let companyName =
+            selectedCompany?.name ?? draft.newCustomerName.trim();
+          const groupOptionId =
+            byCode.get(draft.newCustomerGroupCode)?.optionId ?? null;
+          const mapsUrl = buildGoogleMapsUrl(
+            draft.lat,
+            draft.lng,
+            draft.locationText,
+          );
 
-      // 1. Create or update customer (Group & GPS location)
-      if (!companyId) {
-        const createdCompany = await dataProvider.create("companies", {
-          data: {
-            name: draft.newCustomerName.trim(),
-            customer_group_id: groupOptionId,
-            province: draft.newCustomerProvince.trim() || null,
-            city: draft.newCustomerCity.trim() || null,
-            phone_number: draft.newCustomerPhone.trim() || null,
-            country: "TH",
-            org_type: "standalone",
-            latitude: draft.lat,
-            longitude: draft.lng,
-            google_maps_url: mapsUrl,
-            location_note: draft.locationText.trim() || null,
-            sales_id: identity?.id ?? null,
-          },
-        });
-        companyId = createdCompany.data.id;
-        companyName = createdCompany.data.name;
-      } else if (
-        draft.updateCustomerLocation &&
-        draft.lat != null &&
-        draft.lng != null
-      ) {
-        // Best-effort update customer primary pin (ignores if rep lacks update on another owner's company)
-        await dataProvider
-          .update("companies", {
-            id: companyId,
-            previousData: selectedCompany!,
+          // 1. Create or update customer (Group & GPS location)
+          if (companyId == null) {
+            const createdCompany = await tx.create("companies", {
+              data: {
+                name: draft.newCustomerName.trim(),
+                customer_group_id: groupOptionId,
+                province: draft.newCustomerProvince.trim() || null,
+                city: draft.newCustomerCity.trim() || null,
+                phone_number: draft.newCustomerPhone.trim() || null,
+                country: "TH",
+                org_type: "standalone",
+                latitude: draft.lat,
+                longitude: draft.lng,
+                google_maps_url: mapsUrl,
+                location_note: draft.locationText.trim() || null,
+                sales_id: accountId,
+              },
+            });
+            companyId = createdCompany.data.id;
+            companyName = createdCompany.data.name;
+          } else if (
+            canEditCompany &&
+            draft.updateCustomerLocation &&
+            draft.lat != null &&
+            draft.lng != null
+          ) {
+            await tx.update("companies", {
+              id: companyId,
+              previousData: selectedCompany!,
+              data: {
+                ...selectedCompany,
+                latitude: draft.lat,
+                longitude: draft.lng,
+                google_maps_url: mapsUrl,
+                location_note:
+                  draft.locationText.trim() ||
+                  selectedCompany?.location_note ||
+                  null,
+              },
+            });
+          }
+
+          // 2. Create any newly added contacts
+          const createdContactIds: Array<number | string> = [];
+          for (let i = 0; i < draft.pendingContacts.length; i += 1) {
+            const ct = draft.pendingContacts[i];
+            const parts = ct.name.trim().split(/\s+/);
+            const firstName = parts[0] ?? ct.name.trim();
+            const lastName = parts.slice(1).join(" ");
+            const res = await tx.create("contacts", {
+              data: {
+                first_name: firstName,
+                last_name: lastName,
+                title: ct.role || null,
+                company_id: companyId,
+                company_name: companyName,
+                line_id: ct.lineId || null,
+                phone_jsonb: ct.phone
+                  ? [{ number: ct.phone, type: "Work" }]
+                  : [],
+                email_jsonb: [],
+                is_primary: companyContacts.length === 0 && i === 0,
+                sales_id: accountId,
+                first_seen: nowIso,
+                last_seen: nowIso,
+                tags: [],
+              },
+            });
+            createdContactIds.push(res.data.id);
+          }
+
+          // 3. Create Activity (Visit Timeline Log)
+          const matchedType =
+            activityTypes.find((opt) => opt.code === draft.activityTypeCode) ??
+            activityTypes[0];
+          const typeLabel =
+            QUICK_ACTIVITY_TYPES.find((t) => t.code === draft.activityTypeCode)
+              ?.th ?? "เข้าพบลูกค้า";
+          const subject = `${typeLabel} · ${companyName}`;
+          const activityRes = await tx.create("activities", {
             data: {
-              ...selectedCompany,
-              latitude: draft.lat,
-              longitude: draft.lng,
-              google_maps_url: mapsUrl,
-              location_note:
-                draft.locationText.trim() ||
-                selectedCompany?.location_note ||
-                null,
+              activity_type_id: matchedType?.id ?? null,
+              subject,
+              company_id: companyId,
+              start_at: nowIso,
+              logged_at: nowIso,
+              location: draft.locationText.trim() || null,
+              checkin_lat: draft.lat,
+              checkin_lng: draft.lng,
+              checkin_accuracy_m: draft.gpsAccuracyM,
+              status: "completed",
+              discussion: draft.summary.trim() || null,
+              outcome: draft.outcome.trim() || null,
+              follow_up_date: draft.followUpDate || null,
+              sales_id: accountId,
             },
-          })
-          .catch(() => undefined);
-      }
+          });
+          const activityId = activityRes.data.id;
 
-      // 2. Create any newly added contacts
-      const createdContactIds: Array<number | string> = [];
-      for (let i = 0; i < draft.pendingContacts.length; i += 1) {
-        const ct = draft.pendingContacts[i];
-        const parts = ct.name.trim().split(/\s+/);
-        const firstName = parts[0] ?? ct.name.trim();
-        const lastName = parts.slice(1).join(" ");
-        const res = await dataProvider.create("contacts", {
-          data: {
-            first_name: firstName,
-            last_name: lastName,
-            title: ct.role || null,
-            company_id: companyId,
-            company_name: companyName,
-            line_id: ct.lineId || null,
-            phone_jsonb: ct.phone ? [{ number: ct.phone, type: "Work" }] : [],
-            email_jsonb: [],
-            is_primary: companyContacts.length === 0 && i === 0,
-            sales_id: identity?.id ?? null,
-            first_seen: nowIso,
-            last_seen: nowIso,
-            tags: [],
-          },
-        });
-        createdContactIds.push(res.data.id);
-      }
+          // 4. Link contacts met -> activity_participants
+          const allMetContactIds = [
+            ...draft.selectedContactIds,
+            ...createdContactIds.map(String),
+          ];
+          for (const contactId of allMetContactIds) {
+            await tx.create("activity_participants", {
+              data: {
+                activity_id: activityId,
+                contact_id: Number.isNaN(Number(contactId))
+                  ? contactId
+                  : Number(contactId),
+              },
+            });
+          }
 
-      // 3. Create Activity (Visit Timeline Log)
-      const matchedType =
-        activityTypes.find((opt) => opt.code === draft.activityTypeCode) ??
-        activityTypes[0];
-      const typeLabel =
-        QUICK_ACTIVITY_TYPES.find((t) => t.code === draft.activityTypeCode)
-          ?.th ?? "เข้าพบลูกค้า";
-      const subject = `${typeLabel} · ${companyName}`;
-      const activityRes = await dataProvider.create("activities", {
-        data: {
-          activity_type_id: matchedType?.id ?? null,
-          subject,
-          company_id: companyId,
-          start_at: nowIso,
-          logged_at: nowIso,
-          location: draft.locationText.trim() || null,
-          checkin_lat: draft.lat,
-          checkin_lng: draft.lng,
-          checkin_accuracy_m: draft.gpsAccuracyM,
-          status: "completed",
-          discussion: draft.summary.trim() || null,
-          outcome: draft.outcome.trim() || null,
-          follow_up_date: draft.followUpDate || null,
-          sales_id: identity?.id ?? null,
+          // 5. Persist DDC Parts needed + Qty -> activity_products
+          for (const line of draft.partLines) {
+            await tx.create("activity_products", {
+              data: {
+                activity_id: activityId,
+                product_id: line.productId,
+                custom_part_name: line.isCustom ? line.name : null,
+                quantity: line.quantity,
+                uom: line.uom || "pcs",
+                urgency: line.urgency,
+                notes: line.isCustom
+                  ? line.name
+                  : `${line.partNumber} · ${line.name}`,
+              },
+            });
+          }
+
+          // 5b. Optional: Auto-create RFQ + rfq_items when checked
+          if (draft.createRfq && draft.partLines.length > 0) {
+            const rfqRes = await tx.create("rfqs", {
+              data: {
+                company_id: companyId,
+                contact_id: allMetContactIds[0]
+                  ? Number(allMetContactIds[0]) || allMetContactIds[0]
+                  : null,
+                subject: `RFQ จากการเข้าพบ · ${companyName}`,
+                received_date: bangkokToday(new Date(nowIso)),
+                customer_requirements: draft.summary.trim() || null,
+                status: "registered",
+                engineering_review_status: "not_required",
+                follow_up_date: draft.followUpDate || null,
+                sales_id: accountId,
+              },
+            });
+            for (let idx = 0; idx < draft.partLines.length; idx += 1) {
+              const line = draft.partLines[idx];
+              await tx.create("rfq_items", {
+                data: {
+                  rfq_id: rfqRes.data.id,
+                  line_no: idx + 1,
+                  product_id: line.productId,
+                  description: `${line.partNumber} ${line.name}`.trim(),
+                  quantity: line.quantity,
+                  uom: line.uom || "pcs",
+                },
+              });
+            }
+          }
+
+          // 6. Persist Field Photos -> activity_photos
+          for (const ph of draft.photos) {
+            await tx.create("activity_photos", {
+              data: {
+                company_id: companyId,
+                activity_id: activityId,
+                photo_tag: ph.tag,
+                caption: ph.caption.trim() || ph.fileName,
+                file_name: ph.fileName,
+                image_src: ph.src,
+                latitude: draft.lat,
+                longitude: draft.lng,
+                taken_at: nowIso,
+                sales_id: accountId,
+              },
+            });
+          }
+
+          // 7. Persist Customer Capacity & Part Replacement Frequency (if opened/filled)
+          const validFleets = draft.capFleets.filter(
+            (f) => f.brand.trim() || f.model.trim() || Number(f.count) > 0,
+          );
+          const capVehicles = totalFleetVehicles(validFleets);
+          const capTotalTons = draft.capTotalTons
+            ? Number(draft.capTotalTons)
+            : null;
+          const capTonsPerVeh = draft.capTonsPerVehicle
+            ? Number(draft.capTonsPerVehicle)
+            : null;
+
+          if (
+            draft.capExpanded &&
+            (validFleets.length > 0 ||
+              capTotalTons != null ||
+              capTonsPerVeh != null)
+          ) {
+            await tx.create("customer_capacity_profiles", {
+              data: {
+                company_id: companyId,
+                season_label: draft.capSeason || "2569/70",
+                capacity_role: draft.capRole,
+                total_vehicles: capVehicles || null,
+                tons_per_vehicle: capTonsPerVeh,
+                total_tons_per_season: capTotalTons,
+                fleet_breakdown: validFleets,
+                sales_id: accountId,
+              },
+            });
+          }
+          if (draft.capExpanded) {
+            for (const u of draft.capPartUsage) {
+              if (!u.partLabel.trim()) continue;
+              const qtyChange = u.qtyPerChange ? Number(u.qtyPerChange) : null;
+              const intVal = u.intervalValue ? Number(u.intervalValue) : null;
+              const estSeason = computeEstimatedSeasonQty({
+                qtyPerChange: qtyChange,
+                intervalValue: intVal,
+                intervalUnit: u.intervalUnit,
+                totalTonsPerSeason: capTotalTons,
+                totalVehicles: capVehicles,
+              });
+              await tx.create("customer_part_usage", {
+                data: {
+                  company_id: companyId,
+                  part_label: u.partLabel.trim(),
+                  qty_per_change: qtyChange,
+                  change_interval_value: intVal,
+                  change_interval_unit: u.intervalUnit,
+                  estimated_season_qty: estSeason,
+                  current_brand: u.currentBrand.trim() || null,
+                  recorded_activity_id: activityId,
+                  sales_id: accountId,
+                },
+              });
+            }
+          }
+
+          // 8. Optional follow-up reminder -> action_items
+          if (draft.followUpDate) {
+            await tx.create("action_items", {
+              data: {
+                activity_id: activityId,
+                company_id: companyId,
+                description:
+                  draft.outcome.trim() ||
+                  draft.summary.trim() ||
+                  `ติดตามผลลูกค้า ${companyName}`,
+                due_date: draft.followUpDate,
+                status: "open",
+                sales_id: accountId,
+              },
+            });
+          }
+
+          return { companyId, activityId };
         },
-      });
-      const activityId = activityRes.data.id;
-
-      // 4. Link contacts met -> activity_participants
-      const allMetContactIds = [
-        ...draft.selectedContactIds,
-        ...createdContactIds.map(String),
-      ];
-      for (const contactId of allMetContactIds) {
-        await dataProvider
-          .create("activity_participants", {
-            data: {
-              activity_id: activityId,
-              contact_id: Number.isNaN(Number(contactId))
-                ? contactId
-                : Number(contactId),
-            },
-          })
-          .catch(() => undefined);
-      }
-
-      // 5. Persist DDC Parts needed + Qty -> activity_products
-      for (const line of draft.partLines) {
-        await dataProvider.create("activity_products", {
-          data: {
-            activity_id: activityId,
-            product_id: line.productId,
-            custom_part_name: line.isCustom ? line.name : null,
-            quantity: line.quantity,
-            uom: line.uom || "pcs",
-            urgency: line.urgency,
-            notes: line.isCustom
-              ? line.name
-              : `${line.partNumber} · ${line.name}`,
-          },
-        });
-      }
-
-      // 5b. Optional: Auto-create RFQ + rfq_items when checked
-      if (draft.createRfq && draft.partLines.length > 0) {
-        const rfqRes = await dataProvider.create("rfqs", {
-          data: {
-            company_id: companyId,
-            contact_id: allMetContactIds[0]
-              ? Number(allMetContactIds[0]) || allMetContactIds[0]
-              : null,
-            subject: `RFQ จากการเข้าพบ · ${companyName}`,
-            received_date: nowIso.slice(0, 10),
-            customer_requirements: draft.summary.trim() || null,
-            status: "registered",
-            engineering_review_status: "not_required",
-            follow_up_date: draft.followUpDate || null,
-            sales_id: identity?.id ?? null,
-          },
-        });
-        for (let idx = 0; idx < draft.partLines.length; idx += 1) {
-          const line = draft.partLines[idx];
-          await dataProvider.create("rfq_items", {
-            data: {
-              rfq_id: rfqRes.data.id,
-              line_no: idx + 1,
-              product_id: line.productId,
-              description: `${line.partNumber} ${line.name}`.trim(),
-              quantity: line.quantity,
-              uom: line.uom || "pcs",
-            },
-          });
-        }
-      }
-
-      // 6. Persist Field Photos -> activity_photos
-      for (const ph of draft.photos) {
-        await dataProvider.create("activity_photos", {
-          data: {
-            company_id: companyId,
-            activity_id: activityId,
-            photo_tag: ph.tag,
-            caption: ph.caption.trim() || ph.fileName,
-            file_name: ph.fileName,
-            image_src: ph.src,
-            latitude: draft.lat,
-            longitude: draft.lng,
-            taken_at: nowIso,
-            sales_id: identity?.id ?? null,
-          },
-        });
-      }
-
-      // 7. Persist Customer Capacity & Part Replacement Frequency (if opened/filled)
-      const validFleets = draft.capFleets.filter(
-        (f) => f.brand.trim() || f.model.trim() || Number(f.count) > 0,
       );
-      const capVehicles = totalFleetVehicles(validFleets);
-      const capTotalTons = draft.capTotalTons
-        ? Number(draft.capTotalTons)
-        : null;
-      const capTonsPerVeh = draft.capTonsPerVehicle
-        ? Number(draft.capTonsPerVehicle)
-        : null;
 
-      if (
-        draft.capExpanded &&
-        (capVehicles > 0 || capTotalTons || capTonsPerVeh)
-      ) {
-        await dataProvider.create("customer_capacity_profiles", {
-          data: {
-            company_id: companyId,
-            season_label: draft.capSeason || "2569/70",
-            capacity_role: draft.capRole,
-            total_vehicles: capVehicles || null,
-            tons_per_vehicle: capTonsPerVeh,
-            total_tons_per_season: capTotalTons,
-            fleet_breakdown: validFleets,
-            sales_id: identity?.id ?? null,
-          },
-        });
-
-        for (const u of draft.capPartUsage) {
-          if (!u.partLabel.trim()) continue;
-          const qtyChange = u.qtyPerChange ? Number(u.qtyPerChange) : null;
-          const intVal = u.intervalValue ? Number(u.intervalValue) : null;
-          const estSeason = computeEstimatedSeasonQty({
-            qtyPerChange: qtyChange,
-            intervalValue: intVal,
-            intervalUnit: u.intervalUnit,
-            totalTonsPerSeason: capTotalTons,
-            totalVehicles: capVehicles,
-          });
-          await dataProvider.create("customer_part_usage", {
-            data: {
-              company_id: companyId,
-              part_label: u.partLabel.trim(),
-              qty_per_change: qtyChange,
-              change_interval_value: intVal,
-              change_interval_unit: u.intervalUnit,
-              estimated_season_qty: estSeason,
-              current_brand: u.currentBrand.trim() || null,
-              recorded_activity_id: activityId,
-              sales_id: identity?.id ?? null,
-            },
-          });
-        }
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        notify(
+          th
+            ? "บันทึกแล้ว แต่ล้างแบบร่างในเครื่องไม่สำเร็จ"
+            : "Saved, but the local draft could not be cleared.",
+          { type: "warning" },
+        );
       }
-
-      // 8. Optional follow-up reminder -> action_items
-      if (draft.followUpDate) {
-        await dataProvider
-          .create("action_items", {
-            data: {
-              activity_id: activityId,
-              company_id: companyId,
-              description:
-                draft.outcome.trim() ||
-                draft.summary.trim() ||
-                `ติดตามผลลูกค้า ${companyName}`,
-              due_date: draft.followUpDate,
-              status: "open",
-              sales_id: identity?.id ?? null,
-            },
-          })
-          .catch(() => undefined);
-      }
-
-      localStorage.removeItem(DRAFT_STORAGE_KEY);
       setDraft(emptyDraft());
       notify(translate("ddc.field.saved_visit"), { type: "success" });
       navigate(`/companies/${companyId}/show`);
     } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "ไม่สามารถบันทึกการเข้าพบได้",
-        { type: "error" },
-      );
+      const message =
+        error instanceof Error
+          ? error.message
+          : th
+            ? "ไม่สามารถบันทึกการเข้าพบได้"
+            : "Unable to save this visit.";
+      setSaveError(message);
+      notify(message, { type: "error" });
     } finally {
+      saveInProgress.current = false;
       setSaving(false);
     }
   };
 
   // Completion indicator (7 numbered sections; Section 1 Customer is required)
-  const completedSteps = [
+  const completed = [
     Boolean(
       selectedCompany ||
       (draft.creatingNewCustomer && draft.newCustomerName.trim()),
     ),
     Boolean(draft.lat != null || draft.locationText.trim()),
     draft.selectedContactIds.length + draft.pendingContacts.length > 0,
-    draft.partLines.some((l) => l.quantity > 0),
+    draft.partLines.length > 0 && draft.partLines.every((l) => l.quantity > 0),
     draft.capExpanded && (totalVehicles > 0 || Boolean(draft.capTotalTons)),
     draft.photos.length > 0,
     Boolean(draft.summary.trim() || draft.outcome.trim()),
-  ].filter(Boolean).length;
+  ];
+  const completedSteps = completed.filter(Boolean).length;
+  const sections = th
+    ? [
+        "ลูกค้า",
+        "สถานที่",
+        "ผู้ติดต่อ",
+        "สินค้า",
+        "การใช้งาน",
+        "รูปภาพ",
+        "สรุปและบันทึก",
+      ]
+    : [
+        "Customer",
+        "Location",
+        "Contacts",
+        "Products",
+        "Usage",
+        "Photos",
+        "Review & save",
+      ];
+  const goToSection = (index: number) => {
+    const section = document.getElementById("visit-section-" + (index + 1));
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  };
 
   const selectedGroupResolution = selectedCompany
     ? resolveForCompany(selectedCompany)
     : null;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 py-5 pb-24 md:pb-10">
+    <div
+      className="field-workspace field-visit"
+      aria-busy={saving}
+      inert={saving}
+    >
       {/* Top Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1>{translate("ddc.field.quick_visit")}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
@@ -1237,6 +1408,47 @@ export const FieldVisitPage = () => {
         </div>
       </div>
 
+      <nav
+        className="visit-nav"
+        aria-label={th ? "ไปยังส่วนของบันทึก" : "Visit sections"}
+      >
+        <select
+          className="ddc-select"
+          value=""
+          aria-label={th ? "ไปยังส่วน" : "Go to section"}
+          onChange={(event) => goToSection(Number(event.target.value))}
+        >
+          <option value="" disabled>
+            {th ? "ไปยังส่วน…" : "Go to section…"}
+          </option>
+          {sections.map((section, index) => (
+            <option key={section} value={index}>
+              {index + 1}. {section}
+              {completed[index] ? " ✓" : ""}
+            </option>
+          ))}
+        </select>
+        {sections.map((section, index) => (
+          <button
+            key={section}
+            type="button"
+            onClick={() => goToSection(index)}
+            data-complete={completed[index]}
+          >
+            <span aria-hidden="true">
+              {completed[index] ? <Check className="size-4" /> : index + 1}
+            </span>
+            {section}
+          </button>
+        ))}
+      </nav>
+      {draftLocalError && (
+        <p role="alert" className="ddc-banner-warning rounded-lg p-3 text-sm">
+          {th
+            ? "เก็บร่างล่าสุดในเครื่องไม่ได้ โปรดบันทึกการเข้าพบก่อนออกจากหน้า"
+            : "The latest draft could not be stored on this device. Save the visit before leaving."}
+        </p>
+      )}
       {restoredDraft && (
         <div className="ddc-banner-info flex items-center justify-between rounded-lg px-3.5 py-2.5 text-xs font-medium">
           <span>{translate("ddc.field.draft_restored")}</span>
@@ -1251,7 +1463,12 @@ export const FieldVisitPage = () => {
       )}
 
       {/* SECTION 1: CUSTOMER + 5 GROUPS (REQ 1 & 4) */}
-      <Card>
+      <Card
+        tabIndex={-1}
+        id="visit-section-1"
+        role="region"
+        aria-label={sections[0]}
+      >
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base font-semibold">
@@ -1259,8 +1476,8 @@ export const FieldVisitPage = () => {
                 1
               </span>
               {locale === "th"
-                ? "ลูกค้า & กลุ่มลูกค้า *"
-                : "Customer & Group *"}
+                ? "ลูกค้าและกลุ่มลูกค้า *"
+                : "Customer and group *"}
             </CardTitle>
             {(selectedCompany || draft.creatingNewCustomer) && (
               <Button
@@ -1319,7 +1536,7 @@ export const FieldVisitPage = () => {
               </div>
 
               {/* 1-tap group confirmation if legacy customer has no group_id yet */}
-              {selectedCompany.customer_group_id == null && (
+              {canEditCompany && selectedCompany.customer_group_id == null && (
                 <div className="border-t pt-2.5">
                   <p className="mb-1.5 text-xs text-muted-foreground">
                     {locale === "th"
@@ -1353,12 +1570,17 @@ export const FieldVisitPage = () => {
                   : "Add New Customer"}
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="visit-new-customer"
+                  className="text-xs font-medium text-muted-foreground"
+                >
                   {locale === "th"
                     ? "ชื่อลูกค้า / โรงงาน / ร้าน / อู่ / ไร่ *"
                     : "Customer name *"}
                 </label>
                 <Input
+                  id="visit-new-customer"
+                  aria-required="true"
                   value={draft.newCustomerName}
                   onChange={(e) =>
                     setDraft((prev) => ({
@@ -1475,6 +1697,7 @@ export const FieldVisitPage = () => {
                   </label>
                   <Input
                     inputMode="tel"
+                    aria-label={th ? "เบอร์โทรร้านหรือสำนักงาน" : "Main phone"}
                     value={draft.newCustomerPhone}
                     onChange={(e) =>
                       setDraft((prev) => ({
@@ -1493,6 +1716,9 @@ export const FieldVisitPage = () => {
               <div className="relative">
                 <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" />
                 <Input
+                  id="visit-customer-search"
+                  aria-label={th ? "ค้นหาลูกค้า" : "Search customers"}
+                  type="search"
                   value={customerSearch}
                   onChange={(e) => setCustomerSearch(e.target.value)}
                   placeholder={
@@ -1585,14 +1811,19 @@ export const FieldVisitPage = () => {
       </Card>
 
       {/* SECTION 2: LOCATION / GPS (REQ 3) */}
-      <Card>
+      <Card
+        tabIndex={-1}
+        id="visit-section-2"
+        role="region"
+        aria-label={sections[1]}
+      >
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center justify-between text-base">
+          <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
             <span className="flex items-center gap-2">
               <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-secondary text-xs font-semibold text-primary tabular-nums">
                 2
               </span>
-              {locale === "th" ? "Location / พิกัดลูกค้า" : "Customer Location"}
+              {locale === "th" ? "สถานที่และพิกัดลูกค้า" : "Customer location"}
             </span>
             {draft.lat != null && draft.lng != null && (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
@@ -1625,6 +1856,7 @@ export const FieldVisitPage = () => {
                 type="button"
                 variant="secondary"
                 className="h-11"
+                nativeButton={false}
                 render={
                   <a
                     href={
@@ -1645,6 +1877,7 @@ export const FieldVisitPage = () => {
             )}
           </div>
           <Input
+            aria-label={th ? "สถานที่หรือพิกัด" : "Location or coordinates"}
             value={draft.locationText}
             onChange={(e) => handleLocationInputChange(e.target.value)}
             placeholder={
@@ -1654,7 +1887,17 @@ export const FieldVisitPage = () => {
             }
             className="h-11"
           />
-          {selectedCompany && draft.lat != null && (
+          {selectedCompany &&
+            draft.lat != null &&
+            !checkingPin &&
+            !canEditCompany && (
+              <p className="text-sm text-muted-foreground">
+                {th
+                  ? "พิกัดนี้จะบันทึกเฉพาะการเข้าพบ โดยคงพิกัดหลักของลูกค้าไว้"
+                  : "This GPS pin will be saved with the visit only. The customer's primary pin will stay unchanged."}
+              </p>
+            )}
+          {selectedCompany && draft.lat != null && canEditCompany && (
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               <input
                 type="checkbox"
@@ -1676,7 +1919,12 @@ export const FieldVisitPage = () => {
       </Card>
 
       {/* SECTION 3: MULTI-CONTACTS + LINE ID (REQ 5) */}
-      <Card>
+      <Card
+        tabIndex={-1}
+        id="visit-section-3"
+        role="region"
+        aria-label={sections[2]}
+      >
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
@@ -1691,6 +1939,7 @@ export const FieldVisitPage = () => {
               type="button"
               variant="outline"
               size="sm"
+              aria-expanded={contactFormOpen}
               onClick={() => setContactFormOpen((v) => !v)}
             >
               <UserPlus className="size-4" />
@@ -1760,7 +2009,8 @@ export const FieldVisitPage = () => {
                           variant="ghost"
                           className="size-9"
                           render={<a href={toTelHref(phone)!} />}
-                          aria-label="Call"
+                          nativeButton={false}
+                          aria-label={`${th ? "โทรหา" : "Call"} ${fullName}`}
                         >
                           <Phone className="size-4" />
                         </Button>
@@ -1778,7 +2028,8 @@ export const FieldVisitPage = () => {
                               rel="noopener noreferrer"
                             />
                           }
-                          aria-label="LINE"
+                          nativeButton={false}
+                          aria-label={`LINE ${fullName}`}
                         >
                           <MessageCircle className="size-4" />
                         </Button>
@@ -1838,6 +2089,7 @@ export const FieldVisitPage = () => {
             <div className="space-y-2.5 rounded-xl border bg-muted/20 p-3">
               <div className="grid gap-2 sm:grid-cols-2">
                 <Input
+                  aria-label={th ? "ชื่อผู้ติดต่อ" : "Contact name"}
                   value={contactInput.name}
                   onChange={(e) =>
                     setContactInput((p) => ({ ...p, name: e.target.value }))
@@ -1850,6 +2102,7 @@ export const FieldVisitPage = () => {
                   className="h-11"
                 />
                 <Input
+                  aria-label={th ? "ตำแหน่งหรือบทบาท" : "Role or title"}
                   value={contactInput.role}
                   onChange={(e) =>
                     setContactInput((p) => ({ ...p, role: e.target.value }))
@@ -1861,6 +2114,7 @@ export const FieldVisitPage = () => {
                 />
                 <Input
                   inputMode="tel"
+                  aria-label={th ? "เบอร์โทร" : "Phone"}
                   value={contactInput.phone}
                   onChange={(e) =>
                     setContactInput((p) => ({ ...p, phone: e.target.value }))
@@ -1871,6 +2125,7 @@ export const FieldVisitPage = () => {
                   className="h-11"
                 />
                 <Input
+                  aria-label={th ? "LINE ID" : "LINE ID"}
                   value={contactInput.lineId}
                   onChange={(e) =>
                     setContactInput((p) => ({ ...p, lineId: e.target.value }))
@@ -1929,7 +2184,12 @@ export const FieldVisitPage = () => {
       </Card>
 
       {/* SECTION 4: DDC PARTS NEEDED & QUANTITY (REQ 2) */}
-      <Card>
+      <Card
+        tabIndex={-1}
+        id="visit-section-4"
+        role="region"
+        aria-label={sections[3]}
+      >
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
@@ -1937,8 +2197,8 @@ export const FieldVisitPage = () => {
                 4
               </span>
               {locale === "th"
-                ? "Part สินค้า DDC ที่ต้องการ & จำนวน"
-                : "DDC Parts Needed & Quantity"}
+                ? "สินค้าที่ต้องการและจำนวน"
+                : "Products and quantities"}
             </CardTitle>
             <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold">
               {draft.partLines.length} {locale === "th" ? "รายการ" : "items"}
@@ -1972,7 +2232,7 @@ export const FieldVisitPage = () => {
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="visit-quantity flex items-center gap-1.5">
                     <Button
                       type="button"
                       size="icon"
@@ -2000,6 +2260,8 @@ export const FieldVisitPage = () => {
                           ? `จำนวน ${line.partNumber || line.name}`
                           : `Quantity for ${line.partNumber || line.name}`
                       }
+                      aria-invalid={line.quantity <= 0}
+                      id={"visit-qty-" + line.key}
                       value={line.quantity}
                       onChange={(e) =>
                         updatePartLine(line.key, {
@@ -2038,9 +2300,9 @@ export const FieldVisitPage = () => {
                       }
                       className="h-9 rounded-md border bg-background px-2 text-xs"
                     >
-                      <option value="pcs">ชิ้น</option>
-                      <option value="set">ชุด</option>
-                      <option value="box">กล่อง</option>
+                      <option value="pcs">{th ? "ชิ้น" : "pcs"}</option>
+                      <option value="set">{th ? "ชุด" : "set"}</option>
+                      <option value="box">{th ? "กล่อง" : "box"}</option>
                     </select>
                     <Button
                       type="button"
@@ -2052,7 +2314,14 @@ export const FieldVisitPage = () => {
                           ? `ลบรายการ ${line.partNumber || line.name}`
                           : `Remove ${line.partNumber || line.name}`
                       }
-                      onClick={() => updatePartLine(line.key, { quantity: 0 })}
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          partLines: prev.partLines.filter(
+                            (item) => item.key !== line.key,
+                          ),
+                        }))
+                      }
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
                     </Button>
@@ -2082,7 +2351,11 @@ export const FieldVisitPage = () => {
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             <button
               type="button"
-              onClick={() => setFamilyFilter("all")}
+              aria-pressed={familyFilter === "all"}
+              onClick={() => {
+                setFamilyFilter("all");
+                setPartLimit(24);
+              }}
               className={`min-h-9 shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
                 familyFilter === "all"
                   ? "border-primary bg-primary text-primary-foreground"
@@ -2095,7 +2368,11 @@ export const FieldVisitPage = () => {
               <button
                 key={String(fam.id)}
                 type="button"
-                onClick={() => setFamilyFilter(String(fam.id))}
+                aria-pressed={familyFilter === String(fam.id)}
+                onClick={() => {
+                  setFamilyFilter(String(fam.id));
+                  setPartLimit(24);
+                }}
                 className={`min-h-9 shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
                   familyFilter === String(fam.id)
                     ? "border-primary bg-primary text-primary-foreground"
@@ -2107,7 +2384,11 @@ export const FieldVisitPage = () => {
             ))}
             <button
               type="button"
-              onClick={() => setFamilyFilter("other")}
+              aria-pressed={familyFilter === "other"}
+              onClick={() => {
+                setFamilyFilter("other");
+                setPartLimit(24);
+              }}
               className={`min-h-9 shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
                 familyFilter === "other"
                   ? "border-primary bg-primary text-primary-foreground"
@@ -2121,8 +2402,13 @@ export const FieldVisitPage = () => {
           <div className="relative">
             <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" />
             <Input
+              aria-label={th ? "ค้นหาพาร์ท" : "Search parts"}
+              type="search"
               value={partSearch}
-              onChange={(e) => setPartSearch(e.target.value)}
+              onChange={(e) => {
+                setPartSearch(e.target.value);
+                setPartLimit(24);
+              }}
               placeholder={
                 locale === "th"
                   ? "ค้นหารหัสพาร์ท DDC, สเปค (5mm, 17T) หรือรุ่นรถ (JD, CASE, A8000)..."
@@ -2132,13 +2418,44 @@ export const FieldVisitPage = () => {
             />
           </div>
 
+          <div className="field-results">
+            <span role="status">
+              {productsError
+                ? th
+                  ? "โหลดสินค้าไม่สำเร็จ"
+                  : "Could not load parts."
+                : productsPending
+                  ? th
+                    ? "กำลังโหลดสินค้า…"
+                    : "Loading parts…"
+                  : th
+                    ? `แสดง ${Math.min(partLimit, filteredProducts.length)} จาก ${filteredProducts.length} พาร์ท`
+                    : `Showing ${Math.min(partLimit, filteredProducts.length)} of ${filteredProducts.length} parts`}
+            </span>
+            {productsError ? (
+              <button type="button" onClick={() => void refetchProducts()}>
+                {th ? "ลองอีกครั้ง" : "Retry"}
+              </button>
+            ) : (
+              (partSearch || familyFilter !== "all") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPartSearch("");
+                    setFamilyFilter("all");
+                    setPartLimit(24);
+                  }}
+                >
+                  {th ? "ล้างตัวกรอง" : "Clear filters"}
+                </button>
+              )
+            )}
+          </div>
           <div className="grid max-h-72 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2">
-            {filteredProducts.map((prod) => {
+            {filteredProducts.slice(0, partLimit).map((prod) => {
               const line = draft.partLines.find(
                 (l) => !l.isCustom && String(l.productId) === String(prod.id),
               );
-              const thumb = partImages(prod.custom_fields?.photo_images)[0]
-                ?.src;
               return (
                 <div
                   key={String(prod.id)}
@@ -2147,17 +2464,11 @@ export const FieldVisitPage = () => {
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
-                    {thumb ? (
-                      <img
-                        src={thumb}
-                        alt={String(prod.part_number)}
-                        className="size-11 shrink-0 rounded-md border object-cover"
-                      />
-                    ) : (
-                      <div className="flex size-11 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                        <Package className="size-5" />
-                      </div>
-                    )}
+                    <PartThumbnail
+                      images={partMedia(prod.part_number, prod.custom_fields)}
+                      partNumber={prod.part_number}
+                      variant="visit"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono text-xs font-semibold text-muted-foreground">
@@ -2170,7 +2481,9 @@ export const FieldVisitPage = () => {
                         )}
                       </div>
                       <div className="line-clamp-2 text-xs font-semibold">
-                        {prod.name}
+                        {locale === "en" && prod.name_en
+                          ? prod.name_en
+                          : prod.name}
                       </div>
                     </div>
                   </div>
@@ -2182,6 +2495,12 @@ export const FieldVisitPage = () => {
                         variant="outline"
                         size="sm"
                         className="h-8 flex-1 px-1.5 text-xs"
+                        aria-label={
+                          (th ? "เพิ่ม " : "Add ") +
+                          step +
+                          " · " +
+                          (prod.part_number || prod.name)
+                        }
                         onClick={() => adjustProductQty(prod, step)}
                       >
                         +{step}
@@ -2193,9 +2512,21 @@ export const FieldVisitPage = () => {
             })}
           </div>
 
+          {filteredProducts.length > partLimit && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPartLimit((count) => count + 24)}
+            >
+              {th ? "แสดงสินค้าเพิ่มเติม" : "Show more parts"}
+            </Button>
+          )}
+
           {/* Custom / Unlisted Part */}
           <div className="flex flex-wrap gap-2 border-t pt-3">
             <Input
+              aria-label={th ? "ชื่อพาร์ทนอกแค็ตตาล็อก" : "Unlisted part name"}
+              id="visit-custom-name"
               value={customPartName}
               onChange={(e) => setCustomPartName(e.target.value)}
               placeholder={
@@ -2209,6 +2540,11 @@ export const FieldVisitPage = () => {
               type="number"
               inputMode="decimal"
               min={1}
+              aria-label={
+                th ? "จำนวนพาร์ทนอกแค็ตตาล็อก" : "Unlisted part quantity"
+              }
+              id="visit-custom-qty"
+              placeholder={th ? "จำนวน" : "Qty"}
               value={customPartQty}
               onChange={(e) => setCustomPartQty(e.target.value)}
               className="h-10 w-20 text-center"
@@ -2227,7 +2563,12 @@ export const FieldVisitPage = () => {
       </Card>
 
       {/* SECTION 5: USAGE CAPACITY & PART REPLACEMENT FREQUENCY (REQ 8) */}
-      <Card>
+      <Card
+        tabIndex={-1}
+        id="visit-section-5"
+        role="region"
+        aria-label={sections[4]}
+      >
         <CardHeader className="pb-3">
           <button
             type="button"
@@ -2237,6 +2578,7 @@ export const FieldVisitPage = () => {
                 capExpanded: !prev.capExpanded,
               }))
             }
+            aria-expanded={draft.capExpanded}
             className="flex w-full items-center justify-between gap-2 text-left"
           >
             <CardTitle className="flex items-center gap-2 text-base">
@@ -2245,7 +2587,7 @@ export const FieldVisitPage = () => {
               </span>
               <span>
                 {locale === "th"
-                  ? "Cap. การใช้งานลูกค้า (รถ · ตัน · ความถี่เปลี่ยนพาร์ท)"
+                  ? "การใช้งานรถและรอบเปลี่ยนพาร์ท"
                   : "Usage Capacity (Fleet · Tonnage · Replacement Frequency)"}
               </span>
             </CardTitle>
@@ -2357,7 +2699,7 @@ export const FieldVisitPage = () => {
                       ...p,
                       capFleets: [
                         ...p.capFleets,
-                        { brand: "", model: "", count: 1 },
+                        { brand: "", model: "", count: 0 },
                       ],
                     }))
                   }
@@ -2481,8 +2823,8 @@ export const FieldVisitPage = () => {
                         {
                           tempId: `usage-${Date.now()}`,
                           partLabel: "",
-                          qtyPerChange: "8",
-                          intervalValue: "500",
+                          qtyPerChange: "",
+                          intervalValue: "",
                           intervalUnit: "tons",
                           currentBrand: "",
                         },
@@ -2643,7 +2985,12 @@ export const FieldVisitPage = () => {
       </Card>
 
       {/* SECTION 6: FIELD PHOTOS (CAMERA / GALLERY + AUTO-COMPRESS) (REQ 7) */}
-      <Card>
+      <Card
+        tabIndex={-1}
+        id="visit-section-6"
+        role="region"
+        aria-label={sections[5]}
+      >
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
@@ -2748,7 +3095,7 @@ export const FieldVisitPage = () => {
                       </button>
                       <button
                         type="button"
-                        aria-label="Remove photo"
+                        aria-label={`${th ? "ลบรูป" : "Remove photo"} ${ph.caption || ph.fileName}`}
                         onClick={() =>
                           setDraft((p) => ({
                             ...p,
@@ -2766,6 +3113,9 @@ export const FieldVisitPage = () => {
                     </div>
                     <div className="p-2">
                       <Input
+                        aria-label={
+                          (th ? "คำอธิบายรูป " : "Caption for ") + ph.fileName
+                        }
                         value={ph.caption}
                         onChange={(e) =>
                           setDraft((p) => ({
@@ -2792,15 +3142,20 @@ export const FieldVisitPage = () => {
       </Card>
 
       {/* SECTION 7: SUMMARY, ACTIVITY TYPE & SAVE TO TIMELINE (REQ 6) */}
-      <Card>
+      <Card
+        tabIndex={-1}
+        id="visit-section-7"
+        role="region"
+        aria-label={sections[6]}
+      >
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-secondary text-xs font-semibold text-primary tabular-nums">
               7
             </span>
             {locale === "th"
-              ? "สรุปการเข้าพบ & บันทึกลง Timeline Log"
-              : "Visit Summary & Save to Timeline"}
+              ? "สรุปการเข้าพบและนัดติดตาม"
+              : "Visit summary and follow-up"}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -2808,6 +3163,7 @@ export const FieldVisitPage = () => {
             {QUICK_ACTIVITY_TYPES.map((tp) => (
               <button
                 key={tp.code}
+                aria-pressed={draft.activityTypeCode === tp.code}
                 type="button"
                 onClick={() =>
                   setDraft((p) => ({ ...p, activityTypeCode: tp.code }))
@@ -2823,7 +3179,11 @@ export const FieldVisitPage = () => {
             ))}
           </div>
 
+          <label className="field-labelled" htmlFor="visit-summary">
+            {th ? "รายละเอียดการเข้าพบ" : "Visit notes"}
+          </label>
           <Textarea
+            id="visit-summary"
             rows={3}
             value={draft.summary}
             onChange={(e) =>
@@ -2838,12 +3198,16 @@ export const FieldVisitPage = () => {
 
           <div className="grid gap-2.5 sm:grid-cols-2">
             <div>
-              <label className="text-xs text-muted-foreground">
+              <label
+                htmlFor="visit-outcome"
+                className="text-xs text-muted-foreground"
+              >
                 {locale === "th"
                   ? "ผลลัพธ์ / สิ่งที่ต้องทำต่อ"
                   : "Outcome / next step"}
               </label>
               <Input
+                id="visit-outcome"
                 value={draft.outcome}
                 onChange={(e) =>
                   setDraft((p) => ({ ...p, outcome: e.target.value }))
@@ -2857,13 +3221,17 @@ export const FieldVisitPage = () => {
               />
             </div>
             <div>
-              <label className="text-xs text-muted-foreground">
+              <label
+                htmlFor="visit-follow-up"
+                className="text-xs text-muted-foreground"
+              >
                 {locale === "th"
                   ? "วันนัดติดตามครั้งถัดไป"
                   : "Next follow-up date"}
               </label>
               <Input
                 type="date"
+                id="visit-follow-up"
                 value={draft.followUpDate}
                 onChange={(e) =>
                   setDraft((p) => ({ ...p, followUpDate: e.target.value }))
@@ -2873,11 +3241,45 @@ export const FieldVisitPage = () => {
             </div>
           </div>
 
+          <div className="visit-review">
+            <button type="button" onClick={() => goToSection(0)}>
+              {selectedCompany?.name ||
+                (draft.creatingNewCustomer && draft.newCustomerName.trim()) ||
+                (th ? "เลือกลูกค้าก่อนบันทึก" : "Select a customer to save")}
+            </button>
+            <button type="button" onClick={() => goToSection(3)}>
+              {draft.partLines.some((line) => line.quantity <= 0)
+                ? th
+                  ? "ตรวจสอบจำนวนสินค้า"
+                  : "Check quantities"
+                : th
+                  ? `สินค้า ${draft.partLines.length} รายการ`
+                  : `${draft.partLines.length} products`}
+            </button>
+          </div>
+          {saveError && (
+            <div
+              role="alert"
+              className="ddc-banner-error rounded-lg p-3 text-sm"
+            >
+              <strong className="block">
+                {th
+                  ? "ยังยืนยันการบันทึกไม่ได้ ข้อมูลยังอยู่ในแบบฟอร์ม"
+                  : "Save not confirmed. Your entries remain in the form."}
+              </strong>
+              <p>{saveError}</p>
+              <p>
+                {th
+                  ? "ตรวจสอบประวัติการเข้าพบก่อนลองอีกครั้ง เพื่อป้องกันรายการซ้ำ"
+                  : "Check visit history before retrying to avoid duplicate records."}
+              </p>
+            </div>
+          )}
           <Button
             type="button"
             size="lg"
             className="h-12 w-full text-base font-bold"
-            disabled={saving}
+            disabled={saving || photoBusy || gpsBusy || checkingPin}
             onClick={handleSaveVisit}
           >
             <Save className="size-5" />
@@ -2886,8 +3288,8 @@ export const FieldVisitPage = () => {
                 ? "กำลังบันทึกข้อมูล..."
                 : "Saving visit..."
               : locale === "th"
-                ? "บันทึกการเข้าพบลง Timeline Log"
-                : "Save Visit to Timeline Log"}
+                ? "บันทึกการเข้าพบ"
+                : "Save visit"}
           </Button>
         </CardContent>
       </Card>

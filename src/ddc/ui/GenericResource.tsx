@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useState,
   type ComponentType,
   type ReactNode,
 } from "react";
@@ -9,12 +10,21 @@ import {
   useCanAccess,
   useCreatePath,
   useRecordContext,
+  RecordContextProvider,
+  useListContext,
   useResourceContext,
   useTranslate,
   type RaRecord,
 } from "ra-core";
 import { Link } from "react-router";
-import { Plus } from "lucide-react";
+import {
+  Plus,
+  ChevronRight,
+  Rows3,
+  ListFilter,
+  SearchX,
+  RotateCcw,
+} from "lucide-react";
 import { Create } from "@/components/admin/create";
 import { CreateButton } from "@/components/admin/create-button";
 import { DataTable } from "@/components/admin/data-table";
@@ -30,14 +40,15 @@ import { SimpleForm, FormToolbar } from "@/components/admin/simple-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TopToolbar } from "@/components/atomic-crm/layout/TopToolbar";
-import type { ResourceDef } from "../resources/schema";
+import type { FieldDef, ResourceDef } from "../resources/schema";
 import { getResourceDef } from "../resources/registry";
 import { ChildSections } from "./ChildSection";
 import { FieldInput } from "./FieldInput";
 import { FieldValue } from "./FieldValue";
-import { useLabel } from "./labels";
+import { useLabel, useDdcLocale, customerHeading } from "./labels";
 import {
   designRows,
+  isDesignPreview,
   canvasTarget,
   DesignHeading,
   columnSize,
@@ -159,8 +170,8 @@ export const makeGenericCreate = (
     <Create redirect={parentRedirect(def)}>
       <SimpleForm
         defaultValues={defaultValuesOf(def)}
-        className="max-w-5xl"
-        toolbar={<FormToolbar className="static md:sticky" />}
+        className="ddc-record-form max-w-5xl"
+        toolbar={<FormToolbar className="ddc-save-bar" />}
       >
         <FormFields def={def} mode="create" />
         {ext.formExtras ? <ext.formExtras /> : null}
@@ -181,8 +192,8 @@ export const makeGenericEdit = (
       mutationMode="pessimistic"
     >
       <SimpleForm
-        className="max-w-5xl"
-        toolbar={<FormToolbar className="static md:sticky" />}
+        className="ddc-record-form max-w-5xl"
+        toolbar={<FormToolbar className="ddc-save-bar" />}
       >
         <FormFields def={def} mode="edit" />
         {ext.formExtras ? <ext.formExtras /> : null}
@@ -196,7 +207,17 @@ export const makeGenericEdit = (
 function FormRecordTitle({ def }: { def: ResourceDef }) {
   const record = useRecordContext();
   const label = useLabel();
-  const rawFirstLine = String(record?.[def.recordRepresentation] ?? "")
+  const locale = useDdcLocale();
+  const value = record?.[def.recordRepresentation];
+  const rawFirstLine = String(
+    def.name === "companies" &&
+      record &&
+      (!value || /^ERP_Code_/i.test(String(value)))
+      ? [record.customer_code, customerHeading(value, locale)]
+          .filter(Boolean)
+          .join(" · ")
+      : (value ?? ""),
+  )
     .split(/\r?\n/)[0]
     .trim();
   const text =
@@ -229,7 +250,7 @@ const ShowActions = ({
   });
   if (def.readOnly) return null;
   return (
-    <TopToolbar>
+    <TopToolbar className="min-w-0 flex-wrap">
       {canEdit && !locked ? <EditButton /> : null}
       {canDelete && !locked ? (
         <DeleteButton
@@ -299,7 +320,12 @@ export const makeGenericShow = (
   ext: ResourceExtensions = {},
 ) => {
   const GenericShow = () => (
-    <Show actions={<ShowActions def={def} ext={ext} />}>
+    <Show
+      title={
+        def.name === "companies" ? <FormRecordTitle def={def} /> : undefined
+      }
+      actions={<ShowActions def={def} ext={ext} />}
+    >
       <ShowBody def={def} ext={ext} />
     </Show>
   );
@@ -313,7 +339,7 @@ const ListActions = ({
   def: ResourceDef;
   ext: ResourceExtensions;
 }) => (
-  <TopToolbar>
+  <TopToolbar className="min-w-0 flex-wrap">
     {def.fields.some((f) => f.filter) ? <FilterButton /> : null}
     {ext.listActions ? <ext.listActions /> : null}
     <CanAccess resource={def.name} action="export">
@@ -327,6 +353,188 @@ const ListActions = ({
   </TopToolbar>
 );
 
+function RegisterHeading({ def }: { def: ResourceDef }) {
+  const { total, isPending } = useListContext();
+  const label = useLabel();
+  return (
+    <span className="ddc-register-title">
+      {label(def.label.many)}
+      {!isPending && total != null && <span>{total.toLocaleString()}</span>}
+    </span>
+  );
+}
+
+function RegisterTools({
+  expanded,
+  onChange,
+}: {
+  expanded: boolean;
+  onChange?: (expanded: boolean) => void;
+}) {
+  const { setFilters, filterValues, total, isPending, error, refetch } =
+    useListContext();
+  const filtered = Object.values(filterValues ?? {}).some(
+    (v) => v != null && v !== "",
+  );
+  const label = useLabel();
+  if (isPending)
+    return (
+      <p className="ddc-empty" role="status">
+        {label({ th: "กำลังโหลดข้อมูล…", en: "Loading records…" })}
+      </p>
+    );
+  if (error)
+    return (
+      <div role="alert" className="ddc-empty">
+        {label({
+          th: "โหลดข้อมูลไม่สำเร็จ",
+          en: "Records could not be loaded",
+        })}
+        <Button variant="outline" onClick={() => void refetch()}>
+          {label({ th: "ลองอีกครั้ง", en: "Retry" })}
+        </Button>
+      </div>
+    );
+  return (
+    <>
+      {(filtered || onChange) && (
+        <div className="ddc-register-tools">
+          {filtered && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setFilters({}, {})}
+            >
+              <RotateCcw />
+              {label({ th: "ล้างตัวกรองทั้งหมด", en: "Clear all filters" })}
+            </Button>
+          )}
+          {onChange && !!total && (
+            <button
+              type="button"
+              className="ddc-view-switch hidden md:inline-flex"
+              aria-pressed={expanded}
+              onClick={() => onChange(!expanded)}
+            >
+              {expanded ? <ListFilter /> : <Rows3 />}
+              {expanded
+                ? label({ th: "ดูคอลัมน์หลัก", en: "Key columns" })
+                : label({ th: "ดูทุกคอลัมน์", en: "All columns" })}
+            </button>
+          )}
+        </div>
+      )}
+      {total === 0 && (
+        <div className="ddc-empty" role="status">
+          <SearchX aria-hidden="true" />
+          <strong>
+            {filtered
+              ? label({
+                  th: "ไม่พบรายการที่ตรงกับตัวกรอง",
+                  en: "No matching records",
+                })
+              : label({ th: "ยังไม่มีรายการ", en: "No records yet" })}
+          </strong>
+          {filtered && (
+            <span>
+              {label({
+                th: "ลองเปลี่ยนคำค้นหรือเลือกกลุ่มอื่น",
+                en: "Try another search or change the filters",
+              })}
+            </span>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function MobileRecords({
+  def,
+  fields,
+}: {
+  def: ResourceDef;
+  fields: FieldDef[];
+}) {
+  const { data } = useListContext();
+  const label = useLabel();
+  const first =
+    fields.find((f) => f.source === def.recordRepresentation) ?? fields[0];
+  return (
+    <div className="ddc-record-cards md:hidden">
+      {data?.map((record) => (
+        <RecordContextProvider key={record.id} value={record}>
+          <article>
+            <Link to={`/${def.name}/${encodeURIComponent(record.id)}/show`}>
+              <span>
+                {
+                  String(
+                    record[first?.source ?? def.recordRepresentation] ||
+                      record[def.recordRepresentation] ||
+                      label(def.label.one) + " #" + record.id,
+                  ).split("\n")[0]
+                }
+              </span>
+              <ChevronRight aria-hidden="true" />
+            </Link>
+            <dl>
+              {fields
+                .filter(
+                  (f) =>
+                    f !== first &&
+                    record[f.source] != null &&
+                    record[f.source] !== "",
+                )
+                .slice(0, 4)
+                .map((f) => (
+                  <div key={f.source}>
+                    <dt>{label(f.label)}</dt>
+                    <dd>
+                      <FieldValue field={f} />
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+          </article>
+        </RecordContextProvider>
+      ))}
+    </div>
+  );
+}
+const keyCustomerFields = [
+  "name",
+  "customer_group_id",
+  "province",
+  "territory_id",
+  "sales_id",
+  "last_activity_at",
+];
+function CustomerProvince({ field }: { field: FieldDef }) {
+  const row = useRecordContext();
+  const label = useLabel();
+  return /^unknown$/i.test(String(row?.province)) ? (
+    <span className="text-muted-foreground">
+      {label({ th: "ไม่ระบุ", en: "Unknown" })}
+    </span>
+  ) : (
+    <FieldValue field={field} />
+  );
+}
+function CustomerName() {
+  const row = useRecordContext();
+  const locale = useDdcLocale();
+  if (!row) return null;
+  const name = String(row.name ?? "");
+  return (
+    <div className="ddc-contact-name">
+      <strong>{customerHeading(name, locale)}</strong>
+      {(row.customer_code || /^ERP_Code_/i.test(name)) && (
+        <small>{row.customer_code || name.replace(/^ERP_Code_/i, "")}</small>
+      )}
+    </div>
+  );
+}
+
 export const makeGenericList = (
   def: ResourceDef,
   ext: ResourceExtensions = {},
@@ -334,43 +542,84 @@ export const makeGenericList = (
   const GenericList = () => {
     const label = useLabel();
     const { fields, design } = useDesignedFields(def, "table");
+    const [expanded, setExpanded] = useState(false);
+    const compact =
+      def.name === "companies" && !design.table?.length && !isDesignPreview;
+    const visibleFields =
+      compact && !expanded
+        ? keyCustomerFields.flatMap((source) =>
+            fields.filter((f) => f.source === source),
+          )
+        : fields;
+    const hint =
+      def.name === "companies"
+        ? label({
+            th: "ชื่อ รหัสลูกค้า จังหวัด หรือเบอร์โทร",
+            en: "Name, customer ID, province or phone",
+          })
+        : label({ th: "ค้นหาในรายการ", en: "Search this list" });
     const filters = [
       ...(def.searchFields?.length
-        ? [<SearchInput key="q" source="q" alwaysOn />]
+        ? [
+            <SearchInput
+              key="q"
+              source="q"
+              alwaysOn
+              placeholder={hint}
+              aria-label={hint}
+              className="ddc-list-query"
+            />,
+          ]
         : []),
       ...def.fields
         .filter((f) => f.filter)
         .map((f) => <FieldInput key={f.source} field={f} asFilter />),
     ];
     return (
-      <List
-        sort={def.sort}
-        filters={filters}
-        actions={<ListActions def={def} ext={ext} />}
-        perPage={25}
-      >
-        {ext.listAside}
-        <div
-          className={def.name === "companies" ? "hidden md:block" : undefined}
+      <section className="ddc-resource-list">
+        <List
+          title={<RegisterHeading def={def} />}
+          sort={def.sort}
+          filters={filters}
+          actions={<ListActions def={def} ext={ext} />}
+          perPage={25}
         >
-          <DataTable rowClick="show" bulkActionButtons={false}>
-            {fields.map((f) => (
-              <DataTable.Col
-                key={f.source}
-                source={f.source}
-                designTarget={canvasTarget(def.name, "table", f.source)}
-                headerHeight={design.headerHeight}
-                columnStyle={columnSize(
-                  design.table?.find((row) => row.id === f.source)?.width,
-                )}
-                label={label(f.label)}
-                disableSort={f.type === "json"}
-                render={() => <FieldValue field={f} />}
-              />
-            ))}
-          </DataTable>
-        </div>
-      </List>
+          {ext.listAside}
+          <RegisterTools
+            expanded={expanded}
+            onChange={compact ? setExpanded : undefined}
+          />
+          {def.name !== "companies" && (
+            <MobileRecords def={def} fields={fields} />
+          )}
+          <div className="hidden md:block">
+            <DataTable rowClick="show" empty={null} bulkActionButtons={false}>
+              {visibleFields.map((f) => (
+                <DataTable.Col
+                  key={f.source}
+                  source={f.source}
+                  designTarget={canvasTarget(def.name, "table", f.source)}
+                  headerHeight={design.headerHeight}
+                  columnStyle={columnSize(
+                    design.table?.find((row) => row.id === f.source)?.width,
+                  )}
+                  label={label(f.label)}
+                  disableSort={f.type === "json"}
+                  render={() =>
+                    compact && !expanded && f.source === "name" ? (
+                      <CustomerName />
+                    ) : def.name === "companies" && f.source === "province" ? (
+                      <CustomerProvince field={f} />
+                    ) : (
+                      <FieldValue field={f} />
+                    )
+                  }
+                />
+              ))}
+            </DataTable>
+          </div>
+        </List>
+      </section>
     );
   };
   return GenericList;

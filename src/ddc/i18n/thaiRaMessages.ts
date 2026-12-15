@@ -188,6 +188,10 @@ export const thaiRaMessages = {
 
 /** Thai names of the Atomic CRM resources kept in DDC CRM. */
 export const thaiAtomicMessages = {
+  crm: {
+    common: { account_manager: "ผู้รับผิดชอบ", me: "ฉัน" },
+    data_import: { button: "นำเข้า CSV" },
+  },
   resources: {
     companies: {
       action: {
@@ -200,6 +204,31 @@ export const thaiAtomicMessages = {
     contacts: {
       name: "ผู้ติดต่อ",
       forcedCaseName: "ผู้ติดต่อ",
+      filters: {
+        before_last_month: "ก่อนเดือนที่แล้ว",
+        before_this_month: "ก่อนเดือนนี้",
+        before_this_week: "ก่อนสัปดาห์นี้",
+        managed_by_me: "ฉันรับผิดชอบ",
+        search: "ค้นหาชื่อหรือบริษัท",
+        this_week: "สัปดาห์นี้",
+        today: "วันนี้",
+        tags: "ป้ายกำกับ",
+        tasks: "งาน",
+      },
+      empty: {
+        title: "ยังไม่มีผู้ติดต่อ",
+        description: "เพิ่มผู้ติดต่อหรือนำเข้ารายชื่อจากไฟล์ CSV",
+      },
+      import: { title: "นำเข้าผู้ติดต่อ" },
+      position_at: "%{title} ที่",
+      position_at_company: "%{title} ที่ %{company}",
+      background: {
+        last_activity_on: "กิจกรรมล่าสุด %{date}",
+        added_on: "เพิ่มเมื่อ %{date}",
+        followed_by: "ติดตามโดย %{name}",
+        followed_by_you: "คุณกำลังติดตาม",
+        status_none: "ไม่ระบุ",
+      },
       fields: {
         first_name: "ชื่อ",
         last_name: "นามสกุล",
@@ -216,6 +245,7 @@ export const thaiAtomicMessages = {
       },
       action: {
         add: "เพิ่มผู้ติดต่อ",
+        add_first: "เพิ่มผู้ติดต่อคนแรก",
         create: "สร้างผู้ติดต่อ",
         edit: "แก้ไขผู้ติดต่อ",
         new: "ผู้ติดต่อใหม่",
@@ -225,6 +255,21 @@ export const thaiAtomicMessages = {
     deals: {
       name: "โอกาสการขาย",
       forcedCaseName: "โอกาสการขาย",
+      filters: { only_mine: "เฉพาะงานที่ฉันรับผิดชอบ" },
+      empty: {
+        title: "ยังไม่มีโอกาสการขาย",
+        description: "สร้างโอกาสการขายเพื่อเริ่มติดตามลูกค้าในแต่ละขั้นตอน",
+        before_create: "ก่อนสร้างโอกาสการขาย",
+      },
+      archived: {
+        action: "เก็บเข้าคลัง",
+        error: "เก็บเข้าคลังไม่สำเร็จ",
+        list_title: "โอกาสการขายที่เก็บไว้",
+        success: "เก็บเข้าคลังแล้ว",
+        title: "โอกาสการขายที่เก็บไว้",
+        view: "ดูโอกาสการขายที่เก็บไว้",
+      },
+      import: { title: "นำเข้าโอกาสการขาย" },
       fields: {
         name: "ชื่อโอกาสการขาย",
         description: "รายละเอียด",
@@ -244,7 +289,18 @@ export const thaiAtomicMessages = {
         show: "ดูโอกาสการขาย",
       },
     },
-    tasks: { name: "งาน", forcedCaseName: "งาน" },
+    notes: { fields: { status: "สถานะ" } },
+    tasks: {
+      name: "งาน",
+      forcedCaseName: "งาน",
+      filters: {
+        with_pending: "มีงานที่ยังไม่เสร็จ",
+        overdue: "เลยกำหนด",
+        today: "วันนี้",
+        this_week: "สัปดาห์นี้",
+        later: "ภายหลัง",
+      },
+    },
     sales: {
       name: "ผู้ใช้งาน",
       fields: {

@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>DDC Agriculture CRM · Design review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f7fa;
+      color: #0a1730;
+      font:
+        16px "Leelawadee UI",
+        sans-serif;
+    }
+    header,
+    main,
+    nav {
+      padding: 24px 4%;
+    }
+    header {
+      background: #fff;
+      border-bottom: 1px solid #dee5ed;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 0 0 5px;
+      letter-spacing: -0.5px;
+    }
+    small {
+      color: #526079;
+    }
+    nav {
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      background: #f5f7faf5;
+      align-items: center;
+      z-index: 1;
+    }
+    input,
+    button,
+    select,
+    a {
+      font: inherit;
+      padding: 10px 16px;
+      border-radius: 9px;
+      border: 1px solid #ccd6de;
+      background: white;
+      color: #143044;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    input {
+      flex: 1;
+      min-width: 200px;
+      cursor: text;
+    }
+    button:hover,
+    a:hover,
+    .on {
+      background: #00623c;
+      color: white;
+    }
+    main {
+      padding-top: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(390px, 100%), 1fr));
+      gap: 22px;
+    }
+    .tile {
+      text-align: left;
+      overflow: hidden;
+      padding: 0;
+      border-color: #dae2e9;
+      border-radius: 14px;
+    }
+    .tile:hover {
+      background: white;
+      color: #00623c;
+      border-color: #068457;
+    }
+    .tile img {
+      width: 100%;
+      aspect-ratio: 1.6;
+      object-position: top;
+      object-fit: cover;
+      border-bottom: 1px solid #dae2e9;
+    }
+    .info {
+      padding: 14px 18px;
+    }
+    .info b {
+      display: block;
+      font-size: 18px;
+      margin-bottom: 5px;
+    }
+    dialog {
+      width: 100vw;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      padding: 0;
+      border: 0;
+      background: #e8ecf1;
+    }
+    dialog nav {
+      padding: 12px 2%;
+      background: white;
+      border-bottom: 1px solid #ccd6de;
+    }
+    #caption {
+      flex: 1;
+    }
+    article {
+      display: flex;
+      align-items: start;
+      padding: 14px;
+      gap: 14px;
+    }
+    section {
+      flex: 1;
+      min-width: 0;
+    }
+    section img {
+      width: 100%;
+      display: block;
+      margin-top: 8px;
+    }
+    section b {
+      color: #00623c;
+    }
+    section:first-child b {
+      color: #505f75;
+    }
+    section a {
+      padding: 0;
+      border: 0;
+    }
+    dialog:has(.on) section:first-child {
+      display: none;
+    }
+    body:has(dialog[open]) {
+      overflow: hidden;
+    }
+  </style>
+  <header>
+    <div>
+      <h1>DDC Agriculture CRM</h1>
+      <small>Desktop · Light theme · 15 Dec 2026 · สำหรับใช้ภายใน</small>
+    </div>
+    <strong id="count"></strong>
+  </header>
+  <nav>
+    <input
+      id="q"
+      placeholder="ค้นหาหน้า เช่น ลูกค้า, ออเดอร์, RFQ"
+      aria-label="ค้นหา"
+    /><select id="type">
+      <option value="">ทุกประเภท</option>
+      <option>รายการ</option>
+      <option>เพิ่มข้อมูล</option>
+      <option>รายละเอียด</option>
+      <option>แก้ไข</option>
+      <option>หน้าหลักและเครื่องมือ</option></select
+    ><button
+      onclick="
+        q.value = '';
+        type.value = '';
+        draw();
+      "
+    >
+      ล้างตัวกรอง
+    </button>
+  </nav>
+  <main id="grid"></main>
+  <dialog id="review">
+    <nav>
+      <button onclick="review.close()">✕ ปิด</button><b id="caption"></b
+      ><button
+        id="mode"
+        onclick="
+          this.classList.toggle('on');
+          this.textContent = this.classList.contains('on')
+            ? 'เทียบภาพเดิม'
+            : 'ดูภาพใหม่อย่างเดียว';
+        "
+      >
+        ดูภาพใหม่อย่างเดียว</button
+      ><button onclick="show(idx - 1)">← ก่อนหน้า</button
+      ><button onclick="show(idx + 1)">ถัดไป →</button
+      ><a id="save" download>บันทึก PNG</a>
+    </nav>
+    <article id="pair"></article>
+  </dialog>
+  <script>
+    const files = [
+        "00-login.png",
+        "01-dashboard.png",
+        "02-fulfillment.png",
+        "03-order-detail.png",
+        "04-procurement.png",
+        "05-shipment.png",
+        "06-history.png",
+        "07-order-edit.png",
+        "08-order-create.png",
+        "101-field-visit.png",
+        "102-timeline.png",
+        "103-catalog.png",
+        "104-calendar.png",
+        "105-profile.png",
+        "106-settings.png",
+        "107-import.png",
+        "108-changelog.png",
+        "109-permissions.png",
+        "110-lan-account.png",
+        "201-action_items-1-list.png",
+        "201-action_items-2-create.png",
+        "201-action_items-3-detail.png",
+        "201-action_items-4-edit.png",
+        "202-activities-1-list.png",
+        "202-activities-2-create.png",
+        "203-activity_participants-2-create.png",
+        "204-activity_photos-2-create.png",
+        "205-activity_products-2-create.png",
+        "206-company_addresses-2-create.png",
+        "207-company_business_models-2-create.png",
+        "208-company_product_interests-2-create.png",
+        "209-company_territories-2-create.png",
+        "210-customer_capacity_profiles-2-create.png",
+        "211-customer_part_usage-2-create.png",
+        "212-companies-1-list.png",
+        "212-companies-2-create.png",
+        "212-companies-3-detail.png",
+        "212-companies-4-edit.png",
+        "213-deal_competitors-2-create.png",
+        "214-deal_products-2-create.png",
+        "215-leads-1-list.png",
+        "215-leads-2-create.png",
+        "217-quotation_items-2-create.png",
+        "218-quotations-1-list.png",
+        "218-quotations-2-create.png",
+        "219-rfq_items-2-create.png",
+        "220-rfqs-1-list.png",
+        "220-rfqs-2-create.png",
+        "221-service_case_communications-2-create.png",
+        "222-service_case_products-2-create.png",
+        "223-service_cases-1-list.png",
+        "223-service_cases-2-create.png",
+        "224-brands-1-list.png",
+        "224-brands-2-create.png",
+        "225-product_machine_applications-1-list.png",
+        "225-product_machine_applications-2-create.png",
+        "226-machine_models-1-list.png",
+        "226-machine_models-2-create.png",
+        "226-machine_models-3-detail.png",
+        "226-machine_models-4-edit.png",
+        "227-manufacturers-1-list.png",
+        "227-manufacturers-2-create.png",
+        "227-manufacturers-3-detail.png",
+        "227-manufacturers-4-edit.png",
+        "228-product_customer_references-2-create.png",
+        "229-product_hierarchy_nodes-1-list.png",
+        "229-product_hierarchy_nodes-2-create.png",
+        "229-product_hierarchy_nodes-3-detail.png",
+        "229-product_hierarchy_nodes-4-edit.png",
+        "230-product_relations-2-create.png",
+        "231-product_revisions-2-create.png",
+        "232-product_specifications-2-create.png",
+        "232-product_specifications-3-detail.png",
+        "232-product_specifications-4-edit.png",
+        "233-products-1-list.png",
+        "233-products-2-create.png",
+        "233-products-3-detail.png",
+        "233-products-4-edit.png",
+        "234-dealer_product_coverage-2-create.png",
+        "235-dealer_networks-1-list.png",
+        "235-dealer_networks-2-create.png",
+        "236-dev_project_milestones-2-create.png",
+        "237-dev_projects-1-list.png",
+        "237-dev_projects-2-create.png",
+        "238-dev_project_requirements-2-create.png",
+        "239-dev_project_risks-2-create.png",
+        "240-dev_project_samples-2-create.png",
+        "241-approval_rules-1-list.png",
+        "241-approval_rules-2-create.png",
+        "242-audit_log-1-list.png",
+        "243-business_models-1-list.png",
+        "243-business_models-2-create.png",
+        "243-business_models-3-detail.png",
+        "243-business_models-4-edit.png",
+        "244-custom_field_definitions-1-list.png",
+        "244-custom_field_definitions-2-create.png",
+        "245-ddc_roles-2-create.png",
+        "245-ddc_roles-3-detail.png",
+        "245-ddc_roles-4-edit.png",
+        "246-document_references-2-create.png",
+        "246-document_references-3-detail.png",
+        "246-document_references-4-edit.png",
+        "247-master_options-1-list.png",
+        "247-master_options-2-create.png",
+        "247-master_options-3-detail.png",
+        "247-master_options-4-edit.png",
+        "248-option_categories-2-create.png",
+        "248-option_categories-3-detail.png",
+        "248-option_categories-4-edit.png",
+        "249-pipeline_stages-2-create.png",
+        "249-pipeline_stages-3-detail.png",
+        "249-pipeline_stages-4-edit.png",
+        "250-pipelines-1-list.png",
+        "250-pipelines-2-create.png",
+        "250-pipelines-3-detail.png",
+        "250-pipelines-4-edit.png",
+        "251-territories-1-list.png",
+        "251-territories-2-create.png",
+        "251-territories-3-detail.png",
+        "251-territories-4-edit.png",
+        "252-customer_fleets-1-list.png",
+        "252-customer_fleets-3-detail.png",
+        "253-customer_purchase_history-1-list.png",
+        "253-customer_purchase_history-3-detail.png",
+        "254-customer_requirements-1-list.png",
+        "254-customer_requirements-3-detail.png",
+        "255-customer_samples-1-list.png",
+        "255-customer_samples-3-detail.png",
+        "256-customer_source_rows-1-list.png",
+        "256-customer_source_rows-3-detail.png",
+        "257-deals-1-list.png",
+        "257-deals-2-create.png",
+        "258-contacts-1-list.png",
+        "258-contacts-2-create.png",
+        "258-contacts-3-detail.png",
+        "258-contacts-4-edit.png",
+        "259-sales-1-list.png",
+        "259-sales-2-create.png",
+        "259-sales-4-edit.png",
+      ],
+      labels = {
+        0: "เข้าสู่ระบบ",
+        1: "แดชบอร์ดผู้บริหาร",
+        2: "ออเดอร์และการส่งมอบ",
+        3: "รายละเอียดออเดอร์",
+        4: "จัดซื้อ PR / PO",
+        5: "การจัดส่ง",
+        6: "บันทึกและประวัติ",
+        7: "แก้ไขออเดอร์",
+        8: "เปิดออเดอร์ใหม่",
+        101: "บันทึกเข้าพบลูกค้า",
+        102: "ประวัติการเข้าพบ",
+        103: "แค็ตตาล็อกสินค้า",
+        104: "ปฏิทินกิจกรรม",
+        105: "โปรไฟล์",
+        106: "ตั้งค่า",
+        107: "นำเข้าข้อมูล",
+        108: "ประวัติการอัปเดต",
+        109: "สิทธิ์ตามบทบาท",
+        110: "บัญชีผู้ใช้งาน",
+        201: "งานที่ต้องทำ",
+        202: "กิจกรรม",
+        203: "ผู้เข้าร่วมกิจกรรม",
+        204: "รูปกิจกรรม",
+        205: "สินค้าในกิจกรรม",
+        206: "ที่อยู่ลูกค้า",
+        207: "ธุรกิจของลูกค้า",
+        208: "สินค้าที่สนใจ",
+        209: "เขตการขายลูกค้า",
+        210: "กำลังการผลิตลูกค้า",
+        211: "การใช้พาร์ท",
+        212: "ลูกค้า",
+        213: "คู่แข่ง",
+        214: "สินค้าในโอกาสขาย",
+        215: "ลีด",
+        216: "อนุมัติใบเสนอราคา",
+        217: "สินค้าในใบเสนอราคา",
+        218: "ใบเสนอราคา",
+        219: "รายการ RFQ",
+        220: "ขอเสนอราคา RFQ",
+        221: "การติดต่อเรื่องบริการ",
+        222: "สินค้าในเคสบริการ",
+        223: "ข้อร้องเรียนและบริการ",
+        224: "แบรนด์",
+        225: "การใช้งานสินค้ากับเครื่องจักร",
+        226: "รุ่นเครื่องจักร",
+        227: "ผู้ผลิต",
+        228: "รหัสสินค้าอ้างอิงลูกค้า",
+        229: "โครงสร้างสินค้า",
+        230: "ความสัมพันธ์สินค้า",
+        231: "รุ่นแก้ไขสินค้า",
+        232: "สเปกสินค้า",
+        233: "สินค้า",
+        234: "สินค้าของตัวแทน",
+        235: "เครือข่ายตัวแทน",
+        236: "กำหนดการโครงการ",
+        237: "โครงการพัฒนา",
+        238: "ข้อกำหนดโครงการ",
+        239: "ความเสี่ยงโครงการ",
+        240: "ตัวอย่างโครงการ",
+        241: "กฎอนุมัติ",
+        242: "ประวัติการตรวจสอบ",
+        243: "รูปแบบธุรกิจ",
+        244: "ฟิลด์เพิ่มเติม",
+        245: "บทบาท",
+        246: "เอกสารอ้างอิง",
+        247: "ตัวเลือกหลัก",
+        248: "หมวดตัวเลือก",
+        249: "ขั้นตอนการขาย",
+        250: "กระบวนการขาย",
+        251: "เขตการขาย",
+        252: "รถตัดอ้อยของลูกค้า",
+        253: "ประวัติการซื้อ",
+        254: "ความต้องการลูกค้า",
+        255: "ตัวอย่างลูกค้า",
+        256: "ที่มาข้อมูลลูกค้า",
+        257: "โอกาสการขาย",
+        258: "ผู้ติดต่อ",
+        259: "ผู้ใช้งาน",
+      };
+    let subset = [],
+      idx = 0;
+    const rows = files.map((f) => {
+      let id = parseInt(f),
+        name = labels[id],
+        kind =
+          {
+            list: "รายการ",
+            create: "เพิ่มข้อมูล",
+            detail: "รายละเอียด",
+            edit: "แก้ไข",
+          }[f.split(".")[0].split("-").pop()] || "หน้าหลักและเครื่องมือ";
+      return { f, name, kind };
+    });
+    function draw() {
+      subset = rows.filter(
+        (x) =>
+          (!type.value || x.kind === type.value) &&
+          [x.name, x.f.replaceAll("_", " "), x.kind]
+            .join(" ")
+            .toLowerCase()
+            .includes(q.value.trim().toLowerCase()),
+      );
+      count.textContent = subset.length + " / " + files.length + " หน้าจอ";
+      grid.innerHTML =
+        subset
+          .map(
+            (x, i) =>
+              '<button class="tile" onclick="show(' +
+              i +
+              ')"><img loading="lazy" src="' +
+              x.f +
+              '" alt="' +
+              x.name +
+              '"><div class="info"><b>' +
+              x.name +
+              (parseInt(x.f) > 200 ? " · " + x.kind : "") +
+              "</b><small>" +
+              x.f +
+              "</small></div></button>",
+          )
+          .join("") || "ไม่พบหน้าที่ค้นหา";
+    }
+    function show(i) {
+      idx = (i + subset.length) % subset.length;
+      let x = subset[idx];
+      caption.textContent =
+        idx + 1 + " / " + subset.length + "　" + x.name + " · " + x.kind;
+      save.href = x.f;
+      pair.innerHTML = ["../reference-1131/", ""]
+        .map(
+          (path, k) =>
+            "<section><b>" +
+            (k ? "แบบใหม่ · DDC Light" : "ภาพเดิม · 11:31") +
+            '</b><a target="_blank" href="' +
+            path +
+            x.f +
+            '"><img src="' +
+            path +
+            x.f +
+            '" alt="' +
+            x.name +
+            '"></a></section>',
+        )
+        .join("");
+      if (!review.open) review.showModal();
+      review.scrollTop = 0;
+    }
+    q.oninput = type.onchange = draw;
+    document.onkeydown = (e) => {
+      if (review.open && ["ArrowLeft", "ArrowRight"].includes(e.key))
+        show(idx + (e.key === "ArrowLeft" ? -1 : 1));
+    };
+    draw();
+  </script>
+</html>
