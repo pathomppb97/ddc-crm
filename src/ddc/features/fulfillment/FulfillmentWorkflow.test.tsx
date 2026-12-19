@@ -187,55 +187,84 @@ describe("Fulfillment workflow", () => {
   });
 });
 
-it("shows two linked orders, shipments and remaining forecast without counting unrelated orders", async () => {
-  const plan = {
-    id: "plan",
-    revision: 1,
-    canEdit: true,
-    data: {
-      customer: "Farm",
-      season: "2027",
-      companyId: "1",
-      item: "PART-1",
+const plan = (id: string, item: string, qty: number) => ({
+  id,
+  revision: 1,
+  canEdit: false,
+  requestedBy: "sales",
+  data: {
+    batch: "batch-1",
+    customer: "Farm",
+    season: "2027",
+    companyId: "1",
+    item,
+    unit: "PCS",
+    qty,
+    description: item + " blade",
+    invoice: "",
+    delivery: "",
+  },
+});
+
+function stubRequests(status: string) {
+  const issued = {
+    id: "req-1",
+    forecast_id: "f1",
+    requested_by: "admin",
+    created_at: "2026-12-18T03:00:00Z",
+    status,
+    erp_so: status === "issued" ? "SSO2690044" : null,
+    erp_header: null,
+    reviewed_by: "manager",
+    reason: null,
+    body: {
+      qty: 100,
       unit: "PCS",
-      qty: 5000,
-      description: "Blade",
-      invoice: "",
-      delivery: "",
+      receiptDate: "2026-12-28",
+      confirmation: "Phoned buyer",
+      delivery: "Farm gate",
+      environment: "test",
+      account: "C-1",
+      site: "1",
+      warehouse: "W",
+      lines: [
+        {
+          forecastId: "f1",
+          item: "PART-1",
+          unit: "PCS",
+          forecast: 120,
+          qty: 100,
+        },
+        {
+          forecastId: "f2",
+          item: "PART-2",
+          unit: "PCS",
+          forecast: 50,
+          qty: 0,
+          reason: "Customer changed order",
+        },
+      ],
     },
   };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () =>
-      Response.json({
-        plans: [plan],
-        requests: [],
-        admin: false,
-        manager: false,
-      }),
+    vi.fn(async (path: string) =>
+      String(path).includes("so-requests")
+        ? Response.json({
+            admin: false,
+            manager: true,
+            enabled: true,
+            requests: [issued],
+          })
+        : Response.json({
+            plans: [plan("f1", "PART-1", 120), plan("f2", "PART-2", 50)],
+          }),
     ),
   );
-  const records = ["A", "B"].map((id) => ({
-    ...pending,
-    id,
-    data: {
-      ...pending.data,
-      forecastId: "plan",
-      orderNo: id,
-      lines: [{ ...pending.data.lines[0], orderedQty: 1000 }],
-      shipments: [
-        {
-          id,
-          lineId: "line-1",
-          quantity: 150,
-          reference: id,
-          shippedDate: "2026-12-10",
-          receivedDate: null,
-        },
-      ],
-    },
-  }));
-  const view = await render(
+}
+
+function panel(requestKey: string | null = null) {
+  return render(
     <CoreAdminContext
       dataProvider={testDataProvider({
         getList: async () => ({ data: [], total: 0 }),
@@ -244,18 +273,58 @@ it("shows two linked orders, shipments and remaining forecast without counting u
       <ForecastPanel
         actor={1}
         create
-        records={[pending, ...records]}
         company={null}
-        open={vi.fn()}
+        requestKey={requestKey}
+        navigate={vi.fn()}
       />
     </CoreAdminContext>,
   );
+}
+
+it("renders one grouped issued request as a single list row", async () => {
+  stubRequests("issued");
+  const list = await panel();
+  await list.getByRole("checkbox", { name: "My work", exact: true }).click();
+  await expect.element(list.getByText("Farm")).toBeVisible();
+  expect(list.getByTestId("request-row").elements()).toHaveLength(1);
+  await expect.element(list.getByText("2 lines")).toBeVisible();
+  const row = list.getByTestId("request-row");
+  const text = row.element().textContent?.replace(/\s+/g, " ");
+  expect(text).toContain("Forecast 170");
+  expect(text).toContain("Actual 100");
+});
+
+it("shows a grouped issued request detail with both lines and no inputs", async () => {
+  stubRequests("issued");
+  const detail = await panel("batch-1");
   await expect
-    .element(view.getByRole("group", { name: "SO workflow" }))
+    .element(detail.getByText(/SO SSO2690044 · D365 TEST/))
     .toBeVisible();
-  for (const value of ["5,000", "2,000", "300", "1,700"])
-    await expect.element(view.getByText(value, { exact: true })).toBeVisible();
-  await expect.element(view.getByText(/3,000/)).toBeVisible();
+  await expect.element(detail.getByText(/PART-1/)).toBeVisible();
+  await expect.element(detail.getByText(/PART-2/)).toBeVisible();
+  await expect
+    .element(detail.getByText(/Customer changed order/))
+    .toBeVisible();
+  await expect
+    .element(detail.getByText(/Remaining vs forecast: 20/))
+    .toBeVisible();
+  expect(
+    detail.container.querySelectorAll("input, select, textarea"),
+  ).toHaveLength(0);
+});
+
+it("lets a Sales Manager co-check a pending request and requires a reason to return", async () => {
+  stubRequests("pending");
+  const view = await panel("batch-1");
+  await view.getByRole("button", { name: "Return", exact: true }).click();
+  await expect
+    .element(view.getByText("Provide a reason for return"))
+    .toBeVisible();
+  await expect
+    .element(
+      view.getByRole("button", { name: "Approve and open SO in D365 TEST" }),
+    )
+    .toBeEnabled();
 });
 
 it("opens ERP Test evidence by SO or reference and excludes unmatched customer filters", async () => {

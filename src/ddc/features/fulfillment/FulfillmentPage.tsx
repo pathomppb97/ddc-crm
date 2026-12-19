@@ -185,12 +185,39 @@ export function FulfillmentPage() {
     "super_admin",
     "system_admin",
   ].includes(String(identity?.roleKey));
-  const requestsView = params.has("lane") || params.has("request");
+  const requestsView =
+    params.get("tab") === "requests" ||
+    params.has("lane") ||
+    params.has("request");
+  const requestCompany = params.get("company") ?? companyFilter;
+  function navigateRequests(change: {
+    request?: string | null;
+    creating?: boolean;
+  }) {
+    const next = new URLSearchParams(params);
+    next.set("tab", "requests");
+    next.delete("lane");
+    if (change.request !== undefined) {
+      if (change.request) next.set("request", change.request);
+      else next.delete("request");
+    }
+    if (change.creating !== undefined) {
+      next.delete("request");
+      if (change.creating) next.set("new", "1");
+      else {
+        next.delete("new");
+        next.delete("item");
+        next.delete("company");
+      }
+    }
+    setParams(next);
+    window.scrollTo({ top: 0 });
+  }
   const heading = t("ออเดอร์และการส่งมอบ", "Orders & delivery");
   function switchView(requests: boolean) {
     const next = new URLSearchParams();
     if (companyFilter) next.set("companyId", companyFilter);
-    if (requests) next.set("lane", "all");
+    if (requests) next.set("tab", "requests");
     setSearch("");
     setPage(1);
     setParams(next);
@@ -280,10 +307,6 @@ export function FulfillmentPage() {
   const view: RegisterView = Object.hasOwn(views, statusParam)
     ? (statusParam as RegisterView)
     : "all";
-  const testRows =
-    view === "all" && !cutoff
-      ? findTestOrders(register.data?.testOrders ?? [], q, companyFilter)
-      : [];
   const isFiltered = view !== "all" || !!q;
   const count = (key: RegisterView) =>
     scoped.filter((row) => matches(key, row)).length;
@@ -462,7 +485,7 @@ export function FulfillmentPage() {
                 if (requestsView || erpView) switchView(false);
               }}
             >
-              {t("ทะเบียนและจัดส่ง", "Order register")}
+              {t("ทะเบียน LINE/จัดส่ง", "LINE / delivery register")}
             </button>
             <button
               aria-pressed={requestsView}
@@ -470,33 +493,39 @@ export function FulfillmentPage() {
                 if (!requestsView) switchView(true);
               }}
             >
-              {t("คำร้อง SO", "SO requests")}
+              {t("คำขอเปิด SO", "SO requests")}
             </button>
             {mirrorAllowed && (
               <button
                 aria-pressed={erpView}
                 onClick={() => setParams({ erpOrders: "1" })}
               >
-                SO · D365
+                {t("SO ใน D365", "SO in D365")}
               </button>
             )}
           </nav>
           {erpView && mirrorAllowed ? (
-            <ErpOrderRegister actor={register.data!.actorId} />
+            <>
+              <TestOrderTrace
+                rows={findTestOrders(
+                  register.data?.testOrders ?? [],
+                  "",
+                  companyFilter,
+                )}
+                query=""
+              />
+              <ErpOrderRegister actor={register.data!.actorId} />
+            </>
           ) : requestsView ? (
             <ForecastPanel
-              key={[
-                companyFilter,
-                params.get("lane"),
-                params.get("request"),
-              ].join(":")}
-              lane={params.get("lane") ?? undefined}
-              requestId={params.get("request") ?? undefined}
+              key={requestCompany ?? ""}
               actor={register.data!.actorId}
               create={register.data!.permissions.create}
-              records={records}
-              company={companyFilter}
-              open={open}
+              company={requestCompany}
+              requestKey={params.get("request")}
+              creating={params.get("new") === "1"}
+              item={params.get("item")}
+              navigate={navigateRequests}
             />
           ) : (
             <>
@@ -746,31 +775,28 @@ export function FulfillmentPage() {
                     </div>
                   </div>
                 </div>
-                <TestOrderTrace rows={testRows} query={q} />
                 {!filtered.length ? (
-                  testRows.length ? null : (
-                    <div className="space-y-2 px-5 py-8" role="status">
-                      <h2 className="font-semibold">
-                        {scoped.length
-                          ? t("ไม่พบงานที่ตรงกับตัวกรอง", "No matching orders")
-                          : t(
-                              "ยังไม่มี Order ในทะเบียนนี้",
-                              "No orders in this register",
-                            )}
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        {scoped.length
-                          ? t(
-                              "ลองค้นหาด้วยเลขที่เอกสารหรือเปลี่ยนตัวกรอง",
-                              "Try another reference or change the status filter.",
-                            )
-                          : t(
-                              "เมื่อบันทึก Order แรก จะแสดงยอดสั่งซื้อและสต็อกที่ตรวจยืนยันสำหรับงานนั้น",
-                              "The first saved order will show its ordered quantities and confirmed stock observations.",
-                            )}
-                      </p>
-                    </div>
-                  )
+                  <div className="space-y-2 px-5 py-8" role="status">
+                    <h2 className="font-semibold">
+                      {scoped.length
+                        ? t("ไม่พบงานที่ตรงกับตัวกรอง", "No matching orders")
+                        : t(
+                            "ยังไม่มี Order ในทะเบียนนี้",
+                            "No orders in this register",
+                          )}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      {scoped.length
+                        ? t(
+                            "ลองค้นหาด้วยเลขที่เอกสารหรือเปลี่ยนตัวกรอง",
+                            "Try another reference or change the status filter.",
+                          )
+                        : t(
+                            "เมื่อบันทึก Order แรก จะแสดงยอดสั่งซื้อและสต็อกที่ตรวจยืนยันสำหรับงานนั้น",
+                            "The first saved order will show its ordered quantities and confirmed stock observations.",
+                          )}
+                    </p>
+                  </div>
                 ) : (
                   <>
                     <OrderTable
