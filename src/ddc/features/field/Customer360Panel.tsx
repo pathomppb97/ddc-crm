@@ -1,6 +1,7 @@
 import { QuickContact, ReviewEvidence } from "../QuickContact";
 import { remoteWorkspaceEnabled } from "../../providers/remoteWorkspace";
 import { customerHeading } from "../../ui/labels";
+import { canCreateSoRequest, soRequestLink } from "../../layout/navAccess";
 import { useMemo, useState } from "react";
 import {
   useCanAccess,
@@ -15,6 +16,7 @@ import { Link } from "react-router";
 import {
   Camera,
   Check,
+  ClipboardPlus,
   Clock,
   ExternalLink,
   MapPin,
@@ -432,6 +434,19 @@ export const Customer360Panel = () => {
                   {locale === "th"
                     ? "ติดตามออเดอร์ลูกค้ารายนี้"
                     : "Track customer orders"}
+                </Link>
+              )}
+              {canReadOrders && canCreateSoRequest(identity?.roleKey) && (
+                <Link
+                  className={buttonVariants({
+                    size: "sm",
+                    variant: "outline",
+                    className: "h-10",
+                  })}
+                  to={soRequestLink({ company: record.id })}
+                >
+                  <ClipboardPlus className="size-4" aria-hidden="true" />
+                  {locale === "th" ? "ขอเปิด SO" : "Request SO"}
                 </Link>
               )}
             </div>

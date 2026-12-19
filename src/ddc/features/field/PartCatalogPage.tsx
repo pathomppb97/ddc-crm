@@ -1,7 +1,12 @@
 import { useMemo, useState } from "react";
-import { useCanAccess, useGetList, useTranslate } from "ra-core";
+import {
+  useCanAccess,
+  useGetIdentity,
+  useGetList,
+  useTranslate,
+} from "ra-core";
 import { Link } from "react-router";
-import { Package, Plus, Search } from "lucide-react";
+import { ClipboardPlus, Package, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,6 +15,8 @@ import { partMedia, PartThumbnail } from "../PartImages";
 import { demandByUnit, matchesPart } from "./fieldOverview";
 import { useErpCatalogDemand } from "../useErpCatalogDemand";
 import { ErpDemandLine, ErpDemandStatus } from "./ErpDemandLine";
+import { canCreateSoRequest, soRequestLink } from "../../layout/navAccess";
+import { useFulfillmentAccess } from "../../providers/useFulfillmentAccess";
 import "./field-workspace.css";
 
 const mediaPriority = { cad: 0, illustration: 1, photo: 2, missing: 3 };
@@ -23,6 +30,9 @@ export const PartCatalogPage = () => {
   const [sortOrder, setSortOrder] = useState("images");
   const [demandOnly, setDemandOnly] = useState(false);
   const th = locale === "th";
+  const { identity } = useGetIdentity();
+  const canRequestSo =
+    useFulfillmentAccess() && canCreateSoRequest(identity?.roleKey);
   const { canAccess: canVisit } = useCanAccess({
     resource: "activities",
     action: "create",
@@ -389,6 +399,31 @@ export const PartCatalogPage = () => {
                       >
                         <Plus className="size-3.5" aria-hidden="true" />
                         {locale === "th" ? "เพิ่มในบันทึก" : "Add to visit"}
+                      </Button>
+                    )}
+                    {canRequestSo && prod.part_number && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        nativeButton={false}
+                        render={
+                          <Link
+                            to={soRequestLink({
+                              item: String(prod.part_number),
+                            })}
+                          />
+                        }
+                        aria-label={
+                          th
+                            ? `เพิ่ม ${prod.part_number} ในคำขอ SO`
+                            : `Add ${prod.part_number} to SO request`
+                        }
+                      >
+                        <ClipboardPlus
+                          className="size-3.5"
+                          aria-hidden="true"
+                        />
+                        {th ? "เพิ่มในคำขอ SO" : "Add to SO request"}
                       </Button>
                     )}
                   </div>

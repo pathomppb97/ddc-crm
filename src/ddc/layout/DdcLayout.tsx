@@ -2,6 +2,7 @@ import { createElement, Suspense, useState, type ReactNode } from "react";
 import {
   useCanAccess,
   useCanAccessResources,
+  useGetIdentity,
   useRefresh,
   useTranslate,
   useUserMenu,
@@ -76,6 +77,7 @@ import type { Label, ResourceGroup } from "../resources/schema";
 import { useLabel } from "../ui/labels";
 import { DdcSearch } from "./DdcSearch";
 import { WorkspaceSync } from "./WorkspaceSync";
+import { gateModulesForRole } from "./navAccess";
 import ddcLogo from "./ddc-logo.png";
 import "./fulfillment-shell.css";
 import {
@@ -361,6 +363,7 @@ function useNavigation() {
     action: "edit",
   });
   const orders = useFulfillmentAccess();
+  const { identity } = useGetIdentity();
   const { canAccess: createVisit } = useCanAccess({
     resource: "activities",
     action: "create",
@@ -374,9 +377,12 @@ function useNavigation() {
   return {
     primary: primary.filter(allowed),
     custom: custom.filter(allowed),
-    modules: modules
-      .map((m) => ({ ...m, items: m.items.filter(allowed) }))
-      .filter((m) => m.items.length),
+    modules: gateModulesForRole(
+      modules
+        .map((m) => ({ ...m, items: m.items.filter(allowed) }))
+        .filter((m) => m.items.length),
+      identity?.roleKey,
+    ),
     destinations: destinations.filter(allowed),
     orders,
   };
