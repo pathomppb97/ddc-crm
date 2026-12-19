@@ -118,7 +118,9 @@ export function CoCheckPanel({ group, request: r, queue, reload }: Props) {
           {t("ตรวจ ERP อีกครั้ง (อ่านเท่านั้น)", "Recheck ERP (read only)")}
         </button>
       )}
-      {!queue.enabled && <p>D365 Test not configured</p>}
+      {!queue.enabled && (
+        <p>{t("ยังไม่ได้ตั้งค่า D365 Test", "D365 Test not configured")}</p>
+      )}
       {message && <p role="status">{message}</p>}
     </section>
   );

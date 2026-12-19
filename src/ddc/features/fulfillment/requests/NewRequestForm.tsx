@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useGetList } from "ra-core";
 import { fulfillmentRequest } from "../client";
 import { useText } from "../presentation";
@@ -41,10 +41,12 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
   function update(i: number, patch: Partial<Line>) {
     setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   }
+  const batchRef = useRef<string | undefined>(undefined);
   async function submit() {
     setBusy(true);
     setError("");
-    const batch = crypto.randomUUID();
+    // Keep one batch across retries so lines saved earlier stay in the same request group.
+    const batch = batchRef.current ?? (batchRef.current = crypto.randomUUID());
     let saved = 0;
     try {
       for (const l of lines) {
@@ -70,6 +72,7 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
         });
         saved += 1;
       }
+      batchRef.current = undefined;
       await done();
     } catch (err) {
       setError(

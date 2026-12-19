@@ -53,8 +53,11 @@ export function stageOf(request?: RequestRow): Stage {
       return "verify";
     case "issued":
       return "issued";
-    default:
+    case "rejected":
       return "returned";
+    default:
+      // Unknown statuses stay read-only rather than reopening the Actual form.
+      return "verify";
   }
 }
 
