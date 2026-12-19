@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>DDC • CRM role lab R04</title
+  ><style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #edf2f6;
+      color: #16314a;
+      font:
+        16px/1.55 "Leelawadee UI",
+        Tahoma,
+        sans-serif;
+      margin: 0;
+    }
+    main {
+      max-width: 1200px;
+      margin: auto;
+      padding: 20px;
+    }
+    header {
+      background: #112e46;
+      color: white;
+      padding: 20px 26px;
+      border-radius: 14px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 5px 0;
+    }
+    h1 {
+      font-size: 26px;
+    }
+    h2 {
+      font-size: 21px;
+    }
+    small {
+      color: #536979;
+    }
+    header small {
+      color: #bbdfdf;
+      letter-spacing: 1px;
+    }
+    nav,
+    .line {
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: 14px 0;
+    }
+    button,
+    input,
+    select {
+      border: 1px solid #b9cbd6;
+      border-radius: 7px;
+      padding: 9px 13px;
+      background: white;
+      color: inherit;
+      font: inherit;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      outline: 2px solid var(--c);
+    }
+    .on {
+      color: white;
+      background: var(--c);
+      border-color: var(--c);
+    }
+    section,
+    details {
+      background: white;
+      border-radius: 12px;
+      padding: 18px;
+      margin: 14px 0;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 12px;
+      margin: 12px 0;
+    }
+    .grid > div,
+    .grid > button {
+      background: #f2f6f8;
+      border: none;
+      padding: 13px;
+      text-align: left;
+      border-radius: 8px;
+    }
+    .grid strong {
+      display: block;
+      color: var(--c);
+      font-size: 23px;
+    }
+    .warn,
+    .ok {
+      padding: 12px 15px;
+      background: #fff2dc;
+      color: #85450c;
+      border-radius: 8px;
+      margin: 10px 0;
+    }
+    .ok {
+      background: #def5ec;
+      color: #00674f;
+    }
+    .wide {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      border-bottom: 1px solid #dce6ed;
+      padding: 10px;
+      text-align: right;
+    }
+    th {
+      background: #edf4f8;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    label {
+      display: block;
+    }
+    label input,
+    label select {
+      display: block;
+      width: 100%;
+    }
+    b,
+    a {
+      color: var(--c);
+    }
+    .active {
+      background: #e7f3fc;
+    }
+    #path span {
+      font-size: 14px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: #f1f5f7;
+    }
+    #path .now {
+      background: var(--c);
+      color: white;
+    }
+    #path .past {
+      background: #dcf3eb;
+      color: #066555;
+    }
+    #path {
+      gap: 5px;
+    }
+    .line button {
+      flex-grow: 0;
+    }
+    .muted {
+      color: #536979;
+      font-size: 14px;
+    }
+    #notice {
+      font-weight: bold;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    @media (max-width: 600px) {
+      main {
+        padding: 9px;
+      }
+      section {
+        padding: 12px;
+      }
+      nav button {
+        flex-grow: 1;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      header {
+        padding: 15px;
+      }
+      td,
+      th {
+        padding: 7px;
+      }
+      nav {
+        gap: 5px;
+      }
+      button {
+        padding: 8px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <small>DDC SPROCKET　 /　 ROLE WALKTHROUGH　 •　 R04</small>
+      <h1>ขายได้เท่าไร มีของพอไหม ใครทำต่อ</h1>
+      ต้นแบบข้อมูลสมมติ ณ 17 ธ.ค. 2026 • ไม่ส่งข้อมูลออก ไม่เขียน CRM •
+      รีเฟรชเพื่อล้างข้อมูล
+    </header>
+    <nav id="roles"></nav>
+    <section>
+      <b>ลองส่งต่องานเดียวกัน</b>　<span id="notice"></span>
+      <div id="path" class="line"></div>
+      <div id="move" class="line"></div>
+    </section>
+    <div id="view"></div>
+    <details open>
+      <summary>กติกาที่ใช้ร่วมกันทั้งสามบทบาท</summary>
+      <p>
+        ลูกค้า → เรื่องที่คุย → คำขอราคา → ใบเสนอราคาฉบับที่ยอมรับ → PO ลูกค้า /
+        หลักฐาน → ออเดอร์ → กันสินค้า → เที่ยวส่ง → ยอดรับจริง → ติดตามหลังขาย
+      </p>
+      <p>
+        สั่งซ้ำได้เมื่อเงื่อนไขยังใช้ได้และนโยบายอนุญาต •
+        เชื่อมเอกสารถึงระดับบรรทัด เก็บเลขฉบับและหน่วย • การสร้างร่างไม่ตัดสต็อก
+        การส่งคำขอไม่ถือเป็นยอดขาย
+      </p>
+      <p>
+        ตัวอย่างนี้มีสินค้าคงคลังเฉพาะคลัง A สินค้าที่กักกับยอดจองไม่ซ้ำกัน
+        ยอดจองรวมทุกงานที่ยังไม่ส่ง คำนวณพร้อมรับงานใหม่โดยไม่รวมของเข้าในอนาคต
+        หากข้อมูลไม่ครบต้องรอคลังยืนยัน
+      </p>
+      <p>
+        ทุกคิวเรียงตามเลยนัด → ถึงกำหนด → งานใหม่ แยกงานไร้เจ้าของและไม่มีวันนัด
+        หัวหน้ามอบหมายพร้อมวันตอบ ผู้รับงานส่งคืนพร้อมเหตุผลได้
+        เก็บประวัติโดยไม่ปิดงานต้นทางก่อนจบจริง
+      </p>
+      <a href="CRM-Map-R03.html">ดูแผนผังหน้าจอ R03</a>
+    </details>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      names = ["ผู้บริหาร", "เซลล์", "แอดมินขาย"],
+      colors = ["#6743a6", "#00756c", "#985009"],
+      items = [
+        ["BL-04 ใบมีด", "ใบ", 80, 10, 50, 90, 50, 45, 28, 40, 410, 500],
+        ["SP-19 เฟือง", "ชิ้น", 70, 5, 25, 25, 25, 0, 12, 10, 145, 130],
+        ["KT-02 ชุดซ่อม", "ชุด", null, 0, 0, 16, 0, 0, 0, 5, 27, 50],
+      ];
+    let role = 0,
+      step = 0,
+      month = false,
+      sku = 0,
+      mode = 0,
+      customer = "โรงงานตัวอย่าง A",
+      qty = 30,
+      part = 0,
+      proof = "",
+      reason = "",
+      note = "",
+      log = [],
+      check = false,
+      planned = false;
+    const steps = [
+        "ขอราคา",
+        "จัดทำราคา",
+        "อนุมัติ",
+        "ส่งราคา",
+        "รับ PO",
+        "ตรวจ PO",
+        "ตรวจของ",
+        "พร้อมวางแผนส่ง",
+      ],
+      owners = [1, 2, 0, 1, 1, 2, 2, 2];
+    function btn(t, fn, on = false) {
+      return (
+        '<button class="' +
+        (on ? "on" : "") +
+        '" onclick="' +
+        fn +
+        '">' +
+        t +
+        "</button>"
+      );
+    }
+    function free(i) {
+      let a = items[i];
+      return a[2] === null ? null : Math.max(0, a[2] - a[3] - a[4]);
+    }
+    function fmt(n) {
+      return n === null ? "รอยืนยัน" : n.toLocaleString("en-US");
+    }
+    function clean(t) {
+      return String(t)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+    function card(label, val, sub) {
+      return (
+        "<div>" +
+        label +
+        "<strong>" +
+        val +
+        "</strong><small>" +
+        sub +
+        "</small></div>"
+      );
+    }
+    function table(head, rows) {
+      return (
+        '<div class="wide"><table><tr>' +
+        head
+          .split("|")
+          .map((h) => "<th>" + h + "</th>")
+          .join("") +
+        "</tr>" +
+        rows.join("") +
+        "</table></div>"
+      );
+    }
+    function row(a, active) {
+      return (
+        '<tr class="' +
+        (active ? "active" : "") +
+        '">' +
+        a.map((t) => "<td>" + t + "</td>").join("") +
+        "</tr>"
+      );
+    }
+    function switchTo(r) {
+      role = r;
+      render();
+    }
+    function stock() {
+      let a = items[sku],
+        f = free(sku),
+        gap = a[5] - a[6];
+      return (
+        "<h3>" +
+        a[0] +
+        " · " +
+        a[1] +
+        ' · คลัง A</h3><div class="grid">' +
+        card(
+          "ตรวจนับ",
+          fmt(a[2]),
+          f === null ? "ไม่มีผลตรวจ" : "17 ธ.ค. 09.00 น.",
+        ) +
+        card(
+          "กักตรวจ / จองค้าง",
+          f === null ? "—" : a[3] + " / " + a[4],
+          "จองทุกออเดอร์ที่ยังไม่ส่ง",
+        ) +
+        card("ว่างก่อนจัดเพิ่ม", fmt(f), "ตรวจอีกครั้งเมื่อกันจริง") +
+        card(
+          "ยังไม่จัดสรร",
+          fmt(gap),
+          "จากค้างส่ง " + a[5] + " กันแล้ว " + a[6],
+        ) +
+        '</div><div class="' +
+        (f === null || gap > f ? "warn" : "ok") +
+        '">' +
+        (f === null
+          ? "ยังสรุปไม่ได้ → ขอคลังตรวจนับ"
+          : gap > f
+            ? "หากจัดของว่างให้คิวเดิมก่อน ยังขาด " +
+              (gap - f) +
+              " " +
+              a[1] +
+              " วันนี้ • ของเข้ายืนยันวันพรุ่งนี้ " +
+              a[7] +
+              " " +
+              a[1] +
+              " ช่วยได้หลังตรวจรับเท่านั้น"
+            : "รองรับคิวเดิมได้ • เหลือให้งานใหม่ " + (f - gap) + " " + a[1]) +
+        "</div>"
+      );
+    }
+    function dashboard() {
+      let a = items[sku],
+        k = month ? 10 : 8;
+      return (
+        '<section><h2>01　ยอดขายรายสินค้า</h2><div class="line">' +
+        btn("วันนี้", "month=false;render()", !month) +
+        btn("เดือนนี้ถึงวันที่ 17", "month=true;render()", month) +
+        '</div><p class="muted">ยอดบิลสุทธิหลังหักใบลดหนี้ • วันที่เอกสาร • เป้าเดือนเป็นเป้าเต็มเดือน • สินค้าคนละหน่วยแยกกัน</p>' +
+        table(
+          "สินค้า|หน่วย|บิลสุทธิ|เป้า|ถึงเป้า|ยังขาด",
+          items.map((b, j) =>
+            row(
+              [
+                btn(b[0], "sku=" + j + ";render()"),
+                b[1],
+                b[k],
+                b[k + 1],
+                Math.round((100 * b[k]) / b[k + 1]) + "%",
+                Math.max(0, b[k + 1] - b[k]),
+              ],
+              j === sku,
+            ),
+          ),
+        ) +
+        "<p>ที่มา " +
+        a[0] +
+        " • ใบแจ้งหนี้ " +
+        (a[k] + (sku === 0 ? 2 : 0)) +
+        " − ใบลดหนี้ " +
+        (sku === 0 ? 2 : 0) +
+        " = " +
+        a[k] +
+        " " +
+        a[1] +
+        "</p></section><section><h2>02　ของพอส่งไหม • ณ ตอนนี้</h2>" +
+        stock() +
+        '<div class="line">' +
+        btn("เปิดมุมแอดมิน → รายการคลัง", "switchTo(2)") +
+        "</div></section><section><h2>03　ติดตามการส่งรายลูกค้า • ทุกสินค้า</h2>" +
+        delivery() +
+        "</section><section><h2>04　รอฉันตัดสินใจ</h2>" +
+        workflow() +
+        "</section>"
+      );
+    }
+    function delivery() {
+      return (
+        table("ลูกค้า / งาน|รับปาก|สั่ง|ส่ง|รับ|ค้างส่ง|ระหว่างทาง|สถานะ", [
+          row([
+            "A · O-01 / BL-04",
+            "16 ธ.ค.",
+            100,
+            60,
+            40,
+            40,
+            20,
+            "เกินนัด • ส่งบางส่วน",
+          ]),
+          row(["B · O-02 / BL-04", "17 ธ.ค.", 50, 0, 0, 50, 0, "เสี่ยงขาด"]),
+          row(["C · O-03 / SP-19", "17 ธ.ค.", 25, 0, 0, 25, 0, "จัดสรรครบ"]),
+          row(["D · O-04 / KT-02", "ยังไม่ระบุ", 16, 0, 0, 16, 0, "ขอวันนัด"]),
+        ]) +
+        '<p class="muted">O-01 • เที่ยวแรก 40 รับแล้ว เที่ยวสอง 20 รอหลักฐาน • งานแก้ความล่าช้าแยกจากการปิดส่งมอบ</p><div class="line">' +
+        (check
+          ? "<b>มอบหมายแล้ว • แอดมินขายตอบกำหนดพร้อมก่อน 14.00 น.</b>"
+          : role === 0
+            ? btn(
+                "มอบหมาย O-01 ให้แอดมิน • ตอบ 14.00 น.",
+                "check=true;render()",
+                true,
+              )
+            : "") +
+        (planned
+          ? "<b>แอดมินรายงานของเข้า 18 ธ.ค. • เซลล์ต้องยืนยันวันส่งใหม่กับ A</b>"
+          : check && role === 2
+            ? btn("แจ้งวันคาดว่าของเข้า 18 ธ.ค.", "planned=true;render()", true)
+            : "") +
+        "</div>"
+      );
+    }
+    function request() {
+      return (
+        '<section><h2>บันทึกด่วนหน้างาน</h2><div class="line">' +
+        ["ลูกค้าเดิม", "เพิ่มลูกค้าใหม่", "สั่งซ้ำจาก O-01"]
+          .map((t, j) => btn(t, "mode=" + j + ";prefill()", mode === j))
+          .join("") +
+        '</div><div class="grid"><label>ชื่อลูกค้า<input id="cust" value="' +
+        clean(customer) +
+        '" ' +
+        (mode === 2 ? "readonly" : "") +
+        "></label>" +
+        (mode === 1
+          ? '<label>ช่องทางติดต่อสำหรับตามกลับ<input id="contact" placeholder="ใช้ข้อมูลสมมติ"></label>'
+          : "") +
+        '<label>สินค้า<select id="part" onchange="part=+this.value;availability()">' +
+        items
+          .map(
+            (a, j) =>
+              '<option value="' +
+              j +
+              '" ' +
+              (part === j ? "selected" : "") +
+              ">" +
+              a[0] +
+              " / " +
+              a[1] +
+              "</option>",
+          )
+          .join("") +
+        '</select></label><label>จำนวน<input type=number min=1 id="qty" value="' +
+        qty +
+        '" oninput="availability()"></label><label>วันที่ต้องการ<input type=date id="date" value="2026-12-20"></label></div><div id="avail" class="warn"></div><p class="muted">กรอกข้อมูลสมมติเท่านั้น • สั่งตรงเมื่อมีหลักฐานและเงื่อนไขเดิมยังใช้ได้ • ต้นแบบรับทีละหนึ่งงาน</p><div class="line">' +
+        btn("ส่งคำขอราคา", "submitReq(false)", true) +
+        btn("มีคำสั่งซื้อแล้ว → ส่งตรวจ", "submitReq(true)") +
+        '</div><b id="err"></b></section>'
+      );
+    }
+    function prefill() {
+      customer = mode === 1 ? "" : "โรงงานตัวอย่าง A";
+      part = 0;
+      qty = mode === 2 ? 100 : 30;
+      render();
+    }
+    function availability() {
+      let a = items[part],
+        f = free(part),
+        n = +$("qty").value;
+      $("avail").textContent =
+        f === null
+          ? "ไม่มีข้อมูลยืนยัน • ถามคลังก่อนให้วันส่ง"
+          : "หลังเผื่อคิวเดิม เหลือ " +
+            Math.max(0, f - a[5] + a[6]) +
+            " " +
+            a[1] +
+            " • " +
+            (n > f - a[5] + a[6]
+              ? "ต้องตรวจวันพร้อมก่อนรับปาก"
+              : "เพียงพอเบื้องต้น รอจัดสรรจริง");
+    }
+    let due = "",
+      direct = false,
+      rev = 1,
+      price = 0,
+      contact = "";
+    function submitReq(d) {
+      customer = $("cust").value.trim();
+      qty = +$("qty").value;
+      due = $("date").value;
+      contact = mode === 1 ? $("contact").value.trim() : "ข้อมูลเดิม";
+      let err = (t) => ($("err").textContent = t);
+      if (
+        !customer ||
+        !contact ||
+        !due ||
+        !Number.isSafeInteger(qty) ||
+        qty <= 0
+      )
+        return err("กรอกข้อมูลให้ครบและจำนวนเป็นจำนวนเต็มบวก");
+      if (
+        mode === 1 &&
+        customer.replaceAll(" ", "").toLowerCase() === "โรงงานตัวอย่างa"
+      )
+        return err("พบชื่อซ้ำในตัวอย่าง • เลือกลูกค้าเดิม");
+      if (d) {
+        proof = (prompt("เลข PO ลูกค้าหรือหลักฐาน LINE สมมติ") || "").trim();
+        if (!proof) return err("ต้องมีหลักฐานก่อนส่งตรวจ");
+      }
+      direct = d;
+      advance(d ? 5 : 1, d ? "รับหลักฐานสั่งตรง" : "ส่ง RFQ-07");
+    }
+    function advance(s, t) {
+      if (s === 6) sku = part;
+      log.push(names[role] + " • " + t);
+      step = s;
+      role = owners[s];
+      render();
+    }
+    function workflow() {
+      if (step === 0)
+        return "<p>ยังไม่มีคำขอในสถานการณ์นี้ • เริ่มจากเซลล์</p>";
+      let a = items[part],
+        f = free(part),
+        ready = f !== null && f >= a[5] - a[6] + qty;
+      let msg = direct
+        ? "สั่งตรง • ตรวจเงื่อนไขเดิม"
+        : "RFQ-07" +
+          (price
+            ? " → QT-07 R" +
+              rev +
+              " • " +
+              price +
+              " บาท/" +
+              a[1] +
+              " • รวม " +
+              fmt(price * qty) +
+              " บาทก่อน VAT"
+            : "");
+      let text =
+        "<p><b>" +
+        clean(customer) +
+        "</b> · " +
+        a[0] +
+        " × " +
+        qty +
+        " " +
+        a[1] +
+        " · ต้องการ " +
+        clean(due) +
+        "</p><p>" +
+        msg +
+        (proof ? " → หลักฐาน " + clean(proof) : "") +
+        (step >= 6 ? " → O-07 บรรทัด 1" : "") +
+        "</p><p>ผู้รับงาน <b>" +
+        names[owners[step]] +
+        "</b> • " +
+        steps[step] +
+        "</p>";
+      if (reason && step === 1)
+        text += '<div class="warn">คืนแก้ไข • ' + clean(reason) + "</div>";
+      if (role === owners[step])
+        text += [
+          "",
+          '<label>ราคาต่อหน่วยก่อน VAT (บาท)<input type=number id="price" min=1 value="120"></label>' +
+            btn("ส่งผู้อนุมัติ", "quote()", true),
+          "<p>ตัวอย่างนี้ต้องอนุมัติราคาทุกฉบับ • ตรวจราคา จำนวน และกำหนดที่ขอ</p>" +
+            btn("อนุมัติฉบับนี้", "approve()", true) +
+            " " +
+            btn("คืนแก้ไขพร้อมเหตุผล", "reject()"),
+          "<p>จำลองการส่งเท่านั้น ไม่มีการติดต่อภายนอก</p>" +
+            btn("บันทึกว่าส่งให้ลูกค้าแล้ว", "sent()", true),
+          '<p>รอลูกค้าสั่งจริง • การส่งใบเสนอราคายังไม่ใช่ยอดสั่ง</p><input id="po" placeholder="เลข PO ลูกค้า" value="CPO-07">' +
+            btn("ยืนยันได้รับ PO ตรงฉบับ", "receive()", true),
+          "<p>ตรวจลูกค้า พาร์ท จำนวน หน่วย ราคา วันต้องการ และเลขซ้ำก่อนยืนยัน • ตัวอย่างกันเลข CPO-01 ที่ใช้แล้วกับ A</p>" +
+            btn("ตรวจข้อมูลตรงกัน → เปิด O-07", "verify()", true) +
+            '<p id="err"></p>',
+          '<div class="' +
+            (ready ? "ok" : "warn") +
+            '">' +
+            (ready
+              ? "เพียงพอเบื้องต้น • ต้องตรวจซ้ำก่อนกันจริง"
+              : f === null
+                ? "ยังไม่มีผลตรวจนับ → ขอคลังตรวจ"
+                : "ยอดไม่พอ → ประสานจัดหาและนัดตอบเซลล์") +
+            "</div>" +
+            btn(
+              ready ? "ตรวจพร้อมวางแผนส่ง" : "สร้างงานตรวจคลัง / จัดหา",
+              "plan()",
+              true,
+            ),
+          '<div class="ok">ตรวจพร้อมแล้ว • ขั้นต่อไปกันของและตกลงวันส่งจริง ต้นแบบไม่ตัดสต็อก</div>',
+        ][step];
+      return text + '<p class="muted">' + log.map(clean).join(" → ") + "</p>";
+    }
+    function quote() {
+      price = +$("price").value;
+      if (Number.isFinite(price) && price > 0) advance(2, "เสนอราคา R" + rev);
+    }
+    function approve() {
+      advance(3, "อนุมัติ R" + rev);
+    }
+    function reject() {
+      reason = (prompt("เหตุผลส่งกลับ") || "").trim();
+      if (reason) {
+        rev++;
+        price = 0;
+        advance(1, "คืนแก้ • " + reason);
+      }
+    }
+    function sent() {
+      advance(4, "ส่งราคา R" + rev);
+    }
+    function receive() {
+      proof = $("po").value.trim();
+      if (proof) advance(5, "รับ PO อ้างอิง QT-07 R" + rev);
+    }
+    function verify() {
+      if (proof.toUpperCase() === "CPO-01" && customer === "โรงงานตัวอย่าง A") {
+        $("err").textContent =
+          "พบ PO เดิม • ตรวจ O-01 ก่อน หยุดเปิดซ้ำในตัวอย่าง";
+        return;
+      }
+      advance(6, "ตรวจ PO และเปิด O-07");
+    }
+    function plan() {
+      let a = items[part],
+        f = free(part);
+      if (f !== null && f >= a[5] - a[6] + qty) advance(7, "ตรวจพร้อม");
+      else if (!note) {
+        note = "เปิดงาน W-07 ให้คลังตอบแอดมินก่อน 15.00 น. • เซลล์รอแจ้งลูกค้า";
+        log.push(note);
+        render();
+      }
+    }
+    function admin() {
+      return (
+        '<section><h2>คิวแอดมิน • รับงานตามกำหนดตอบ</h2><div class="grid">' +
+        card("RFQ รอทำราคา", +(step === 1), "เฉพาะกรณีจำลอง") +
+        card("PO รอตรวจ", +(step === 5), "เฉพาะกรณีจำลอง") +
+        card("งานคลังที่เปิดเพิ่ม", +!!note, "W-07") +
+        card("งานแก้ไขจากผู้บริหาร", check && !planned ? 1 : 0, "O-01") +
+        "</div>" +
+        workflow() +
+        '</section><section><h2>ยอดคลังและภาระคิวเดิม</h2><p class="muted">ภาพ ณ 09.00 น. ก่อน O-07 • ตัวอย่าง O-07 ใช้ทดลองตัดสินใจ ไม่ปรับยอดฐาน</p><div class="line">' +
+        items
+          .map((a, j) => btn(a[0], "sku=" + j + ";render()", sku === j))
+          .join("") +
+        "</div>" +
+        stock() +
+        "</section><section><h2>ส่งมอบและมอบหมาย</h2>" +
+        delivery() +
+        "</section>"
+      );
+    }
+    function render() {
+      document.body.style.setProperty("--c", colors[role]);
+      $("roles").innerHTML =
+        names
+          .map((n, r) => btn(n, "switchTo(" + r + ")", role === r))
+          .join("") + btn("เริ่มใหม่", "location.reload()");
+      $("notice").textContent =
+        note || "ขั้นนี้ " + names[owners[step]] + " • " + steps[step];
+      $("path").innerHTML = steps
+        .map((s, i) =>
+          direct && i < 5
+            ? ""
+            : '<span class="' +
+              (i === step ? "now" : i < step ? "past" : "") +
+              '">' +
+              s +
+              "</span>",
+        )
+        .filter(Boolean)
+        .join(" → ");
+      $("move").innerHTML =
+        role === owners[step]
+          ? ""
+          : btn(
+              "ไปที่ผู้รับงาน • " + names[owners[step]],
+              "switchTo(" + owners[step] + ")",
+              true,
+            );
+      $("view").innerHTML =
+        role === 0
+          ? dashboard()
+          : role === 2
+            ? admin()
+            : "<section><h2>งานของฉัน • นัดวันนี้</h2><p>09.30　โรงงานตัวอย่าง A • ตรวจพาร์ทและความต้องการ</p><p>14.30　O-01 • " +
+              (planned
+                ? "แจ้งวันคาดของเข้า 18 ธ.ค. ยืนยันวันส่งใหม่อีกครั้ง"
+                : "รอข้อมูลจากแอดมินก่อนแจ้งวันส่งใหม่") +
+              "</p></section>" +
+              (step
+                ? "<section><h2>ติดตามเรื่องที่เปิด</h2>" +
+                  workflow() +
+                  "</section>"
+                : request());
+      if ($("avail")) availability();
+    }
+    render();
+  </script>
+</html>

@@ -12,6 +12,31 @@ import { OrderStock } from "./OrderStock";
 import { OrderProgress } from "./OrderProgress";
 import "./order-detail.css";
 import "./fulfillment.css";
+import type { ErpCatalogDemand } from "../useErpCatalogDemand";
+
+// On hand comes from D365 by item code; tests control the ERP read directly.
+let erpStock: Record<string, string | null> = {};
+vi.mock("../useErpCatalogDemand", () => ({
+  useErpCatalogDemand: (): ErpCatalogDemand => ({
+    status: "ready",
+    readAt: "2026-01-05T05:00:00Z",
+    byItem: new Map(
+      Object.entries(erpStock).map(([itemNumber, stock]) => [
+        itemNumber,
+        {
+          itemNumber,
+          backorder: "0",
+          units: [],
+          salesOrders: 0,
+          stock,
+          shortage: null,
+          erpName: itemNumber,
+          cancelled: false,
+        },
+      ]),
+    ),
+  }),
+}));
 
 const line: FulfillmentLine = {
   id: "1",
@@ -107,7 +132,10 @@ async function details(record: FulfillmentRecord, company = "Sample farm") {
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  erpStock = {};
+});
 
 describe("Order detail", () => {
   it("presents the customer and actual line quantities while keeping source material behind a disclosure", async () => {
@@ -193,8 +221,9 @@ describe("Order detail", () => {
       .element(view.getByRole("link", { name: "Sample farm" }))
       .toBeVisible();
   });
-  it("separates units, preserves observed zero and keeps unknown stock uncounted", async () => {
-    const { table } = await display(
+  it("shows D365 on hand per item, keeps zero and leaves unlinked lines unknown", async () => {
+    erpStock = { P1: "0", P3: "7" };
+    const { table, view } = await display(
       [
         line,
         {
@@ -203,8 +232,6 @@ describe("Order detail", () => {
           partNumber: "P2",
           unit: "sets",
           orderedQty: 1.25,
-          onHandQty: null,
-          stockAsOf: null,
         },
         { ...line, id: "3", partNumber: "P3", orderedQty: 2 },
       ],
@@ -214,42 +241,33 @@ describe("Order detail", () => {
       Array.from(row.cells, (cell) => cell.innerText).slice(0, 6),
     );
     expect(totals).toEqual([
-      ["Total 2 items · pcs", "12", "0", "2", "0", "10"],
+      ["Total 2 items · pcs", "12", "7", "2", "0", "10"],
       ["Total 1 item · sets", "1.25", "—", "0", "0", "1.25"],
     ]);
+    await expect
+      .element(view.getByText(/1 line\(s\) not linked to a D365 item/))
+      .toBeVisible();
+  });
+
+  it("ignores manually entered stock in favour of D365", async () => {
+    erpStock = { P1: "3" };
+    const { table } = await display([{ ...line, onHandQty: 99 }]);
+    expect(table.tBodies[0].rows[0].cells[2].innerText).toBe("3");
   });
 
   it.each([
-    {
-      partNumber: "P1",
-      onHandQty: 12,
-      stockAsOf: "2026-01-02",
-      scenario: "repeated part",
-    },
-    {
-      partNumber: "P2",
-      onHandQty: 14,
-      stockAsOf: "2026-01-03",
-      scenario: "different count dates",
-    },
-    {
-      partNumber: "P2",
-      onHandQty: null,
-      stockAsOf: null,
-      scenario: "missing observation",
-    },
-  ])(
-    "does not present a stock total for $scenario",
-    async ({ partNumber, onHandQty, stockAsOf }) => {
-      const { table } = await display([
-        { ...line, onHandQty: 12 },
-        { ...line, id: "2", partNumber, onHandQty, stockAsOf },
-      ]);
-      expect(table.tBodies[0].rows[0].cells[2].innerText).toBe("12");
-      expect(table.tFoot!.rows[0].cells[1].innerText).toBe("20");
-      expect(table.tFoot!.rows[0].cells[2].innerText).toBe("—");
-    },
-  );
+    { second: "P1", scenario: "repeated item" },
+    { second: "P9", scenario: "item without D365 stock" },
+  ])("does not present a stock total for $scenario", async ({ second }) => {
+    erpStock = { P1: "12", P9: null };
+    const { table } = await display([
+      line,
+      { ...line, id: "2", partNumber: second },
+    ]);
+    expect(table.tBodies[0].rows[0].cells[2].innerText).toBe("12");
+    expect(table.tFoot!.rows[0].cells[1].innerText).toBe("20");
+    expect(table.tFoot!.rows[0].cells[2].innerText).toBe("—");
+  });
 
   it("shows the earliest actual dispatch and keeps partial shipments open", async () => {
     const { progress, table } = await display(
@@ -296,9 +314,7 @@ describe("Order detail", () => {
       const firstAmount = table.tBodies[0].rows[0].cells[1];
       expect(firstAmount.innerText.includes("Ordered")).toBe(width <= 760);
       await view.getByRole("button", { name: "P1" }).click();
-      await expect
-        .element(view.getByText("Warehouse / stock location"))
-        .toBeVisible();
+      await expect.element(view.getByText("D365 item")).toBeVisible();
       expect(table.scrollWidth).toBeLessThanOrEqual(width);
     },
   );

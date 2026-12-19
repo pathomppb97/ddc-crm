@@ -261,7 +261,7 @@ test("authorized CRM accounts use the application's credential; ERP denials do n
     reads++;
     if (erpStatus !== 200) return new Response(null, { status: erpStatus });
     return Response.json({
-      value: target.searchParams.get("$filter").includes(" gt ")
+      value: target.searchParams.has("$skip")
         ? []
         : [
             {

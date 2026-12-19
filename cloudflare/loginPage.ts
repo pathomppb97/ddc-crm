@@ -220,7 +220,7 @@ form.addEventListener("submit", async (event) => {
     }
     const orderLink = location.hash === "#/fulfillment" || location.hash.startsWith("#/fulfillment?");
     const dashboardPeriod = /^#[/][?]from=[0-9]{4}-[0-9]{2}-[0-9]{2}&to=[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(location.hash);
-    const destination = orderLink || dashboardPeriod ? "/" + location.hash : "/#/";
+    const destination = orderLink || dashboardPeriod || (location.hash === "#/work" || location.hash.startsWith("#/work?")) ? "/" + location.hash : "/#/work";
     history.replaceState(null, "", destination);
     location.reload();
   } catch {

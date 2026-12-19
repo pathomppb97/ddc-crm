@@ -1,3 +1,5 @@
+import { QuickContact, ReviewEvidence } from "../QuickContact";
+import { remoteWorkspaceEnabled } from "../../providers/remoteWorkspace";
 import { customerHeading } from "../../ui/labels";
 import { useMemo, useState } from "react";
 import {
@@ -153,6 +155,15 @@ export const Customer360Panel = () => {
     },
     { enabled: companyId != null },
   );
+  const { data: samples = [] } = useGetList(
+    "customer_samples",
+    {
+      filter: { company_id: companyId },
+      pagination: { page: 1, perPage: 1000 },
+      sort: { field: "id", order: "ASC" },
+    },
+    { enabled: remoteWorkspaceEnabled && companyId != null },
+  );
   const { data: salesList = [] } = useGetList("sales", {
     pagination: { page: 1, perPage: 200 },
     sort: { field: "id", order: "ASC" },
@@ -205,6 +216,7 @@ export const Customer360Panel = () => {
       : extractCoordsFromText(
           `${record.google_maps_url ?? ""} ${record.name ?? ""} ${record.address ?? ""}`,
         );
+  const master = record.custom_fields?.d365_master;
   const mapQuery = [record.name, record.city, record.province]
     .filter((v) => v && !/^(ERP_Code_|unknown$)/i.test(String(v)))
     .join(" ");
@@ -313,6 +325,46 @@ export const Customer360Panel = () => {
               <h2 className="text-xl font-bold">
                 {customerHeading(record.name, locale)}
               </h2>
+              {master?.customer_account ? (
+                <div className="my-2 space-y-1 rounded-lg border bg-muted/40 p-3 text-sm">
+                  <strong>D365 Production · DDC · {master.checked_on}</strong>
+                  <p>
+                    Customer Account: <b>{master.customer_account}</b> ·{" "}
+                    {master.customer_name}
+                  </p>
+                  <p>
+                    Invoice Account: <b>{master.invoice_account || "—"}</b>{" "}
+                    {master.invoice_name}
+                  </p>
+                  <p>Company Chain: {master.company_chain || "—"}</p>
+                  {String(master.primary_crm_id) !== String(record.id) && (
+                    <p>
+                      {locale === "th"
+                        ? "ใช้บัญชี D365 ร่วมกับ"
+                        : "Shared D365 account with"}{" "}
+                      <Link
+                        className="underline"
+                        to={"/companies/" + master.primary_crm_id + "/show"}
+                      >
+                        CRM #{master.primary_crm_id}
+                      </Link>
+                    </p>
+                  )}
+                  {(master.original_name !== record.name ||
+                    master.original_code !== record.customer_code) && (
+                    <p>
+                      {locale === "th" ? "ข้อมูลเดิม" : "Previous CRM entry"}:{" "}
+                      {master.original_code} · {master.original_name}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-amber-700">
+                  {locale === "th"
+                    ? "ยังไม่ยืนยันบัญชีลูกค้า D365"
+                    : "D365 account not verified"}
+                </p>
+              )}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="size-3.5" />
@@ -337,6 +389,9 @@ export const Customer360Panel = () => {
             </div>
 
             <div className="field-customer-actions">
+              {canVisit && remoteWorkspaceEnabled && (
+                <QuickContact company={{ ...record, id: record.id }} />
+              )}
               {mapsUrl && (
                 <a
                   className={buttonVariants({
@@ -436,6 +491,36 @@ export const Customer360Panel = () => {
 
             {/* TAB 1: TIMELINE */}
             <TabsContent value="timeline" className="mt-3 space-y-2.5">
+              {samples.map((sample) => (
+                <div
+                  key={sample.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/30 p-3 text-sm"
+                >
+                  <div className="min-w-0 flex-1 basis-48">
+                    <strong>
+                      {locale === "th" ? "ตัวอย่างนำเข้า" : "Imported sample"} #
+                      {sample.id}
+                    </strong>
+                    <p className="break-words">
+                      {[
+                        sample.product_family,
+                        sample.specification_raw,
+                        sample.quantity_raw,
+                        sample.sample_date_raw,
+                        sample.testing_date_raw,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  {canVisit && (
+                    <QuickContact
+                      company={{ ...record, id: record.id }}
+                      sample={sample}
+                    />
+                  )}
+                </div>
+              ))}
               {canReadVisits && sortedActivities.length > 0 && (
                 <Link
                   className="field-visit-link"
@@ -485,6 +570,10 @@ export const Customer360Panel = () => {
                         <div className="text-sm font-semibold">
                           {act.subject}
                         </div>
+                        {act.outcome && (
+                          <p className="text-sm">{act.outcome}</p>
+                        )}
+                        <ReviewEvidence activity={act} />
                         {act.discussion && (
                           <p className="whitespace-pre-line text-xs text-foreground/90">
                             {act.discussion}

@@ -75,6 +75,26 @@ export const BY_OPTIONAL_CUSTOMER: ReferenceDependency = {
   sourceField: "company_id",
   requireParent: false,
 };
+export const trialSource = () =>
+  import.meta.env.VITE_REMOTE_WORKSPACE === "true"
+    ? [
+        ref(
+          "trial_activity_id",
+          "ผลทดลองที่ผ่าน",
+          "Passed trial",
+          "activities",
+          "subject",
+          {
+            dependsOn: BY_CUSTOMER,
+            referenceFilter: { trial_passed: true },
+            helper: l(
+              "เลือกเฉพาะผลที่ตรงกับสเปกของงานนี้",
+              "Select only evidence matching this specification",
+            ),
+          },
+        ),
+      ]
+    : [];
 export const product = (extra: Partial<FieldDef> = {}) =>
   ref("product_id", "สินค้า", "Product", "products", "part_number", extra);
 export const createdAt = () =>

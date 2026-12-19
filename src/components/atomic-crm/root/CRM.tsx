@@ -45,6 +45,7 @@ import {
 import { ddcI18nProvider as defaulti18nProvider } from "@/ddc/i18n/i18nProvider";
 import { StartPage } from "../login/StartPage.tsx";
 import { DdcLayout } from "@/ddc/layout/DdcLayout";
+import { WorkCenter } from "@/ddc/features/WorkCenter";
 import { DdcDashboard } from "@/ddc/features/DdcDashboard";
 import { FieldVisitPage } from "@/ddc/features/field/FieldVisitPage";
 import { VisitTimelinePage } from "@/ddc/features/field/VisitTimelinePage";
@@ -271,6 +272,9 @@ const DesktopAdmin = (
       </CustomRoutes>
 
       <CustomRoutes>
+        {remoteWorkspaceEnabled && (
+          <Route path="/work" element={<WorkCenter />} />
+        )}
         {remoteWorkspaceEnabled && (
           <Route path="/fulfillment" element={<FulfillmentPage />} />
         )}

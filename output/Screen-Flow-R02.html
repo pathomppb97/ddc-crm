@@ -1,0 +1,1154 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>DDC CRM • Screen map R02</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #edf2f6;
+      color: #172f46;
+      font:
+        16px/1.5 "Leelawadee UI",
+        Tahoma,
+        sans-serif;
+    }
+    main {
+      max-width: 1460px;
+      margin: auto;
+      padding: 20px;
+    }
+    header {
+      background: #102b42;
+      color: white;
+      padding: 20px 26px;
+      border-radius: 15px;
+    }
+    small {
+      font: bold 12px Arial;
+      letter-spacing: 1.5px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 5px 0;
+    }
+    h1 {
+      font-size: 27px;
+    }
+    h2 {
+      font-size: 21px;
+    }
+    header p {
+      color: #c3dce8;
+    }
+    button,
+    select,
+    input {
+      cursor: pointer;
+      font: inherit;
+      color: inherit;
+      background: white;
+      border: 1px solid #c9d5de;
+      padding: 8px 13px;
+      border-radius: 8px;
+    }
+    button:hover,
+    a:hover {
+      outline: 2px solid #14948e;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    nav,
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 14px 0;
+    }
+    nav .on,
+    .primary {
+      background: #123650;
+      color: white;
+    }
+    section {
+      background: white;
+      border-radius: 14px;
+      padding: 20px;
+      margin: 14px 0;
+    }
+    a {
+      color: #016d70;
+    }
+    #scroll {
+      overflow: auto;
+    }
+    .board {
+      width: 1300px;
+      height: 365px;
+      position: relative;
+    }
+    .lane {
+      position: absolute;
+      width: 100%;
+      height: 114px;
+      border-radius: 10px;
+      background: var(--bg);
+      padding: 28px 12px;
+      color: var(--c);
+      font-weight: bold;
+    }
+    .r0 {
+      --c: #57439b;
+      --bg: #f1effb;
+    }
+    .r1 {
+      --c: #006c67;
+      --bg: #e6f5f1;
+    }
+    .r2 {
+      --c: #945006;
+      --bg: #fff4e3;
+    }
+    .node {
+      position: absolute;
+      text-align: left;
+      background: white;
+      width: 174px;
+      height: 90px;
+      padding: 6px 9px;
+      border: 1px solid var(--c);
+      border-left: 5px solid var(--c);
+      line-height: 1.3;
+      font-size: 15px;
+    }
+    .node strong {
+      display: block;
+      margin: 4px 0;
+    }
+    .node span {
+      font-size: 13px;
+      color: var(--c);
+    }
+    .chosen {
+      outline: 3px solid var(--c);
+      outline-offset: 2px;
+    }
+    svg {
+      position: absolute;
+      pointer-events: none;
+    }
+    .muted {
+      color: #52687b;
+      font-size: 14px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--bg);
+      color: var(--c);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-weight: bold;
+    }
+    .cols {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .cols div {
+      background: #f1f6fa;
+      padding: 14px;
+      border-radius: 10px;
+    }
+    .cols b {
+      display: block;
+      color: #076f71;
+    }
+    .route {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+    .route button {
+      background: var(--bg);
+      color: var(--c);
+      border: 0;
+      font-weight: bold;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      margin-top: 10px;
+    }
+    td,
+    th {
+      text-align: left;
+      vertical-align: top;
+      padding: 9px;
+      border-bottom: 1px solid #d4dee6;
+    }
+    th {
+      background: #14364e;
+      color: white;
+    }
+    #print {
+      display: none;
+    }
+    #detail {
+      border-top: 4px solid var(--c);
+    }
+    .ref {
+      display: inline-block;
+      margin-right: 12px;
+      font-size: 14px;
+    }
+    .note {
+      background: #fff6df;
+      padding: 10px;
+      border-radius: 7px;
+      margin-top: 10px;
+    }
+    @media (max-width: 750px) {
+      main {
+        padding: 6px;
+      }
+      .cols {
+        grid-template-columns: 1fr;
+      }
+      section {
+        padding: 12px;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      table {
+        min-width: 760px;
+      }
+      .wide {
+        overflow: auto;
+      }
+    }
+    @page {
+      size: A3 landscape;
+      margin: 10mm;
+    }
+    @media print {
+      main {
+        display: none;
+      }
+      #print {
+        display: block;
+      }
+      .sheet {
+        break-after: page;
+        padding: 10px;
+      }
+      .sheet:last-child {
+        break-after: auto;
+      }
+      body {
+        background: white;
+        print-color-adjust: exact;
+      }
+      table {
+        font-size: 14px;
+      }
+      td {
+        padding: 7px;
+      }
+      #print {
+        zoom: 0.94;
+      }
+      .board {
+        margin: 14px auto;
+      }
+      .chosen {
+        outline: none;
+      }
+      h1 {
+        font-size: 31px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <small>DDC SPROCKET　 /　 CRM DESIGN REVIEW　 •　 R02</small>
+      <h1>จากหน้าจอหนึ่งไปอีกหน้าจอ ใครรับงานต่อ?</h1>
+      <p>
+        แบบจำลองสำหรับหารือ • เลือกบทบาทหรือเส้นทาง แล้วกดกล่องเพื่อดูข้อมูล
+        ปุ่ม และผลที่เกิดขึ้น
+      </p>
+    </header>
+    <nav id="roles"></nav>
+    <section id="home"></section>
+    <nav id="tabs"></nav>
+    <section>
+      <h2 id="title"></h2>
+      <p id="case"></p>
+      <div id="scroll"><div id="map"></div></div>
+      <p class="muted">
+        อ่านตามลูกศรจากซ้ายไปขวา • ลูกศรข้ามแถวคือการส่งต่องาน •
+        บนมือถือเลื่อนแนวนอนได้ • ปุ่มทางเลือกอยู่ใต้แผนภาพ
+      </p>
+    </section>
+    <section id="detail"></section>
+    <section>
+      <details open>
+        <summary>ตารางการทำงานทีละหน้าจอ • Screen mapping</summary>
+        <div class="wide" id="matrix"></div>
+      </details>
+    </section>
+    <section>
+      <details>
+        <summary>เทียบภาพเดิม 137 ภาพกับหน้าที่เสนอ • Reference index</summary>
+        <p>
+          ใช้ตรวจว่าหน้าเดิมควรเข้าจากตรงไหน หลายภาพอาจรวมอยู่ในหน้าเดียวกัน
+        </p>
+        <input id="search" placeholder="ค้นหา เช่น products หรือ ลูกค้า" /><span
+          id="total"
+        ></span>
+        <div class="wide" id="refs"></div>
+      </details>
+    </section>
+    <section>
+      <b>สมมติฐานสำหรับทบทวน</b>
+      <p>
+        แอดมินหมายถึงผู้ประสานงานขาย ผู้ดูแลบัญชีระบบยังแยกสิทธิ์ต่างหาก
+        การอนุมัติเป็นของผู้มีสิทธิ์ตามกฎเท่านั้น งานคลัง จัดซื้อ ผลิต
+        และคุณภาพแสดงผ่านผู้ประสานงานซึ่งรอข้อมูลจากฝ่ายจริง
+      </p>
+      <p>
+        ตัวอย่างนี้ไม่บันทึกข้อมูล CRM • การย้อนดูหน้าก่อนหน้าไม่ย้อนสถานะงาน •
+        ปุ่มและจุดส่งต่อเป็นข้อเสนอ ยังไม่ได้เปิดใช้จริง
+      </p>
+      <a href="CRM-Workflow-R01.html">ขั้นตอนธุรกิจ R01</a>　<a
+        href="playwright/CRM-20261217/index.html"
+        >แกลเลอรีเดิม</a
+      >
+    </section>
+  </main>
+  <div id="print"></div>
+  <script>
+    const files = [
+      "00-login.png",
+      "01-dashboard.png",
+      "02-fulfillment.png",
+      "03-order-detail.png",
+      "04-procurement.png",
+      "05-shipment.png",
+      "06-history.png",
+      "07-order-edit.png",
+      "08-order-create.png",
+      "09-stock.png",
+      "101-field-visit.png",
+      "102-timeline.png",
+      "103-catalog.png",
+      "104-calendar.png",
+      "105-profile.png",
+      "106-settings.png",
+      "107-import.png",
+      "108-changelog.png",
+      "109-permissions.png",
+      "110-lan-account.png",
+      "201-action_items-1-list.png",
+      "201-action_items-2-create.png",
+      "201-action_items-3-detail.png",
+      "201-action_items-4-edit.png",
+      "202-activities-1-list.png",
+      "202-activities-2-create.png",
+      "203-activity_participants-2-create.png",
+      "204-activity_photos-2-create.png",
+      "205-activity_products-2-create.png",
+      "206-company_addresses-2-create.png",
+      "207-company_business_models-2-create.png",
+      "208-company_product_interests-2-create.png",
+      "209-company_territories-2-create.png",
+      "210-customer_capacity_profiles-2-create.png",
+      "211-customer_part_usage-2-create.png",
+      "212-companies-1-list.png",
+      "212-companies-2-create.png",
+      "212-companies-3-detail.png",
+      "212-companies-4-edit.png",
+      "213-deal_competitors-2-create.png",
+      "214-deal_products-2-create.png",
+      "215-leads-1-list.png",
+      "215-leads-2-create.png",
+      "217-quotation_items-2-create.png",
+      "218-quotations-1-list.png",
+      "218-quotations-2-create.png",
+      "219-rfq_items-2-create.png",
+      "220-rfqs-1-list.png",
+      "220-rfqs-2-create.png",
+      "221-service_case_communications-2-create.png",
+      "222-service_case_products-2-create.png",
+      "223-service_cases-1-list.png",
+      "223-service_cases-2-create.png",
+      "224-brands-1-list.png",
+      "224-brands-2-create.png",
+      "225-product_machine_applications-1-list.png",
+      "225-product_machine_applications-2-create.png",
+      "226-machine_models-1-list.png",
+      "226-machine_models-2-create.png",
+      "226-machine_models-3-detail.png",
+      "226-machine_models-4-edit.png",
+      "227-manufacturers-1-list.png",
+      "227-manufacturers-2-create.png",
+      "227-manufacturers-3-detail.png",
+      "227-manufacturers-4-edit.png",
+      "228-product_customer_references-2-create.png",
+      "229-product_hierarchy_nodes-1-list.png",
+      "229-product_hierarchy_nodes-2-create.png",
+      "229-product_hierarchy_nodes-3-detail.png",
+      "229-product_hierarchy_nodes-4-edit.png",
+      "230-product_relations-2-create.png",
+      "231-product_revisions-2-create.png",
+      "232-product_specifications-2-create.png",
+      "232-product_specifications-3-detail.png",
+      "232-product_specifications-4-edit.png",
+      "233-products-1-list.png",
+      "233-products-2-create.png",
+      "233-products-3-detail.png",
+      "233-products-4-edit.png",
+      "234-dealer_product_coverage-2-create.png",
+      "235-dealer_networks-1-list.png",
+      "235-dealer_networks-2-create.png",
+      "236-dev_project_milestones-2-create.png",
+      "237-dev_projects-1-list.png",
+      "237-dev_projects-2-create.png",
+      "238-dev_project_requirements-2-create.png",
+      "239-dev_project_risks-2-create.png",
+      "240-dev_project_samples-2-create.png",
+      "241-approval_rules-1-list.png",
+      "241-approval_rules-2-create.png",
+      "242-audit_log-1-list.png",
+      "243-business_models-1-list.png",
+      "243-business_models-2-create.png",
+      "243-business_models-3-detail.png",
+      "243-business_models-4-edit.png",
+      "244-custom_field_definitions-1-list.png",
+      "244-custom_field_definitions-2-create.png",
+      "245-ddc_roles-2-create.png",
+      "245-ddc_roles-3-detail.png",
+      "245-ddc_roles-4-edit.png",
+      "246-document_references-2-create.png",
+      "246-document_references-3-detail.png",
+      "246-document_references-4-edit.png",
+      "247-master_options-1-list.png",
+      "247-master_options-2-create.png",
+      "247-master_options-3-detail.png",
+      "247-master_options-4-edit.png",
+      "248-option_categories-2-create.png",
+      "248-option_categories-3-detail.png",
+      "248-option_categories-4-edit.png",
+      "249-pipeline_stages-2-create.png",
+      "249-pipeline_stages-3-detail.png",
+      "249-pipeline_stages-4-edit.png",
+      "250-pipelines-1-list.png",
+      "250-pipelines-2-create.png",
+      "250-pipelines-3-detail.png",
+      "250-pipelines-4-edit.png",
+      "251-territories-1-list.png",
+      "251-territories-2-create.png",
+      "251-territories-3-detail.png",
+      "251-territories-4-edit.png",
+      "252-customer_fleets-1-list.png",
+      "252-customer_fleets-3-detail.png",
+      "253-customer_purchase_history-1-list.png",
+      "253-customer_purchase_history-3-detail.png",
+      "254-customer_requirements-1-list.png",
+      "254-customer_requirements-3-detail.png",
+      "255-customer_samples-1-list.png",
+      "255-customer_samples-3-detail.png",
+      "256-customer_source_rows-1-list.png",
+      "256-customer_source_rows-3-detail.png",
+      "257-deals-1-list.png",
+      "257-deals-2-create.png",
+      "258-contacts-1-list.png",
+      "258-contacts-2-create.png",
+      "258-contacts-3-detail.png",
+      "258-contacts-4-edit.png",
+    ];
+    const $ = (id) => document.getElementById(id),
+      roles = ["ผู้บริหาร", "เซลล์", "แอดมิน"],
+      en = ["Executive", "Sales", "Sales Admin"];
+    const scenes = [
+      [
+        "01  รับเรื่องและทดลอง",
+        "ลูกค้าขอทดลองใบมีด • งาน V-01",
+        "ลูกค้าเดิมเปิดประวัติได้ทันที รายใหม่ให้ค้นซ้ำก่อนสร้าง Lead และแปลงเมื่อผ่านเกณฑ์",
+        [
+          [
+            1,
+            "งานวันนี้",
+            "เปิดนัดหมาย",
+            "นัดวันนี้ งานเกินกำหนด และเรื่องที่รอคำตอบ",
+            "เลือกนัด V-01 ระบบจำตัวกรองและวันที่",
+            "201 104",
+          ],
+          [
+            1,
+            "ลูกค้า 360°",
+            "เริ่มเข้าพบ",
+            "บริษัท ผู้ติดต่อ เครื่องจักร ประวัติ และงานเปิด",
+            "เลือกเรื่องเดิมหรือเพิ่มความต้องการ เก็บบริษัทไว้ทุกหน้า",
+            "212 258 252",
+          ],
+          [
+            1,
+            "บันทึกเข้าพบ",
+            "ขอส่งตัวอย่าง",
+            "เลือกรุ่น พาร์ท จำนวน และวันติดตาม",
+            "บันทึกประวัติและส่งคำขอให้แอดมินครั้งเดียว",
+            "101 103 102",
+          ],
+          [
+            2,
+            "คำขอตัวอย่าง",
+            "บันทึกการส่ง",
+            "ตรวจพาร์ท ผู้รับ ที่อยู่ และยอดพร้อมส่ง",
+            "เมื่อส่งจริงแนบหลักฐานและวันส่ง คืนงานติดตามให้เซลล์",
+            "255 246",
+          ],
+          [
+            1,
+            "ติดตามผลทดลอง",
+            "บันทึกผลผ่าน",
+            "เปิดตัวอย่างตามพาร์ทและรอบทดลอง ระบุผลและหลักฐาน",
+            "ผ่านแล้วถามความต้องการซื้อ เก็บผลรายตัวอย่าง",
+            "255 201",
+          ],
+          [
+            1,
+            "โอกาสขาย",
+            "เริ่มขอราคา",
+            "สรุปความต้องการ จำนวน และวันที่ลูกค้าต้องการ",
+            "ส่งต่อข้อมูลเดิมไป RFQ เมื่อขอราคา",
+            "257 254 220",
+          ],
+        ],
+      ],
+      [
+        "02  เสนอราคา",
+        "จากคำขอราคาถึงหลักฐานสั่งซื้อ • Q-01",
+        "แสดงกรณีที่ต้องอนุมัติ ผู้อนุมัติและวงเงินขึ้นกับกฎของบริษัท",
+        [
+          [
+            1,
+            "คำขอราคา",
+            "ส่งให้แอดมิน",
+            "รายการสินค้า จำนวน หน่วย เงื่อนไข และไฟล์ลูกค้า",
+            "ส่งคำขอพร้อมวันตอบกลับที่ตกลงกับลูกค้า",
+            "220 219",
+          ],
+          [
+            2,
+            "ร่างใบเสนอราคา",
+            "ส่งอนุมัติ",
+            "ตรวจราคา ส่วนลด อายุราคา และฉบับแก้ไข",
+            "ส่งฉบับที่ตรวจแล้วและล็อกระหว่างรอผล",
+            "218 217",
+          ],
+          [
+            0,
+            "คิวอนุมัติ",
+            "อนุมัติฉบับนี้",
+            "ตรวจข้อยกเว้น เทียบฉบับเดิมและเงื่อนไข",
+            "เก็บผู้อนุมัติ เวลา และเลขฉบับ ส่งกลับให้เซลล์",
+            "218 241",
+          ],
+          [
+            1,
+            "ใบเสนอราคา",
+            "บันทึกว่าส่งแล้ว",
+            "เปิดฉบับที่อนุมัติและช่องทางติดต่อ",
+            "เมื่อส่งจริง บันทึกหลักฐานและตั้งนัดตามผล",
+            "218 246",
+          ],
+          [
+            1,
+            "ผลตอบรับ",
+            "ยอมรับราคา",
+            "เลือกยอมรับ ต่อรอง ปฏิเสธ หรือหมดอายุ",
+            "รอหลักฐานคำสั่งซื้อโดยยังไม่เพิ่มยอดสั่ง",
+            "218 201",
+          ],
+          [
+            1,
+            "คำสั่งซื้อ",
+            "ส่งตรวจออเดอร์",
+            "แนบ PO หรือข้อความ LINE ระบุเลขอ้างอิงและวันต้องการ",
+            "ส่งงานตรวจซ้ำให้แอดมินโดยเชื่อม Q-01",
+            "08 246",
+          ],
+        ],
+      ],
+      [
+        "03  สั่งซื้อและส่งมอบ",
+        "สั่ง 100 ชิ้น • ออเดอร์ O-01",
+        "สมมติลูกค้าอนุญาตแบ่งส่ง ลูกค้าเดิมสั่งซ้ำเริ่มข้อ 1 ได้เมื่อเงื่อนไขอนุญาต",
+        [
+          [
+            1,
+            "รับคำสั่งซื้อ",
+            "ส่งให้ตรวจ",
+            "เปิดลูกค้า ตรวจพาร์ท จำนวน 100 ชิ้น และหลักฐาน",
+            "สร้างคำขอครั้งเดียว ถ้ามาจาก Q-01 ให้ใช้คำขอที่ส่งมา",
+            "212 08",
+          ],
+          [
+            2,
+            "ตรวจออเดอร์",
+            "ยืนยันรายการ",
+            "ตรวจเลขซ้ำ ราคา หน่วย วันต้องการ และข้อมูลส่งของ",
+            "เปิด O-01 แยกวันรับปากส่งออกจากวันที่ลูกค้าต้องการ",
+            "02 07 03",
+          ],
+          [
+            2,
+            "ตรวจจัดสรร",
+            "แยกงานค้าง",
+            "คลังยืนยันจัดสรร 60 ชิ้น ขาด 40 ชิ้น",
+            "ส่งยอดขาดให้ฝ่ายจัดหา นัดตอบกลับ และแจ้งเซลล์ยืนยันแบ่งส่ง",
+            "09 04",
+          ],
+          [
+            1,
+            "ยืนยันวันส่ง",
+            "ยืนยันแบ่งส่ง",
+            "ตรวจวันที่พร้อมทั้งสองรอบและคำตอบลูกค้า",
+            "แนบข้อตกลง แอดมินเห็นจำนวนที่ปล่อยส่งได้",
+            "03 06",
+          ],
+          [
+            2,
+            "บันทึกรอบส่ง",
+            "ส่ง 60 ชิ้น",
+            "อ้างอิงหลักฐานคลัง เลขขนส่ง วันที่ และยอดต่อพาร์ท",
+            "เปิดงานตามรับ 60 ชิ้น คงงานจัดหาอีก 40 ชิ้นไว้",
+            "05",
+          ],
+          [
+            2,
+            "ยืนยันยอดรับ",
+            "รับแล้ว 40 ชิ้น",
+            "รับ 40 จากที่ส่ง 60 เหลือระหว่างทาง 20 ยังไม่ส่ง 40",
+            "ตามรับ 20 และตามจัดหา 40 คู่กัน ปิดส่งมอบเมื่อรับครบทุกบรรทัด",
+            "05 06",
+          ],
+        ],
+      ],
+      [
+        "04  ติดตามงานเสี่ยง",
+        "ผู้บริหารตามออเดอร์เสี่ยงล่าช้า • O-01",
+        "เจาะจากตัวเลขไปยังรายการต้นทาง แล้วกลับมาดูผลด้วยตัวกรองเดิม",
+        [
+          [
+            0,
+            "Dashboard",
+            "ดูงานเสี่ยง",
+            "เลือกช่วงเวลา ทีม สินค้า และงานเสี่ยงเกินวันนัด",
+            "เปิดเฉพาะรายการที่เป็นที่มาของตัวเลข พร้อมวันอ้างอิง",
+            "01",
+          ],
+          [
+            0,
+            "รายการเสี่ยง",
+            "เปิด O-01",
+            "แยกเลยกำหนด ยังไม่มีวันนัด และยังไม่มีเจ้าของ",
+            "เปิดออเดอร์เดียวกันโดยรักษาตัวกรอง",
+            "02",
+          ],
+          [
+            0,
+            "รายละเอียดงาน",
+            "มอบหมายแก้ไข",
+            "เห็นค้างส่ง 40 ระหว่างทาง 20 และประวัติผู้รับผิดชอบ",
+            "ระบุแอดมินผู้รับงาน สิ่งที่ต้องตอบและกำหนดเวลา",
+            "03 06 201",
+          ],
+          [
+            2,
+            "งานที่รับมอบ",
+            "แจ้งกำหนดพร้อม",
+            "ตรวจสถานะกับคลัง จัดซื้อ หรือแผนผลิต",
+            "แนบข้อมูลอ้างอิงและวันพร้อม ส่งให้เซลล์คุยกับลูกค้า",
+            "04 09",
+          ],
+          [
+            1,
+            "ติดต่อลูกค้า",
+            "รายงานผล",
+            "บันทึกวันรับปากเดิม วันใหม่ และคำตอบลูกค้า",
+            "แจ้งผู้บริหารพร้อมหลักฐาน ห้ามลบวันนัดเดิม",
+            "102 06",
+          ],
+          [
+            0,
+            "ทบทวนงานเสี่ยง",
+            "กลับ Dashboard",
+            "เปรียบเทียบเป้าหมายกับผลและตรวจงานค้าง",
+            "ปิดเฉพาะงานแก้ไขที่สำเร็จ ออเดอร์ยังคงเปิดจนรับครบ",
+            "01 201",
+          ],
+        ],
+      ],
+      [
+        "05  ปัญหาหลังขาย",
+        "ลูกค้าแจ้งปัญหาสินค้า • C-01",
+        "อ้างอิงรอบส่งเดิม เปิดเคสแยกและรักษาประวัติการส่งมอบ",
+        [
+          [
+            1,
+            "ลูกค้า 360°",
+            "เลือกเที่ยวส่ง",
+            "ค้นหาลูกค้า O-01 และพาร์ทที่แจ้งปัญหา",
+            "เปิดเรื่องจากเที่ยวส่งจริง",
+            "212 05",
+          ],
+          [
+            1,
+            "แจ้งปัญหา",
+            "ส่งตรวจสอบ",
+            "ระบุอาการ จำนวน ล็อตถ้าทราบ และรูปถ่าย",
+            "สร้าง C-01 นัดตอบลูกค้าและแจ้งแอดมิน",
+            "223 222",
+          ],
+          [
+            2,
+            "ทะเบียนเคส",
+            "ส่งผลตรวจ",
+            "ประสานฝ่ายคุณภาพ ระบุผู้ตรวจและวันตอบ",
+            "แนบผลตรวจพร้อมวิธีแก้ เสนออนุมัติถ้าเกินอำนาจ",
+            "223 221",
+          ],
+          [
+            0,
+            "พิจารณาข้อยกเว้น",
+            "อนุมัติแนวทาง",
+            "เฉพาะกรณีต้องอนุมัติ ตรวจเหตุผลและผลกระทบ",
+            "แจ้งแอดมินและเก็บคำตัดสินตามสิทธิ์",
+            "223",
+          ],
+          [
+            2,
+            "ติดตามการแก้ไข",
+            "ส่งหลักฐาน",
+            "ยืนยันการดำเนินการจริงกับฝ่ายที่เกี่ยวข้อง",
+            "ส่งหลักฐานให้เซลล์ติดตามลูกค้า",
+            "221 246",
+          ],
+          [
+            1,
+            "ยืนยันผลแก้ไข",
+            "ปิดเคส",
+            "บันทึกคำตอบลูกค้า วันที่ และหลักฐาน",
+            "ปิดเฉพาะ C-01 และแสดงในประวัติลูกค้า",
+            "223 102",
+          ],
+        ],
+      ],
+    ];
+    const extra = [
+      [
+        ["ลูกค้าเดิมโทรเข้ามา", 0, 1],
+        ["รายใหม่ • ตรวจ Lead ก่อน", 0, 1],
+        ["ขอราคาเลย", 1, 0],
+        ["ข้อมูลไม่ครบ", 0, 2],
+        ["ยังทดลอง • นัดใหม่", 0, 0],
+        ["ยังไม่พร้อม • พักถึงวันนัด", 0, 0],
+      ],
+      [
+        ["เสนอราคาเดิมยังใช้ได้ • ตรวจหลักฐาน", 1, 5],
+        ["ขอข้อมูลเพิ่ม", 1, 0],
+        ["ส่งกลับแก้พร้อมเหตุผล", 1, 1],
+        ["ขอแก้ไขฉบับใหม่", 1, 1],
+        ["ต่อรอง • แก้ฉบับ", 1, 1],
+        ["ยังไม่มีหลักฐาน • นัดตาม", 0, 0],
+      ],
+      [
+        ["ต้องขอราคา", 1, 0],
+        ["ข้อมูลไม่ครบ • คืนเซลล์", 2, 0],
+        ["ยังไม่ทราบยอด • นัดคลังตรวจ", 2, 2],
+        ["ไม่แบ่งส่ง • รอครบ", 2, 2],
+        ["พักส่ง • แจ้งปัญหาให้เซลล์", 2, 3],
+        ["ตามของขาด 40", 2, 2],
+      ],
+      [
+        ["ดูคิวอนุมัติ", 1, 2],
+        ["ย้อนดูตัวกรอง", 3, 0],
+        ["ตรวจเที่ยวส่ง", 2, 5],
+        ["ยังไม่มีวันพร้อม • แจ้งหัวหน้า", 3, 2],
+        ["ลูกค้าไม่รับวันใหม่", 3, 3],
+        ["ยังไม่จบ • มอบหมายซ้ำ", 3, 2],
+      ],
+      [
+        ["ไม่พบเที่ยวส่ง • ขอข้อมูล", 0, 1],
+        ["ขอรูปเพิ่ม", 4, 0],
+        ["อยู่ในอำนาจ • ข้ามอนุมัติ", 4, 4],
+        ["คืนตรวจใหม่", 4, 2],
+        ["หลักฐานไม่ครบ", 4, 2],
+        ["ยังมีปัญหา • เปิดเคสเดิม", 4, 2],
+      ],
+    ];
+    const homes = [
+      [
+        [3, 0],
+        [3, 1],
+        [1, 2],
+        [3, 5],
+      ],
+      [
+        [0, 0],
+        [0, 1],
+        [0, 2],
+        [0, 4],
+        [1, 4],
+        [2, 0],
+        [4, 1],
+      ],
+      [
+        [0, 3],
+        [1, 1],
+        [2, 1],
+        [2, 2],
+        [2, 4],
+        [2, 5],
+        [4, 2],
+      ],
+    ];
+    let role = 0,
+      s = 3,
+      i = 0,
+      trail = [];
+    const btn = (label, a, b, css = "") =>
+      '<button class="' +
+      css +
+      '" onclick="go(' +
+      a +
+      "," +
+      b +
+      ')">' +
+      label +
+      "</button>";
+    function board(k, sel = -1) {
+      let nodes = "",
+        lines = "",
+        y = (r) => r * 121 + 57;
+      scenes[k][3].forEach(([r, name, act], j) => {
+        let x = 127 + j * 197;
+        nodes +=
+          '<button class="node r' +
+          r +
+          (sel === j ? " chosen" : "") +
+          '" style="left:' +
+          x +
+          "px;top:" +
+          (y(r) - 45) +
+          'px" onclick="go(' +
+          k +
+          "," +
+          j +
+          ')"><small>0' +
+          (j + 1) +
+          "　" +
+          en[r] +
+          "</small><strong>" +
+          name +
+          "</strong><span>" +
+          act +
+          "</span></button>";
+        if (j) {
+          let a = y(scenes[k][3][j - 1][0]);
+          lines +=
+            '<path d="M' +
+            (x - 23) +
+            " " +
+            a +
+            " H" +
+            (x - 12) +
+            " V" +
+            y(r) +
+            " H" +
+            (x - 3) +
+            '" stroke="#48647a" fill="none" stroke-width="2" marker-end="url(#ar' +
+            k +
+            "x" +
+            sel +
+            ')"/>';
+        }
+      });
+      return (
+        '<div class="board">' +
+        roles
+          .map(
+            (n, r) =>
+              '<div class="lane r' +
+              r +
+              '" style="top:' +
+              121 * r +
+              'px">' +
+              n +
+              "<br><small>" +
+              en[r] +
+              "</small></div>",
+          )
+          .join("") +
+        '<svg width="1300" height="365"><defs><marker id="ar' +
+        k +
+        "x" +
+        sel +
+        '" markerWidth="5" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L5 3 L0 6Z" fill="#48647a"/></marker></defs>' +
+        lines +
+        "</svg>" +
+        nodes +
+        "</div>"
+      );
+    }
+    const next = (k, j) =>
+      j < 5
+        ? [k, j + 1]
+        : [
+            [1, 0],
+            [2, 1],
+            [2, 5],
+            [3, 0],
+            [0, 1],
+          ][k];
+    const dest = ([a, b]) =>
+      roles[scenes[a][3][b][0]] + " · " + scenes[a][3][b][1];
+    function matrix(k) {
+      return (
+        '<table><tr><th width="16%">หน้า / ผู้ทำ</th><th width="23%">เห็นหรือกรอกอะไร</th><th width="26%">กดแล้วเกิดอะไร</th><th width="16%">ส่งต่อไปยัง</th><th>ทางเลือก / ย้อนกลับ</th></tr>' +
+        scenes[k][3]
+          .map(
+            ([r, n, a, v, o], j) =>
+              "<tr><td><b>" +
+              (j + 1) +
+              " " +
+              n +
+              "</b><br>" +
+              roles[r] +
+              "</td><td>" +
+              v +
+              "</td><td><b>" +
+              a +
+              "</b><br>" +
+              o +
+              "</td><td>" +
+              dest(next(k, j)) +
+              "</td><td>" +
+              extra[k][j][0] +
+              " → " +
+              dest(extra[k][j].slice(1)) +
+              "</td></tr>",
+          )
+          .join("") +
+        "</table>"
+      );
+    }
+    function go(a, b, save = true) {
+      if (save && (s !== a || i !== b)) trail.push([s, i]);
+      s = a;
+      i = b;
+      render();
+    }
+    function choose(r) {
+      role = r;
+      trail = [];
+      go(...homes[r][0], false);
+    }
+    function link(f) {
+      return (
+        '<a class="ref" target="_blank" href="playwright/CRM-20261217/' +
+        f +
+        '">' +
+        f.slice(0, -4) +
+        "</a>"
+      );
+    }
+    function render() {
+      $("roles").innerHTML =
+        roles
+          .map(
+            (n, r) =>
+              '<button class="' +
+              (r === role ? "on" : "") +
+              '" onclick="choose(' +
+              r +
+              ')">' +
+              n +
+              " · " +
+              en[r] +
+              "</button>",
+          )
+          .join("") + '<button onclick="window.print()">พิมพ์แผนภาพ</button>';
+      $("home").innerHTML =
+        "<h2>" +
+        [
+          "ภาพรวมทีม • จุดที่ต้องตัดสินใจ",
+          "งานของฉัน • นัดวันนี้และลูกค้าที่รอคำตอบ",
+          "คิวประสานงาน • รอตรวจ รอส่ง และรอยืนยัน",
+        ][role] +
+        "</h2><p>" +
+        [
+          "เลือกตัวเลขแล้วดูงานต้นทาง มอบหมายวันแก้ และกลับมาตรวจผล",
+          "เปิดงานตามวันนัด บันทึกผลครั้งเดียวแล้วเลือกติดตาม ส่งต่อ หรือปิด",
+          "รับคำขอที่มีข้อมูลลูกค้าแล้ว ตรวจความครบถ้วนและคืนผลให้เจ้าของเรื่อง",
+        ][role] +
+        '</p><div class="route">' +
+        homes[role]
+          .map(([a, b]) => btn(scenes[a][3][b][1], a, b, "r" + role))
+          .join("") +
+        "</div>";
+      $("tabs").innerHTML = scenes
+        .map(([n], a) => btn(n, a, 0, a === s ? "on" : ""))
+        .join("");
+      $("title").textContent = scenes[s][1];
+      $("case").textContent = scenes[s][2];
+      $("map").innerHTML = board(s, i);
+      $("scroll").scrollLeft = Math.max(
+        0,
+        127 + 197 * i - $("scroll").clientWidth / 2 + 87,
+      );
+      let [r, n, a, v, o, ids] = scenes[s][3][i],
+        to = next(s, i),
+        [alt, x, y] = extra[s][i];
+      $("detail").className = "r" + r;
+      $("detail").innerHTML =
+        '<span class="badge">' +
+        roles[r] +
+        " • " +
+        (i + 1) +
+        "/6</span><h2>" +
+        n +
+        '</h2><div class="cols"><div><b>ข้อมูลบนหน้า</b>' +
+        v +
+        "</div><div><b>" +
+        a +
+        "</b>" +
+        o +
+        "</div><div><b>ไปที่</b>" +
+        dest(to) +
+        '</div></div><div class="row"><button ' +
+        (trail.length ? "" : "disabled") +
+        ' onclick="go(...trail.pop(),false)">← ย้อนดู</button>' +
+        btn(a + " →", ...to, "primary") +
+        btn(alt, x, y) +
+        '<button onclick="choose(' +
+        role +
+        ')">กลับหน้าหลักของฉัน</button></div><p class="muted">ภาพเดิมที่เกี่ยวข้อง • เปิดในแท็บใหม่</p>' +
+        files
+          .filter((f) => ids.split(" ").includes(f.split("-")[0]))
+          .map(link)
+          .join("") +
+        (s === 2 && i === 5
+          ? '<div class="note">ถ้ารับครบ 100 ชิ้น → ปิดส่งมอบ และกลับประวัติลูกค้า ' +
+            btn("ลูกค้า 360°", 0, 1) +
+            "</div>"
+          : "");
+      $("matrix").innerHTML = matrix(s);
+    }
+    const groups = [
+      [
+        "00 105 106 107 108 109 110 241 242 244 245 247 248",
+        "ระบบและสิทธิ์ • เฉพาะผู้มีสิทธิ์",
+        "เข้าสู่ระบบตามบทบาท หรือเปิดการตั้งค่าที่ได้รับอนุญาต → กลับหน้าหลัก",
+      ],
+      ["01", "ภาพรวมทีม", "เลือกตัวเลข → รายการเสี่ยง → มอบหมาย → ติดตามผล"],
+      [
+        "02 03 04 05 06 07 08 09",
+        "ออเดอร์",
+        "เปิด O-01 → ตรวจข้อมูลหรือจัดสรร → บันทึกรอบส่ง → ตรวจยอดรับ",
+      ],
+      [
+        "101 102 104 201 202 203 204 205",
+        "งานของฉัน",
+        "เปิดงานหรือนัด → บันทึกเข้าพบพร้อมผู้ร่วมและภาพ → นัดครั้งต่อไป",
+      ],
+      [
+        "206 207 208 209 210 211 212 243 251 252 253 254 255 256 258",
+        "ลูกค้า 360°",
+        "เปิดลูกค้า → ดูประวัติหรือเพิ่มข้อมูลที่เกี่ยวข้อง → กลับลูกค้าเดิม",
+      ],
+      [
+        "213 214 215 249 250 257",
+        "โอกาสขาย",
+        "ตรวจ Lead → เชื่อมลูกค้า → เลือกขั้นขาย → ติดตาม",
+      ],
+      ["217 218 219 220", "งานราคา", "คำขอ → ราคา → อนุมัติตามกฎ → ลูกค้าตอบ"],
+      ["221 222 223", "หลังขาย", "เปิดเคส → ผลตรวจ → แก้ไข → ยืนยันลูกค้า"],
+      [
+        "236 237 238 239 240",
+        "โครงการพัฒนา",
+        "เปิดจากความต้องการ → ตรวจแผนและความเสี่ยง → ส่งผลตัวอย่างคืนฝ่ายขาย",
+      ],
+      ["246", "เอกสาร", "แนบจากเรื่องที่เปิดอยู่ → กลับเรื่องเดิม"],
+      [
+        "103 224 225 226 227 228 229 230 231 232 233 234 235",
+        "สินค้าและเครือข่าย",
+        "ค้นหาพาร์ทหรือรุ่น → ตรวจสเปกและตัวแทน → คืนรายการที่เลือกไปงานเดิม",
+      ],
+    ];
+    function refs() {
+      let q = $("search").value.toLowerCase(),
+        rows = files
+          .map((f) => {
+            let [, n, d] = groups.find((g) =>
+              g[0].split(" ").includes(f.split("-")[0]),
+            );
+            return [f, n, d];
+          })
+          .filter((row) => row.join(" ").toLowerCase().includes(q));
+      $("total").textContent = "　" + rows.length + " / 137";
+      $("refs").innerHTML =
+        "<table>" +
+        rows
+          .map(
+            ([f, n, d]) =>
+              "<tr><td>" +
+              link(f) +
+              "</td><td>" +
+              n +
+              "</td><td>" +
+              d +
+              "</td></tr>",
+          )
+          .join("") +
+        "</table>";
+    }
+    $("search").oninput = refs;
+    refs();
+    render();
+    $("print").innerHTML = scenes
+      .map(
+        ([n, t, c], k) =>
+          '<div class="sheet"><small>DDC CRM　 /　 SCREEN FLOW R02　 •　 PROPOSAL　 /　 ' +
+          (k + 1) +
+          " OF 5</small><h1>" +
+          n +
+          "　·　" +
+          t +
+          "</h1><p>" +
+          c +
+          "</p>" +
+          board(k) +
+          matrix(k) +
+          '<p class="note">อ่านจากซ้ายไปขวา • แอดมินคือ Sales Admin • การอนุมัติขึ้นกับสิทธิ์ • บทบาทและปุ่มเป็นข้อเสนอเพื่อหารือ</p></div>',
+      )
+      .join("");
+  </script>
+</html>

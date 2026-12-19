@@ -528,6 +528,11 @@ function CustomerName() {
   return (
     <div className="ddc-contact-name">
       <strong>{customerHeading(name, locale)}</strong>
+      {row.custom_fields?.d365_master?.customer_account &&
+        row.custom_fields.d365_master.customer_account !==
+          row.customer_code && (
+          <small>D365: {row.custom_fields.d365_master.customer_account}</small>
+        )}
       {(row.customer_code || /^ERP_Code_/i.test(name)) && (
         <small>{row.customer_code || name.replace(/^ERP_Code_/i, "")}</small>
       )}

@@ -746,6 +746,7 @@ export const DdcDashboard = () => {
           </CanAccess>
         </div>
       </header>
+
       {remoteWorkspaceEnabled &&
         identity &&
         evidence.data &&
@@ -1094,7 +1095,10 @@ export const DdcDashboard = () => {
                     {overdueCount > 0 && (
                       <KpiTile
                         alert
-                        label={translate("ddc.dashboard.overdue")}
+                        label={t(
+                          "เลยนัด · งานลูกค้า ลีด และดีล",
+                          "Overdue · customer tasks, leads and deals",
+                        )}
                         value={count(overdueCount)}
                         hint={
                           <span className="flex flex-wrap gap-2">

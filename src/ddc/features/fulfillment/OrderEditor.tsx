@@ -119,12 +119,17 @@ export function OrderEditor({
     pagination: { page: 1, perPage: 2000 },
     sort: { field: "part_number", order: "ASC" },
   });
+  const directory = useGetList("sales", {
+    pagination: { page: 1, perPage: 10000 },
+    sort: { field: "username", order: "ASC" },
+  });
   const basisLocked = initial && hasSubmittedPr(initial.data.prStatus);
   const imported = !!initial && isImportedOrder(initial.data.orderNo);
   const stockIndex = focusStock
     ? Math.max(
         0,
-        initial?.data.lines.findIndex((line) => line.onHandQty === null) ?? 0,
+        initial?.data.lines.findIndex((line) => line.allocatedQty === null) ??
+          0,
       )
     : -1;
   const set = <K extends keyof FulfillmentOrder>(
@@ -246,7 +251,7 @@ export function OrderEditor({
             <Field label={t("ค้นชื่อลูกค้าใน CRM", "Search CRM customers")}>
               <Input
                 type="search"
-                disabled={basisLocked}
+                disabled={basisLocked || !!draft.quotation}
                 placeholder={t(
                   "พิมพ์ชื่อเพื่อกรองรายชื่อลูกค้า",
                   "Filter customer names",
@@ -258,7 +263,7 @@ export function OrderEditor({
             <Field label={t("ลูกค้า *", "Customer *")}>
               <select
                 required
-                disabled={basisLocked}
+                disabled={basisLocked || !!draft.quotation}
                 className={selectStyle}
                 value={draft.companyId}
                 onChange={(e) => {
@@ -330,7 +335,7 @@ export function OrderEditor({
                 <Input
                   required
                   maxLength={160}
-                  disabled={basisLocked}
+                  disabled={basisLocked || !!draft.quotation}
                   placeholder={t("เลขอ้างอิงงานใน CRM", "CRM order reference")}
                   value={draft.orderNo}
                   onChange={(e) => set("orderNo", e.target.value)}
@@ -435,6 +440,78 @@ export function OrderEditor({
               "Enter the promised arrival date once agreed with the customer. Use ETA for the latest estimate.",
             )}
           </p>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={!!draft.review}
+              disabled={!!initial?.data.review}
+              onChange={(e) =>
+                set(
+                  "review",
+                  e.target.checked
+                    ? { owner: "", date: "", reason: "", releaseBy: "" }
+                    : undefined,
+                )
+              }
+            />
+            {t("นัดทบทวนการส่งมอบ / พักงาน", "Delivery or hold review")}
+          </label>
+          {draft.review && (
+            <div className={columns}>
+              <Field label={t("ผู้ติดตาม", "Follow-up owner")}>
+                <select
+                  className={selectStyle}
+                  required
+                  value={draft.review.owner}
+                  onChange={(e) =>
+                    set("review", { ...draft.review!, owner: e.target.value })
+                  }
+                >
+                  <option value="">—</option>
+                  {directory.data
+                    ?.filter((s) => !s.disabled && s.username)
+                    .map((s) => (
+                      <option key={s.id} value={s.username}>
+                        {s.username} · {s.first_name}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+              <Field label={t("วันทบทวน", "Review date")}>
+                <Input
+                  type="date"
+                  required
+                  value={draft.review.date}
+                  onChange={(e) =>
+                    set("review", { ...draft.review!, date: e.target.value })
+                  }
+                />
+              </Field>
+              <Field
+                label={t("เหตุผล / เงื่อนไขพัก", "Reason / hold condition")}
+              >
+                <Input
+                  required={draft.stage === "on_hold"}
+                  value={draft.review.reason}
+                  onChange={(e) =>
+                    set("review", { ...draft.review!, reason: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label={t("ผู้ปลดเงื่อนไข", "Release authority")}>
+                <Input
+                  required={draft.stage === "on_hold"}
+                  value={draft.review.releaseBy}
+                  onChange={(e) =>
+                    set("review", {
+                      ...draft.review!,
+                      releaseBy: e.target.value,
+                    })
+                  }
+                />
+              </Field>
+            </div>
+          )}
           {imported ? (
             <details className="ff-editor-source">
               <summary>{t("ข้อมูลอ้างอิงเดิม", "Original references")}</summary>
@@ -466,7 +543,7 @@ export function OrderEditor({
               type="button"
               size="sm"
               variant="outline"
-              disabled={basisLocked}
+              disabled={basisLocked || !!draft.quotation}
               onClick={() => set("lines", [...draft.lines, newLine()])}
             >
               <Plus />
@@ -495,11 +572,11 @@ export function OrderEditor({
                 {t("รายการ", "Line")} {index + 1}
               </legend>
               <div className={columns}>
-                <Field label={t("รหัสพาร์ท *", "Part number *")}>
+                <Field label={t("รหัสสินค้า D365 *", "D365 item number *")}>
                   <Input
                     required
                     list="fulfillment-parts"
-                    disabled={basisLocked}
+                    disabled={basisLocked || !!draft.quotation}
                     value={line.partNumber}
                     onChange={(e) =>
                       lineField(line.id, { partNumber: e.target.value })
@@ -512,7 +589,7 @@ export function OrderEditor({
                     min="0"
                     step="any"
                     required
-                    disabled={basisLocked}
+                    disabled={basisLocked || !!draft.quotation}
                     value={line.orderedQty || ""}
                     onChange={(e) =>
                       lineField(line.id, { orderedQty: Number(e.target.value) })
@@ -522,7 +599,7 @@ export function OrderEditor({
                 <Field label={t("หน่วย *", "Unit *")}>
                   <Input
                     required
-                    disabled={basisLocked}
+                    disabled={basisLocked || !!draft.quotation}
                     value={line.unit}
                     onChange={(e) =>
                       lineField(line.id, { unit: e.target.value })
@@ -544,24 +621,11 @@ export function OrderEditor({
                     }
                   />
                 </Field>
-                <Field label={t("คงคลังที่ตรวจนับ", "Warehouse on hand")}>
-                  <Input
-                    autoFocus={index === stockIndex}
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={line.onHandQty ?? ""}
-                    onChange={(e) =>
-                      lineField(line.id, {
-                        onHandQty: numberOrNull(e.target.value),
-                      })
-                    }
-                  />
-                </Field>
                 <Field
                   label={t("จัดสรรสะสมให้งานนี้", "Committed to this order")}
                 >
                   <Input
+                    autoFocus={index === stockIndex}
                     type="number"
                     min="0"
                     step="any"
@@ -602,6 +666,7 @@ export function OrderEditor({
               </div>
               {draft.lines.length > 1 &&
                 !basisLocked &&
+                !draft.quotation &&
                 !draft.shipments.some((s) => s.lineId === line.id) && (
                   <Button
                     className="mt-2"

@@ -64,7 +64,46 @@ export function isImportedOrder(orderNo: string): boolean {
   return /^LINE-/i.test(orderNo.trim());
 }
 
+export const forecastSchema = z.object({
+  season: key,
+  companyId: z.string().trim().max(160),
+  customer: key,
+  item: z.string().trim().max(160),
+  description: key,
+  unit: key,
+  qty: quantity.refine((v) => v > 0),
+  invoice: z.string().trim().max(160),
+  delivery: z.string().trim().max(240),
+});
+export type Forecast = z.output<typeof forecastSchema>;
+export type Plan = {
+  channel?: string;
+  createdAt?: string;
+  requestedBy?: string;
+  id: string;
+  revision: number;
+  data: Forecast;
+  canEdit: boolean;
+};
 const orderSchema = z.object({
+  forecastId: z.string().uuid().optional(),
+  forecastRevision: z.number().int().positive().optional(),
+  review: z
+    .object({
+      owner: key,
+      date,
+      reason: z.string().trim().max(500),
+      releaseBy: z.string().trim().max(160),
+    })
+    .optional(),
+  quotation: z
+    .object({
+      id: key,
+      number: key,
+      revision: z.number().int().nonnegative(),
+      reason: z.string().trim().max(500),
+    })
+    .optional(),
   orderNo: key,
   companyId: key,
   customerOrder: customerOrderSchema.optional(),
@@ -173,6 +212,12 @@ export function parseFulfillmentOrder(
     );
   }
   const order = result.data;
+  if (
+    order.review &&
+    order.stage === "on_hold" &&
+    (!order.review.reason || !order.review.releaseBy)
+  )
+    throw new Error("ระบุเหตุผลพักและผู้ปลดเงื่อนไข");
   if (order.orderDate > today)
     throw new Error("วันที่รับ Order ต้องไม่เกินวันนี้");
   if (

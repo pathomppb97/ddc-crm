@@ -23,8 +23,8 @@ function fixture(t, pages) {
     assert.equal(init.method, "GET");
     assert.equal(init.redirect, "manual");
     assert.equal(init.headers.Authorization, "Bearer fixture");
-    assert.ok(!url.searchParams.has("cross-company"));
-    assert.match(url.searchParams.get("$filter"), /^dataAreaId eq 'ddc'/);
+    assert.equal(url.searchParams.get("cross-company"), "true");
+    assert.equal(url.searchParams.get("$filter"), "dataAreaId eq 'ddc'");
     assert.ok(url.searchParams.has("$top"));
     assert.ok(url.searchParams.has("$orderby"));
     assert.ok(url.searchParams.has("$select"));
@@ -52,17 +52,16 @@ test("page products by company/item while exposing only product number and name"
       { productNumber: "P", productName: "Example" },
       { productNumber: "P", productName: "Example" },
     ],
-    nextCursor: "I2",
+    nextCursor: "2",
   });
   const last = await readErpOData("fixture", "products", 2, first.nextCursor);
   assert.equal(last.nextCursor, null);
   assert.equal(last.rows.length, 1);
   assert.equal(calls[0].pathname, "/data/DVReleasedProducts");
   assert.equal(calls[0].searchParams.get("$orderby"), "ItemNumber");
-  assert.equal(
-    calls[1].searchParams.get("$filter"),
-    "dataAreaId eq 'ddc' and ItemNumber gt 'I2'",
-  );
+  assert.equal(calls[0].searchParams.has("$skip"), false);
+  assert.equal(calls[1].searchParams.get("$skip"), "2");
+  assert.equal(calls[1].searchParams.get("$top"), "3");
 });
 
 test("confirms server-capped and exactly full customer pages without following nextLink", async (t) => {
@@ -84,11 +83,14 @@ test("confirms server-capped and exactly full customer pages without following n
   assert.deepEqual(first.rows, [
     { customerAccount: "A", customerName: "Example" },
   ]);
-  assert.equal(first.nextCursor, "A");
-  const last = await readErpOData("fixture", "customers", 1, "A");
+  assert.equal(first.nextCursor, "1");
+  const last = await readErpOData("fixture", "customers", 1, "1");
   assert.equal(last.nextCursor, null);
   assert.ok(calls.every((url) => url.pathname === "/data/Customers"));
   assert.equal(calls[1].searchParams.get("$top"), "1");
+  assert.equal(calls[1].searchParams.get("$skip"), "1");
+  assert.equal(calls[2].searchParams.get("$skip"), "1");
+  assert.equal(calls[3].searchParams.get("$skip"), "2");
 });
 
 test("sums every stock dimension across upstream pages exactly before applying the item limit", async (t) => {
@@ -103,24 +105,20 @@ test("sums every stock dimension across upstream pages exactly before applying t
   assert.deepEqual(first.rows, [
     { itemNumber: "A", onHandQuantity: "12345678901234567890.35001" },
   ]);
-  assert.equal(first.nextCursor, "A");
+  assert.equal(first.nextCursor, "4");
   assert.equal(calls[0].pathname, "/data/DDCInventOnHandDetails");
   assert.equal(
     calls[0].searchParams.get("$select"),
     "dataAreaId,ItemNumber,InventoryDimensionId,PhysicalInventoryQuantity",
   );
-  assert.match(
-    calls[1].searchParams.get("$filter"),
-    /ItemNumber ge 'A' and \(ItemNumber gt 'A' or InventoryDimensionId gt 'D1'\)/,
-  );
+  assert.equal(calls[1].searchParams.get("$skip"), "2");
+  assert.equal(calls[2].searchParams.get("$skip"), "4");
   assert.equal(calls[0].searchParams.has("$apply"), false);
   const second = await readErpOData("fixture", "stock", 1, first.nextCursor);
   assert.deepEqual(second.rows, [{ itemNumber: "B", onHandQuantity: "3.58" }]);
   assert.equal(second.nextCursor, null);
-  assert.equal(
-    calls[3].searchParams.get("$filter"),
-    "dataAreaId eq 'ddc' and ItemNumber gt 'A'",
-  );
+  assert.equal(calls[3].searchParams.get("$skip"), "4");
+  assert.equal(calls[4].searchParams.get("$skip"), "6");
 });
 
 test("stock scan budget emits only complete groups and a continuation before the unfinished group", async (t) => {
@@ -131,7 +129,8 @@ test("stock scan budget emits only complete groups and a continuation before the
   const calls = fixture(t, pages);
   const page = await readErpOData("fixture", "stock", 25);
   assert.deepEqual(page.rows, [{ itemNumber: "A", onHandQuantity: "5" }]);
-  assert.equal(page.nextCursor, "A");
+  // Resume at B's first raw row so its partial total is never published.
+  assert.equal(page.nextCursor, "1");
   assert.equal(calls.length, 17);
 });
 
@@ -158,7 +157,7 @@ test("the final dimension exactly on the scan boundary produces its complete tot
   assert.equal(end.nextCursor, null);
   const next = await readErpOData("fixture", "stock");
   assert.deepEqual(next.rows, end.rows);
-  assert.equal(next.nextCursor, "A");
+  assert.equal(next.nextCursor, "16");
 });
 
 test("rejects repeated resource keys, mixed-company responses and malformed quantities", async (t) => {
@@ -187,23 +186,25 @@ test("rejects repeated resource keys, mixed-company responses and malformed quan
   assert.equal(calls.length, 8);
 });
 
-test("keeps cursor literals confined to the pre-approved filter", async (t) => {
+test("accepts only numeric offset cursors and sends them as $skip", async (t) => {
   const calls = fixture(t, [[]]);
-  await readErpOData("fixture", "customers", 25, "O'Brien & Co / 5%*");
-  assert.equal(
-    calls[0].searchParams.get("$filter"),
-    "dataAreaId eq 'ddc' and CustomerAccount gt 'O''Brien & Co / 5%*'",
-  );
+  await readErpOData("fixture", "customers", 25, "40");
+  assert.equal(calls[0].searchParams.get("$filter"), "dataAreaId eq 'ddc'");
   assert.deepEqual(
     [...calls[0].searchParams.keys()],
-    ["$filter", "$select", "$orderby", "$top"],
+    ["cross-company", "$filter", "$select", "$orderby", "$top", "$skip"],
   );
+  assert.equal(calls[0].searchParams.get("$skip"), "40");
   for (const [domain, size, cursor] of [
     ["other", 1],
     ["stock", 0],
     ["stock", 51],
     ["products", 2, "bad\nkey"],
-    ["customers", 1, "x".repeat(257)],
+    ["customers", 1, "O'Brien"],
+    ["customers", 1, "-1"],
+    ["customers", 1, "1.5"],
+    ["customers", 1, "1000000000"],
+    ["products", 1, "100000001"],
   ]) {
     await assert.rejects(readErpOData("fixture", domain, size, cursor), {
       status: 400,

@@ -1,3 +1,4 @@
+import { ErpBridge } from "./ErpBridge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDdcLocale } from "../ui/labels";
@@ -84,7 +85,10 @@ export function ErpReadPage() {
     <div className="flex flex-col gap-4 py-4">
       <h1 className="text-2xl font-semibold">{text.title}</h1>
       {status === "ready" ? (
-        <ErpLiveDashboard onUnauthorized={sessionExpired} />
+        <>
+          <ErpBridge />
+          <ErpLiveDashboard onUnauthorized={sessionExpired} />
+        </>
       ) : (
         <div className="space-y-3 rounded-lg border p-4 text-sm">
           <p role={status === "loading" ? "status" : "alert"}>

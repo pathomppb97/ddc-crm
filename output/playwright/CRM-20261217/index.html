@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>DDC CRM • Screen library</title>
+  <style>
+    body {
+      margin: 4%;
+      font:
+        15px/1.55 Segoe UI,
+        Tahoma;
+      color: #12334a;
+      background: #f1f5f8;
+    }
+    h1 {
+      margin: 0;
+      font-size: 34px;
+    }
+    small {
+      color: #067769;
+      display: block;
+      font-weight: bold;
+      margin: 10px 0;
+    }
+    nav {
+      position: sticky;
+      top: 0;
+      background: #f1f5f8;
+      padding: 15px 0;
+    }
+    input,
+    select {
+      font: inherit;
+      padding: 10px;
+      border: 1px solid #bbcbd6;
+      border-radius: 8px;
+      max-width: 48%;
+      box-sizing: border-box;
+    }
+    input {
+      width: 380px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 365px), 1fr));
+      gap: 20px;
+    }
+    a {
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      color: inherit;
+      text-decoration: none;
+      padding: 14px;
+      box-shadow: 0 3px 14px #1334500a;
+    }
+    a:hover {
+      outline: 2px solid teal;
+    }
+    img {
+      width: 100%;
+      aspect-ratio: 1.6;
+      object-fit: cover;
+      object-position: top;
+      border: 1px solid #edf1f5;
+    }
+    b {
+      display: block;
+      font-size: 18px;
+    }
+  </style>
+  <small
+    >DDC &nbsp; / &nbsp; DESIGN REFERENCE &nbsp; • &nbsp; 17 DEC 2026</small
+  >
+  <h1>CRM Screen Library</h1>
+  Desktop · Local QA · Super admin · ภายในบริษัทเท่านั้น<br />คลิกภาพเพื่อดู PNG
+  เต็มขนาด · Sales ใช้หน้า 110 สำหรับจัดการบัญชี · ERP ปิดอยู่และกลับไปหน้า 01 ·
+  หน้ารายละเอียดขึ้นกับข้อมูลที่มี
+  <nav>
+    <input id="q" placeholder="ค้นหาชื่อหน้า เช่น ลูกค้า หรือ products" />
+    <select id="g">
+      <option value="">ทุกประเภท</option>
+      <option>Workflow</option>
+      <option>List</option>
+      <option>Create</option>
+      <option>Detail</option>
+      <option>Edit</option>
+    </select>
+    &nbsp; <strong id="count"></strong>
+  </nav>
+  <main>
+    <a href="00-login.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="00-login.png" /><small
+        >00 · Workflow &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Login</b></a
+    ><a href="01-dashboard.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="01-dashboard.png" /><small
+        >01 · Workflow &nbsp; / &nbsp; 1586 × 3501</small
+      ><b>Dashboard</b></a
+    ><a href="02-fulfillment.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="02-fulfillment.png" /><small
+        >02 · Workflow &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Fulfillment</b></a
+    ><a href="03-order-detail.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="03-order-detail.png" /><small
+        >03 · Workflow &nbsp; / &nbsp; 1586 × 1053</small
+      ><b>Order Detail</b></a
+    ><a href="04-procurement.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="04-procurement.png" /><small
+        >04 · Workflow &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Procurement</b></a
+    ><a href="05-shipment.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="05-shipment.png" /><small
+        >05 · Workflow &nbsp; / &nbsp; 1586 × 1319</small
+      ><b>Shipment</b></a
+    ><a href="06-history.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="06-history.png" /><small
+        >06 · Workflow &nbsp; / &nbsp; 1586 × 1294</small
+      ><b>History</b></a
+    ><a href="07-order-edit.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="07-order-edit.png" /><small
+        >07 · Workflow &nbsp; / &nbsp; 1586 × 1632</small
+      ><b>Order Edit</b></a
+    ><a href="08-order-create.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="08-order-create.png" /><small
+        >08 · Workflow &nbsp; / &nbsp; 1586 × 1659</small
+      ><b>Order Create</b></a
+    ><a href="09-stock.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="09-stock.png" /><small
+        >09 · Workflow &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Stock</b></a
+    ><a href="101-field-visit.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="101-field-visit.png" /><small
+        >101 · Workflow &nbsp; / &nbsp; 1586 × 2572</small
+      ><b>Field Visit</b></a
+    ><a href="102-timeline.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="102-timeline.png" /><small
+        >102 · Workflow &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Timeline</b></a
+    ><a href="103-catalog.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="103-catalog.png" /><small
+        >103 · Workflow &nbsp; / &nbsp; 1586 × 6563</small
+      ><b>Catalog</b></a
+    ><a href="104-calendar.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="104-calendar.png" /><small
+        >104 · Workflow &nbsp; / &nbsp; 1586 × 1036</small
+      ><b>Calendar</b></a
+    ><a href="105-profile.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="105-profile.png" /><small
+        >105 · Workflow &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Profile</b></a
+    ><a href="106-settings.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="106-settings.png" /><small
+        >106 · Workflow &nbsp; / &nbsp; 1586 × 3279</small
+      ><b>Settings</b></a
+    ><a href="107-import.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="107-import.png" /><small
+        >107 · Workflow &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Import</b></a
+    ><a href="108-changelog.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="108-changelog.png" /><small
+        >108 · Workflow &nbsp; / &nbsp; 1586 × 7546</small
+      ><b>Changelog</b></a
+    ><a href="109-permissions.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="109-permissions.png" /><small
+        >109 · Workflow &nbsp; / &nbsp; 1586 × 1085</small
+      ><b>Permissions</b></a
+    ><a href="110-lan-account.png" data-g="Workflow" target="_blank"
+      ><img loading="lazy" src="110-lan-account.png" /><small
+        >110 · Workflow &nbsp; / &nbsp; 1586 × 1247</small
+      ><b>Lan Account</b></a
+    ><a href="201-action_items-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="201-action_items-1-list.png" /><small
+        >201 · List &nbsp; / &nbsp; 1586 × 2643</small
+      ><b>Action Items 1 List</b>รายการติดตาม</a
+    ><a href="201-action_items-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="201-action_items-2-create.png" /><small
+        >201 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Action Items 2 Create</b>สร้างรายการที่ต้องดำเนินการ</a
+    ><a href="201-action_items-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="201-action_items-3-detail.png" /><small
+        >201 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Action Items 3 Detail</b>รายการที่ต้องดำเนินการ [AG27-A1] ERP Pri</a
+    ><a href="201-action_items-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="201-action_items-4-edit.png" /><small
+        >201 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Action Items 4 Edit</b>รายการที่ต้องดำเนินการ [AG27-A1] ERP Pri</a
+    ><a href="202-activities-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="202-activities-1-list.png" /><small
+        >202 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Activities 1 List</b>กิจกรรมและการเข้าพบ</a
+    ><a href="202-activities-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="202-activities-2-create.png" /><small
+        >202 · Create &nbsp; / &nbsp; 1586 × 1536</small
+      ><b>Activities 2 Create</b>สร้างกิจกรรม</a
+    ><a
+      href="203-activity_participants-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="203-activity_participants-2-create.png" /><small
+        >203 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Activity Participants 2 Create</b>สร้างผู้เข้าร่วม</a
+    ><a href="204-activity_photos-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="204-activity_photos-2-create.png" /><small
+        >204 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Activity Photos 2 Create</b>สร้างรูปถ่ายหน้างาน</a
+    ><a
+      href="205-activity_products-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="205-activity_products-2-create.png" /><small
+        >205 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Activity Products 2 Create</b>สร้างสินค้าที่หารือ</a
+    ><a
+      href="206-company_addresses-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="206-company_addresses-2-create.png" /><small
+        >206 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Company Addresses 2 Create</b>สร้างที่อยู่</a
+    ><a
+      href="207-company_business_models-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="207-company_business_models-2-create.png"
+      /><small>207 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Company Business Models 2 Create</b>สร้างความสัมพันธ์ทางธุรกิจ</a
+    ><a
+      href="208-company_product_interests-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="208-company_product_interests-2-create.png"
+      /><small>208 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Company Product Interests 2 Create</b>สร้างสินค้าที่สนใจ</a
+    ><a
+      href="209-company_territories-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="209-company_territories-2-create.png" /><small
+        >209 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Company Territories 2 Create</b>สร้างเขตการขาย</a
+    ><a
+      href="210-customer_capacity_profiles-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="210-customer_capacity_profiles-2-create.png"
+      /><small>210 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Customer Capacity Profiles 2 Create</b>สร้างCap. การใช้งานลูกค้า</a
+    ><a
+      href="211-customer_part_usage-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="211-customer_part_usage-2-create.png" /><small
+        >211 · Create &nbsp; / &nbsp; 1586 × 1010</small
+      ><b>Customer Part Usage 2 Create</b>สร้างความถี่การเปลี่ยนอะไหล่</a
+    ><a href="212-companies-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="212-companies-1-list.png" /><small
+        >212 · List &nbsp; / &nbsp; 1586 × 2251</small
+      ><b>Companies 1 List</b>ลูกค้า</a
+    ><a href="212-companies-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="212-companies-2-create.png" /><small
+        >212 · Create &nbsp; / &nbsp; 1586 × 1815</small
+      ><b>Companies 2 Create</b>สร้างลูกค้า</a
+    ><a href="212-companies-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="212-companies-3-detail.png" /><small
+        >212 · Detail &nbsp; / &nbsp; 1586 × 4971</small
+      ><b>Companies 3 Detail</b>ลูกค้า โรงงานนํ้าตาลทิพย์สุโขทัย แก้ไขลู</a
+    ><a href="212-companies-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="212-companies-4-edit.png" /><small
+        >212 · Edit &nbsp; / &nbsp; 1586 × 1816</small
+      ><b>Companies 4 Edit</b>ลูกค้า โรงงานนํ้าตาลทิพย์สุโขทัย ดูลูกค้</a
+    ><a href="213-deal_competitors-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="213-deal_competitors-2-create.png" /><small
+        >213 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Deal Competitors 2 Create</b>สร้างคู่แข่ง</a
+    ><a href="214-deal_products-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="214-deal_products-2-create.png" /><small
+        >214 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Deal Products 2 Create</b>สร้างสินค้าในโอกาสการขาย</a
+    ><a href="215-leads-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="215-leads-1-list.png" /><small
+        >215 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Leads 1 List</b>ลีด</a
+    ><a href="215-leads-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="215-leads-2-create.png" /><small
+        >215 · Create &nbsp; / &nbsp; 1586 × 1525</small
+      ><b>Leads 2 Create</b>สร้างลีด</a
+    ><a href="217-quotation_items-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="217-quotation_items-2-create.png" /><small
+        >217 · Create &nbsp; / &nbsp; 1586 × 1160</small
+      ><b>Quotation Items 2 Create</b>สร้างรายการเสนอราคา</a
+    ><a href="218-quotations-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="218-quotations-1-list.png" /><small
+        >218 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Quotations 1 List</b>ใบเสนอราคา</a
+    ><a href="218-quotations-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="218-quotations-2-create.png" /><small
+        >218 · Create &nbsp; / &nbsp; 1586 × 1157</small
+      ><b>Quotations 2 Create</b>สร้างใบเสนอราคา</a
+    ><a href="219-rfq_items-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="219-rfq_items-2-create.png" /><small
+        >219 · Create &nbsp; / &nbsp; 1586 × 1203</small
+      ><b>Rfq Items 2 Create</b>สร้างรายการ RFQ</a
+    ><a href="220-rfqs-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="220-rfqs-1-list.png" /><small
+        >220 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Rfqs 1 List</b>คำขอเสนอราคา (RFQ)</a
+    ><a href="220-rfqs-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="220-rfqs-2-create.png" /><small
+        >220 · Create &nbsp; / &nbsp; 1586 × 1449</small
+      ><b>Rfqs 2 Create</b>สร้างRFQ</a
+    ><a
+      href="221-service_case_communications-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="221-service_case_communications-2-create.png"
+      /><small>221 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Service Case Communications 2 Create</b>สร้างการสื่อสาร</a
+    ><a
+      href="222-service_case_products-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="222-service_case_products-2-create.png" /><small
+        >222 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Service Case Products 2 Create</b>สร้างสินค้าที่ได้รับผลกระทบ</a
+    ><a href="223-service_cases-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="223-service_cases-1-list.png" /><small
+        >223 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Service Cases 1 List</b>ข้อร้องเรียนและงานบริการ</a
+    ><a href="223-service_cases-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="223-service_cases-2-create.png" /><small
+        >223 · Create &nbsp; / &nbsp; 1586 × 1774</small
+      ><b>Service Cases 2 Create</b>สร้างข้อร้องเรียน</a
+    ><a href="224-brands-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="224-brands-1-list.png" /><small
+        >224 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Brands 1 List</b>แบรนด์</a
+    ><a href="224-brands-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="224-brands-2-create.png" /><small
+        >224 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Brands 2 Create</b>สร้างแบรนด์</a
+    ><a
+      href="225-product_machine_applications-1-list.png"
+      data-g="List"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="225-product_machine_applications-1-list.png"
+      /><small>225 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Machine Applications 1 List</b>การใช้งานกับเครื่องจักร</a
+    ><a
+      href="225-product_machine_applications-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="225-product_machine_applications-2-create.png"
+      /><small>225 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Machine Applications 2 Create</b
+      >สร้างการใช้งานกับเครื่องจักร</a
+    ><a href="226-machine_models-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="226-machine_models-1-list.png" /><small
+        >226 · List &nbsp; / &nbsp; 1586 × 1608</small
+      ><b>Machine Models 1 List</b>รุ่นเครื่องจักรการเกษตร</a
+    ><a href="226-machine_models-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="226-machine_models-2-create.png" /><small
+        >226 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Machine Models 2 Create</b>สร้างรุ่นเครื่องจักร</a
+    ><a href="226-machine_models-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="226-machine_models-3-detail.png" /><small
+        >226 · Detail &nbsp; / &nbsp; 1586 × 1539</small
+      ><b>Machine Models 3 Detail</b>รุ่นเครื่องจักร ไทยเส็ง / ช้าง · รถตัดอ้</a
+    ><a href="226-machine_models-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="226-machine_models-4-edit.png" /><small
+        >226 · Edit &nbsp; / &nbsp; 1586 × 1386</small
+      ><b>Machine Models 4 Edit</b>รุ่นเครื่องจักร ไทยเส็ง / ช้าง · รถตัดอ้</a
+    ><a href="227-manufacturers-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="227-manufacturers-1-list.png" /><small
+        >227 · List &nbsp; / &nbsp; 1586 × 1608</small
+      ><b>Manufacturers 1 List</b>แบรนด์/ผู้ผลิตเครื่องจักรการเกษตร</a
+    ><a href="227-manufacturers-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="227-manufacturers-2-create.png" /><small
+        >227 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Manufacturers 2 Create</b>สร้างแบรนด์/ผู้ผลิตเครื่องจักร</a
+    ><a href="227-manufacturers-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="227-manufacturers-3-detail.png" /><small
+        >227 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Manufacturers 3 Detail</b>แบรนด์/ผู้ผลิตเครื่องจักร Austoft (Histo</a
+    ><a href="227-manufacturers-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="227-manufacturers-4-edit.png" /><small
+        >227 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Manufacturers 4 Edit</b>แบรนด์/ผู้ผลิตเครื่องจักร Austoft (Histo</a
+    ><a
+      href="228-product_customer_references-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="228-product_customer_references-2-create.png"
+      /><small>228 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Customer References 2 Create</b>สร้างรหัสของลูกค้า</a
+    ><a
+      href="229-product_hierarchy_nodes-1-list.png"
+      data-g="List"
+      target="_blank"
+      ><img loading="lazy" src="229-product_hierarchy_nodes-1-list.png" /><small
+        >229 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Hierarchy Nodes 1 List</b>โครงสร้างสินค้า</a
+    ><a
+      href="229-product_hierarchy_nodes-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="229-product_hierarchy_nodes-2-create.png"
+      /><small>229 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Hierarchy Nodes 2 Create</b>สร้างโครงสร้างสินค้า</a
+    ><a
+      href="229-product_hierarchy_nodes-3-detail.png"
+      data-g="Detail"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="229-product_hierarchy_nodes-3-detail.png"
+      /><small>229 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Hierarchy Nodes 3 Detail</b>โครงสร้างสินค้า
+      ชิ้นส่วนระบบขับเคลื่อน แ</a
+    ><a
+      href="229-product_hierarchy_nodes-4-edit.png"
+      data-g="Edit"
+      target="_blank"
+      ><img loading="lazy" src="229-product_hierarchy_nodes-4-edit.png" /><small
+        >229 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Hierarchy Nodes 4 Edit</b>โครงสร้างสินค้า
+      ชิ้นส่วนระบบขับเคลื่อน ด</a
+    ><a
+      href="230-product_relations-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="230-product_relations-2-create.png" /><small
+        >230 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Relations 2 Create</b>สร้างสินค้าที่เกี่ยวข้อง</a
+    ><a
+      href="231-product_revisions-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="231-product_revisions-2-create.png" /><small
+        >231 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Revisions 2 Create</b>สร้างRevision</a
+    ><a
+      href="232-product_specifications-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="232-product_specifications-2-create.png"
+      /><small>232 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Specifications 2 Create</b>สร้างข้อกำหนด</a
+    ><a
+      href="232-product_specifications-3-detail.png"
+      data-g="Detail"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="232-product_specifications-3-detail.png"
+      /><small>232 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Specifications 3 Detail</b>ข้อกำหนด Packing size (source)</a
+    ><a
+      href="232-product_specifications-4-edit.png"
+      data-g="Edit"
+      target="_blank"
+      ><img loading="lazy" src="232-product_specifications-4-edit.png" /><small
+        >232 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Product Specifications 4 Edit</b>ข้อกำหนด Packing size (source)</a
+    ><a href="233-products-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="233-products-1-list.png" /><small
+        >233 · List &nbsp; / &nbsp; 1586 × 1608</small
+      ><b>Products 1 List</b>สินค้า</a
+    ><a href="233-products-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="233-products-2-create.png" /><small
+        >233 · Create &nbsp; / &nbsp; 1586 × 1453</small
+      ><b>Products 2 Create</b>สร้างสินค้า</a
+    ><a href="233-products-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="233-products-3-detail.png" /><small
+        >233 · Detail &nbsp; / &nbsp; 1586 × 2716</small
+      ><b>Products 3 Detail</b>สินค้า 1DD05011</a
+    ><a href="233-products-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="233-products-4-edit.png" /><small
+        >233 · Edit &nbsp; / &nbsp; 1586 × 1454</small
+      ><b>Products 4 Edit</b>สินค้า 1DD05011</a
+    ><a
+      href="234-dealer_product_coverage-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="234-dealer_product_coverage-2-create.png"
+      /><small>234 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Dealer Product Coverage 2 Create</b>สร้างสินค้าที่จำหน่าย</a
+    ><a href="235-dealer_networks-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="235-dealer_networks-1-list.png" /><small
+        >235 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Dealer Networks 1 List</b>OBM และเครือข่ายตัวแทน</a
+    ><a href="235-dealer_networks-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="235-dealer_networks-2-create.png" /><small
+        >235 · Create &nbsp; / &nbsp; 1586 × 1001</small
+      ><b>Dealer Networks 2 Create</b>สร้างเครือข่ายตัวแทน</a
+    ><a
+      href="236-dev_project_milestones-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="236-dev_project_milestones-2-create.png"
+      /><small>236 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Dev Project Milestones 2 Create</b>สร้างMilestone</a
+    ><a href="237-dev_projects-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="237-dev_projects-1-list.png" /><small
+        >237 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Dev Projects 1 List</b>พัฒนาลูกค้า OEM/ODM</a
+    ><a href="237-dev_projects-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="237-dev_projects-2-create.png" /><small
+        >237 · Create &nbsp; / &nbsp; 1586 × 1844</small
+      ><b>Dev Projects 2 Create</b>สร้างโครงการพัฒนา OEM/ODM</a
+    ><a
+      href="238-dev_project_requirements-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="238-dev_project_requirements-2-create.png"
+      /><small>238 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Dev Project Requirements 2 Create</b>สร้างข้อกำหนด</a
+    ><a
+      href="239-dev_project_risks-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="239-dev_project_risks-2-create.png" /><small
+        >239 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Dev Project Risks 2 Create</b>สร้างความเสี่ยง</a
+    ><a
+      href="240-dev_project_samples-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="240-dev_project_samples-2-create.png" /><small
+        >240 · Create &nbsp; / &nbsp; 1586 × 1069</small
+      ><b>Dev Project Samples 2 Create</b>สร้างตัวอย่าง</a
+    ><a href="241-approval_rules-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="241-approval_rules-1-list.png" /><small
+        >241 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Approval Rules 1 List</b>กฎการอนุมัติใบเสนอราคา</a
+    ><a href="241-approval_rules-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="241-approval_rules-2-create.png" /><small
+        >241 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Approval Rules 2 Create</b>สร้างกฎการอนุมัติ</a
+    ><a href="242-audit_log-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="242-audit_log-1-list.png" /><small
+        >242 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Audit Log 1 List</b>บันทึกการตรวจสอบ (Audit log)</a
+    ><a href="243-business_models-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="243-business_models-1-list.png" /><small
+        >243 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Business Models 1 List</b>รูปแบบธุรกิจ</a
+    ><a href="243-business_models-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="243-business_models-2-create.png" /><small
+        >243 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Business Models 2 Create</b>สร้างรูปแบบธุรกิจ</a
+    ><a href="243-business_models-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="243-business_models-3-detail.png" /><small
+        >243 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Business Models 3 Detail</b>รูปแบบธุรกิจ OEM</a
+    ><a href="243-business_models-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="243-business_models-4-edit.png" /><small
+        >243 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Business Models 4 Edit</b>รูปแบบธุรกิจ OEM</a
+    ><a
+      href="244-custom_field_definitions-1-list.png"
+      data-g="List"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="244-custom_field_definitions-1-list.png"
+      /><small>244 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Custom Field Definitions 1 List</b>ฟิลด์เพิ่มเติม</a
+    ><a
+      href="244-custom_field_definitions-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="244-custom_field_definitions-2-create.png"
+      /><small>244 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Custom Field Definitions 2 Create</b>สร้างฟิลด์เพิ่มเติม</a
+    ><a href="245-ddc_roles-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="245-ddc_roles-2-create.png" /><small
+        >245 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Ddc Roles 2 Create</b>สร้างบทบาท</a
+    ><a href="245-ddc_roles-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="245-ddc_roles-3-detail.png" /><small
+        >245 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Ddc Roles 3 Detail</b>บทบาท ผู้ดูแลข้อมูล</a
+    ><a href="245-ddc_roles-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="245-ddc_roles-4-edit.png" /><small
+        >245 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Ddc Roles 4 Edit</b>บทบาท ผู้ดูแลข้อมูล</a
+    ><a
+      href="246-document_references-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="246-document_references-2-create.png" /><small
+        >246 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Document References 2 Create</b>สร้างเอกสาร</a
+    ><a
+      href="246-document_references-3-detail.png"
+      data-g="Detail"
+      target="_blank"
+      ><img loading="lazy" src="246-document_references-3-detail.png" /><small
+        >246 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Document References 3 Detail</b>เอกสาร Agriculture</a
+    ><a href="246-document_references-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="246-document_references-4-edit.png" /><small
+        >246 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Document References 4 Edit</b>เอกสาร Agriculture</a
+    ><a href="247-master_options-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="247-master_options-1-list.png" /><small
+        >247 · List &nbsp; / &nbsp; 1586 × 1608</small
+      ><b>Master Options 1 List</b>รายการข้อมูลหลัก</a
+    ><a href="247-master_options-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="247-master_options-2-create.png" /><small
+        >247 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Master Options 2 Create</b>สร้างรายการข้อมูลหลัก</a
+    ><a href="247-master_options-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="247-master_options-3-detail.png" /><small
+        >247 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Master Options 3 Detail</b>รายการข้อมูลหลัก ลูกค้ามุ่งหวัง</a
+    ><a href="247-master_options-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="247-master_options-4-edit.png" /><small
+        >247 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Master Options 4 Edit</b>รายการข้อมูลหลัก ลูกค้ามุ่งหวัง</a
+    ><a
+      href="248-option_categories-2-create.png"
+      data-g="Create"
+      target="_blank"
+      ><img loading="lazy" src="248-option_categories-2-create.png" /><small
+        >248 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Option Categories 2 Create</b>สร้างหมวดข้อมูลหลัก</a
+    ><a
+      href="248-option_categories-3-detail.png"
+      data-g="Detail"
+      target="_blank"
+      ><img loading="lazy" src="248-option_categories-3-detail.png" /><small
+        >248 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Option Categories 3 Detail</b>หมวดข้อมูลหลัก ประเภทกิจกรรม</a
+    ><a href="248-option_categories-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="248-option_categories-4-edit.png" /><small
+        >248 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Option Categories 4 Edit</b>หมวดข้อมูลหลัก ประเภทกิจกรรม</a
+    ><a href="249-pipeline_stages-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="249-pipeline_stages-2-create.png" /><small
+        >249 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Pipeline Stages 2 Create</b>สร้างขั้นตอน</a
+    ><a href="249-pipeline_stages-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="249-pipeline_stages-3-detail.png" /><small
+        >249 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Pipeline Stages 3 Detail</b>ขั้นตอน ไม่ได้งาน</a
+    ><a href="249-pipeline_stages-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="249-pipeline_stages-4-edit.png" /><small
+        >249 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Pipeline Stages 4 Edit</b>ขั้นตอน ไม่ได้งาน</a
+    ><a href="250-pipelines-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="250-pipelines-1-list.png" /><small
+        >250 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Pipelines 1 List</b>Pipeline การขาย</a
+    ><a href="250-pipelines-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="250-pipelines-2-create.png" /><small
+        >250 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Pipelines 2 Create</b>สร้างPipeline การขาย</a
+    ><a href="250-pipelines-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="250-pipelines-3-detail.png" /><small
+        >250 · Detail &nbsp; / &nbsp; 1586 × 1011</small
+      ><b>Pipelines 3 Detail</b>Pipeline การขาย การขายทั่วไป</a
+    ><a href="250-pipelines-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="250-pipelines-4-edit.png" /><small
+        >250 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Pipelines 4 Edit</b>Pipeline การขาย การขายทั่วไป</a
+    ><a href="251-territories-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="251-territories-1-list.png" /><small
+        >251 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Territories 1 List</b>เขตการขาย</a
+    ><a href="251-territories-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="251-territories-2-create.png" /><small
+        >251 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Territories 2 Create</b>สร้างเขตการขาย</a
+    ><a href="251-territories-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="251-territories-3-detail.png" /><small
+        >251 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Territories 3 Detail</b>เขตการขาย เหนือ</a
+    ><a href="251-territories-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="251-territories-4-edit.png" /><small
+        >251 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Territories 4 Edit</b>เขตการขาย เหนือ</a
+    ><a href="252-customer_fleets-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="252-customer_fleets-1-list.png" /><small
+        >252 · List &nbsp; / &nbsp; 1586 × 2039</small
+      ><b>Customer Fleets 1 List</b>รถตัดอ้อยของลูกค้า</a
+    ><a href="252-customer_fleets-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="252-customer_fleets-3-detail.png" /><small
+        >252 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Customer Fleets 3 Detail</b>ข้อมูลรถตัดอ้อย 1) JOHN DEER ลูกค้า
+      โรงง</a
+    ><a
+      href="253-customer_purchase_history-1-list.png"
+      data-g="List"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="253-customer_purchase_history-1-list.png"
+      /><small>253 · List &nbsp; / &nbsp; 1586 × 1746</small
+      ><b>Customer Purchase History 1 List</b>ประวัติปริมาณสั่งซื้อจาก Excel</a
+    ><a
+      href="253-customer_purchase_history-3-detail.png"
+      data-g="Detail"
+      target="_blank"
+      ><img
+        loading="lazy"
+        src="253-customer_purchase_history-3-detail.png"
+      /><small>253 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Customer Purchase History 3 Detail</b>ปริมาณตามฤดูกาล 26-27 ลูกค้า
+      โรงงานนํ้าต</a
+    ><a
+      href="254-customer_requirements-1-list.png"
+      data-g="List"
+      target="_blank"
+      ><img loading="lazy" src="254-customer_requirements-1-list.png" /><small
+        >254 · List &nbsp; / &nbsp; 1586 × 1746</small
+      ><b>Customer Requirements 1 List</b>ความต้องการใบมีดลูกค้า</a
+    ><a
+      href="254-customer_requirements-3-detail.png"
+      data-g="Detail"
+      target="_blank"
+      ><img loading="lazy" src="254-customer_requirements-3-detail.png" /><small
+        >254 · Detail &nbsp; / &nbsp; 1586 × 1168</small
+      ><b>Customer Requirements 3 Detail</b>ความต้องการใบมีด Basecutter Blade
+      ลูกค้า</a
+    ><a href="255-customer_samples-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="255-customer_samples-1-list.png" /><small
+        >255 · List &nbsp; / &nbsp; 1586 × 1769</small
+      ><b>Customer Samples 1 List</b>ตัวอย่างและการทดสอบจาก Excel</a
+    ><a href="255-customer_samples-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="255-customer_samples-3-detail.png" /><small
+        >255 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Customer Samples 3 Detail</b>ข้อมูลตัวอย่าง Basecutter Blade ลูกค้า
+      โ</a
+    ><a href="256-customer_source_rows-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="256-customer_source_rows-1-list.png" /><small
+        >256 · List &nbsp; / &nbsp; 1586 × 1566</small
+      ><b>Customer Source Rows 1 List</b>ข้อมูลต้นฉบับ Excel</a
+    ><a
+      href="256-customer_source_rows-3-detail.png"
+      data-g="Detail"
+      target="_blank"
+      ><img loading="lazy" src="256-customer_source_rows-3-detail.png" /><small
+        >256 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Customer Source Rows 3 Detail</b>แถวข้อมูลต้นฉบับ</a
+    ><a href="257-deals-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="257-deals-1-list.png" /><small
+        >257 · List &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Deals 1 List</b>โอกาสการขาย Pipeline การขาย การขายทั่วไป</a
+    ><a href="257-deals-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="257-deals-2-create.png" /><small
+        >257 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Deals 2 Create</b>โอกาสการขาย Pipeline การขาย การขายทั่วไป</a
+    ><a href="258-contacts-1-list.png" data-g="List" target="_blank"
+      ><img loading="lazy" src="258-contacts-1-list.png" /><small
+        >258 · List &nbsp; / &nbsp; 1586 × 1728</small
+      ><b>Contacts 1 List</b>ผู้ติดต่อ เรียงตาม ติดต่อล่าสุด มากไปน้อ</a
+    ><a href="258-contacts-2-create.png" data-g="Create" target="_blank"
+      ><img loading="lazy" src="258-contacts-2-create.png" /><small
+        >258 · Create &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Contacts 2 Create</b>Identity He/Him She/Her They/Them ชื่อ *</a
+    ><a href="258-contacts-3-detail.png" data-g="Detail" target="_blank"
+      ><img loading="lazy" src="258-contacts-3-detail.png" /><small
+        >258 · Detail &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Contacts 3 Detail</b>ค คุณเป้ ผจก.เครื่องจักรกล ที่  โรงงานนํ</a
+    ><a href="258-contacts-4-edit.png" data-g="Edit" target="_blank"
+      ><img loading="lazy" src="258-contacts-4-edit.png" /><small
+        >258 · Edit &nbsp; / &nbsp; 1586 × 992</small
+      ><b>Contacts 4 Edit</b>ค Identity He/Him She/Her They/Them ชื่อ</a
+    >
+  </main>
+  <script>
+    function filter() {
+      let total = 0;
+      for (let a of document.links) {
+        a.hidden = !!(
+          (g.value && a.dataset.g !== g.value) ||
+          !a.textContent.toLowerCase().includes(q.value.toLowerCase().trim())
+        );
+        if (!a.hidden) total++;
+      }
+      count.textContent = total + " ภาพ";
+    }
+    q.oninput = g.onchange = filter;
+    filter();
+  </script>
+</html>

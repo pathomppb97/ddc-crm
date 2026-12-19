@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>DDC CRM | Workflow review 01</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #edf2f5;
+      color: #143249;
+      font:
+        16px/1.52 "Leelawadee UI",
+        Tahoma,
+        sans-serif;
+    }
+    nav {
+      position: sticky;
+      top: 0;
+      background: #102d43;
+      padding: 14px;
+      text-align: center;
+      z-index: 2;
+    }
+    a {
+      color: #046b70;
+    }
+    nav a {
+      color: white;
+      text-decoration: none;
+      padding: 8px 14px;
+      display: inline-block;
+    }
+    nav a:hover,
+    nav a:focus {
+      background: #146863;
+    }
+    section {
+      max-width: 1170px;
+      margin: 24px auto;
+      background: white;
+      padding: 34px 44px;
+      scroll-margin-top: 84px;
+      border-top: 5px solid #068579;
+    }
+    header {
+      font: bold 13px Arial;
+      letter-spacing: 2px;
+      color: #08776f;
+    }
+    h1 {
+      font-size: 30px;
+      line-height: 1.3;
+      margin: 12px 0;
+    }
+    p {
+      margin: 9px 0 17px;
+    }
+    b {
+      display: block;
+      font-size: 18px;
+      margin-bottom: 4px;
+    }
+    article,
+    aside,
+    footer {
+      padding: 13px 17px;
+      border-radius: 8px;
+      background: #edf4fa;
+    }
+    aside {
+      text-align: center;
+      background: #12354d;
+      color: white;
+    }
+    .split,
+    .line {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 22px;
+    }
+    .line {
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 26px;
+    }
+    .line article {
+      position: relative;
+    }
+    .line article + article:before {
+      content: "→";
+      position: absolute;
+      left: -24px;
+      top: 37%;
+      color: #067771;
+      font-size: 20px;
+    }
+    .go {
+      background: #e0f4ef;
+      color: #095751;
+    }
+    .wait,
+    footer {
+      background: #fff2db;
+      color: #784405;
+    }
+    footer {
+      margin-top: 16px;
+    }
+    .arrow {
+      text-align: center;
+      font-weight: bold;
+      color: #04756d;
+      padding: 6px;
+    }
+    small {
+      font-size: 14px;
+      color: #496477;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      text-align: left;
+    }
+    td,
+    th {
+      padding: 10px 13px;
+      border-bottom: 1px solid #ccdce4;
+      vertical-align: top;
+    }
+    th {
+      background: #14364e;
+      color: white;
+    }
+    td:first-child {
+      font-weight: bold;
+      width: 19%;
+    }
+    tr:nth-child(even) {
+      background: #f2f6fa;
+    }
+    h2 {
+      font-size: 20px;
+      margin: 17px 0 8px;
+    }
+    summary {
+      cursor: pointer;
+      color: #06645f;
+    }
+    details {
+      margin-top: 14px;
+    }
+    @media (max-width: 760px) {
+      nav {
+        position: static;
+      }
+      section {
+        padding: 20px;
+        scroll-margin-top: 0;
+      }
+      .line,
+      .split {
+        grid-template-columns: 1fr;
+      }
+      .line article + article:before {
+        content: "↓";
+        top: -28px;
+        left: 50%;
+      }
+      table {
+        font-size: 13px;
+      }
+      td,
+      th {
+        padding: 6px;
+        overflow-wrap: anywhere;
+      }
+      h1 {
+        font-size: 24px;
+      }
+    }
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+    @media print {
+      nav,
+      details {
+        display: none;
+      }
+      body {
+        background: white;
+        font-size: 14px;
+        print-color-adjust: exact;
+      }
+      section {
+        padding: 12px;
+        margin: 0;
+        break-after: page;
+      }
+      section:last-of-type {
+        break-after: auto;
+      }
+      h1 {
+        font-size: 25px;
+      }
+      b {
+        font-size: 16px;
+      }
+      td,
+      th {
+        padding: 8px;
+      }
+    }
+  </style>
+  <nav>
+    <a href="#map">01 ภาพรวม</a><a href="#sales">02 งานขาย</a
+    ><a href="#order">03 ส่งมอบ</a><a href="#queue">04 งานของฉัน</a
+    ><a href="#review">05 ทบทวน</a>
+  </nav>
+  <section id="map">
+    <header>
+      DDC SPROCKET　 /　 CRM WORKFLOW　 •　 DRAFT 01　 /　 17 DEC 2026
+    </header>
+    <h1>เริ่มจากลูกค้า แล้วเลือกตามสิ่งที่ลูกค้าต้องการ</h1>
+    <p>
+      ข้อเสนอสำหรับหารือ · ชื่อฝ่ายระบุบทบาทที่เสนอ
+      ผู้รับผิดชอบจริงและอำนาจอนุมัติรอทีมยืนยัน
+    </p>
+    <aside>
+      <b>รับเรื่องจาก LINE โทรศัพท์ หรือการเข้าพบ</b
+      >ค้นหาบริษัทและผู้ติดต่อก่อนเสมอ เพื่อดูงานค้างและป้องกันการเปิดเรื่องซ้ำ
+    </aside>
+    <div class="arrow">
+      ↓ พบลูกค้าเดิมให้เปิดประวัติ　 ·　 รายใหม่ยังไม่ทราบบริษัทให้ลง Lead
+      แล้วตรวจซ้ำก่อนแปลงเป็นลูกค้า ↓
+    </div>
+    <div class="split">
+      <article>
+        <b>A　สอบถาม / ทดลองสินค้า</b>ระบุรุ่นเครื่องจักร พาร์ท และความต้องการ
+        เลือกส่งตัวอย่างหรือเสนอราคาได้ตามกรณี
+        <div class="arrow">↓</div>
+        นัดติดตามผล → บันทึกข้อสรุป<br />ได้รับคำสั่งซื้อ → ไป B<br />ยังไม่พร้อม
+        → นัดใหม่หรือปิดพร้อมเหตุผล<br /><a href="#sales">ดูทางเลือกงานขาย ↗</a>
+      </article>
+      <article class="go">
+        <b>B　สั่งซื้อ / สั่งซ้ำ</b>ตรวจหลักฐานลูกค้า พาร์ท จำนวน หน่วย ราคา
+        และวันต้องการ เชื่อมใบเสนอราคาถ้ามี
+        <div class="arrow">↓</div>
+        ยืนยันออเดอร์ → ตรวจของ → จัดส่ง → ยืนยันรับครบรายบรรทัด<br />มีปัญหาหลังส่ง
+        → ไป C<br /><a href="#order">ดูการส่งต่องาน ↗</a>
+      </article>
+      <article class="wait">
+        <b>C　แจ้งปัญหา / เคลม</b>เปิด Service Case ผูกกับลูกค้า พาร์ท
+        และรอบส่งที่เกี่ยวข้อง แนบหลักฐานและระบุผู้ตรวจ
+        <div class="arrow">↓</div>
+        ตรวจสอบ → ตกลงวิธีแก้ → ดำเนินการ → ขอผลยืนยัน<br />ยังไม่จบ →
+        ส่งกลับผู้รับผิดชอบ<br />จบแล้ว → ปิดเคสพร้อมหลักฐาน
+      </article>
+    </div>
+    <div class="arrow">↓ ทุกเส้นทางที่ยังไม่จบ ↓</div>
+    <aside>
+      <b>งานของฉัน　 /　 My Work</b>ใครทำอะไรต่อ • ครบกำหนดเมื่อไร • รอใคร •
+      เปิดข้อมูลต้นทางได้จากงานเดียวกัน
+    </aside>
+    <footer>
+      ลูกค้าหนึ่งรายมีหลายเรื่องพร้อมกันได้ เช่น รอผลตัวอย่างพาร์ทใหม่
+      และกำลังรับสินค้าจากออเดอร์เดิม การปิดเรื่องหนึ่งไม่ปิดอีกเรื่อง
+    </footer>
+  </section>
+  <section id="sales">
+    <header>02　 /　 SALES & FOLLOW-UP　 •　 PROPOSED</header>
+    <h1>ฝ่ายขายเลือกขั้นถัดไปจากผลการคุย</h1>
+    <p>
+      ใช้บันทึกการเข้าพบเป็นประวัติ ใช้งานติดตามเป็นสิ่งที่ต้องทำต่อ
+      และใช้โอกาสขายเพื่อรวมกิจกรรมของความต้องการเดียวกัน
+    </p>
+    <div class="line">
+      <article><b>1　ค้นหาลูกค้า</b>ตรวจชื่อ เบอร์โทร และบริษัทเดิม</article>
+      <article>
+        <b>2　เลือกเรื่อง</b>เปิดเรื่องเดิมหรือเพิ่มความต้องการใหม่
+      </article>
+      <article><b>3　บันทึกผล</b>สินค้า จำนวน หน่วย ข้อสรุป และหลักฐาน</article>
+      <article class="go">
+        <b>4　ตัดสินใจ</b>ติดตามต่อ / พักถึงวันที่กำหนด / ปิดเรื่อง
+      </article>
+    </div>
+    <h2>เมื่อเลือกติดตามต่อ</h2>
+    <table>
+      <tr>
+        <th>ผลการคุย</th>
+        <th>ลำดับงานที่เสนอ</th>
+        <th>กลับมาที่ใคร เมื่อไร</th>
+      </tr>
+      <tr>
+        <td>ต้องทดลอง</td>
+        <td>ระบุพาร์ทและจำนวน → ส่งตัวอย่าง → นัดวันถามผล</td>
+        <td>Sales ติดตามตามนัด ถ้ายังทดลองอยู่ให้นัดใหม่</td>
+      </tr>
+      <tr>
+        <td>ทราบผลทดลอง</td>
+        <td>
+          ผ่าน → ถามความต้องการซื้อ · ไม่ผ่าน → เก็บเหตุผลและเลือกแก้ไขหรือปิด
+        </td>
+        <td>Sales รับผล ทีมเทคนิครับงานเมื่อมีประเด็นต้องแก้</td>
+      </tr>
+      <tr>
+        <td>ขอราคา</td>
+        <td>รับ RFQ ถ้ามี → ร่างราคา → ตรวจตามกฎอนุมัติ → ส่งลูกค้า</td>
+        <td>ผู้อนุมัติส่งกลับให้แก้ได้ ฝ่ายขายติดตามหลังส่ง</td>
+      </tr>
+      <tr>
+        <td>ลูกค้าตอบราคา</td>
+        <td>
+          ต่อรอง → ออกฉบับแก้ไข · ปฏิเสธ / หมดอายุ → ทบทวนหรือปิดพร้อมเหตุผล
+        </td>
+        <td>Sales เก็บฉบับเดิมและระบุฉบับที่ใช้อยู่</td>
+      </tr>
+      <tr>
+        <td>ยอมรับราคา</td>
+        <td>
+          ตรวจว่ามีคำสั่งซื้อจริงหรือยัง → มีหลักฐานครบจึงส่งต่อเปิดออเดอร์
+        </td>
+        <td>ถ้ายังไม่มี ให้ Sales นัดตามคำสั่งซื้อ</td>
+      </tr>
+    </table>
+    <footer>
+      ตัวอย่างผ่าน ≠ ได้ออเดอร์　•　ยอมรับราคา ≠
+      ส่งของแล้ว　•　พักงานต้องมีวันกลับมาตรวจ
+    </footer>
+  </section>
+  <section id="order">
+    <header>03　 /　 ORDER FULFILLMENT　 •　 PROPOSED</header>
+    <h1>เมื่อรับออเดอร์ ใครต้องทำอะไรต่อ</h1>
+    <aside>
+      Sales　→　ตรวจคำสั่งซื้อและรายการซ้ำ　→　บันทึกวันลูกค้าต้องการ
+      แยกจากวันที่ DDC รับปากส่ง
+    </aside>
+    <div class="arrow">↓ ผู้ดูแลสต็อกตรวจยอดจัดสรรได้ทีละพาร์ทและหน่วย ↓</div>
+    <div class="split">
+      <article class="wait">
+        <b>ยังไม่ตรวจ</b>ส่งงานตรวจยอดให้ผู้ดูแล พร้อมกำหนดตอบกลับ
+        ห้ามแทนค่าที่ยังไม่รู้ด้วยศูนย์<br />↺ กลับมาตัดสินเมื่อทราบยอด
+      </article>
+      <article class="go">
+        <b>พร้อมจัดสรร</b>ยืนยันยอดที่กันไว้ ตรวจสถานะพักงานและวันนัด
+        หากพร้อมเพียงบางส่วนให้ถามลูกค้าก่อนแยกส่ง<br />↓
+        ไปงานจัดส่งเฉพาะยอดที่พร้อม
+      </article>
+      <article>
+        <b>ของขาด</b>ระบุยอดขาด → เลือกจัดซื้อหรือประสานแผนผลิต →
+        แจ้งวันที่คาดว่าจะพร้อมให้ Sales<br />↺ เมื่อของเข้าให้ตรวจจัดสรรใหม่
+      </article>
+    </div>
+    <h2>กรณีต้องซื้อเพิ่ม</h2>
+    <div class="line">
+      <article><b>ผู้ขอซื้อ</b>ร่าง PR → ส่งอนุมัติ</article>
+      <article><b>ผู้อนุมัติ</b>อนุมัติ หรือส่งกลับแก้ร่างพร้อมเหตุผล</article>
+      <article><b>จัดซื้อ</b>ออก PO และติดตามกำหนดเข้า</article>
+      <article class="go">
+        <b>ผู้รับเข้า</b>ตรวจรับจากผู้ขาย → กลับไปจัดสรร
+      </article>
+    </div>
+    <h2>กรณีพร้อมส่งและไม่มีคำสั่งพัก</h2>
+    <div class="line">
+      <article><b>คลัง</b>ตรวจพาร์ทและยอดพร้อมส่ง</article>
+      <article><b>จัดส่ง</b>บันทึกวัน จำนวน และหลักฐานแต่ละเที่ยว</article>
+      <article><b>ผู้ติดตามการรับ</b>บันทึกวันและยอดที่ลูกค้ารับจริง</article>
+      <article class="go">
+        <b>ตรวจยอดคงเหลือ</b>รับครบทุกบรรทัดจึงปิดส่งมอบ
+      </article>
+    </div>
+    <footer>
+      ยังส่งไม่ครบ → วางรอบถัดไป　·　ส่งแล้วแต่ยังไม่รับ → ตามหลักฐาน　·　พักงาน
+      → ระบุเหตุผล ผู้ปลดพัก และวันทบทวน
+    </footer>
+  </section>
+  <section id="queue">
+    <header>04　 /　 MY WORK　 •　 EXAMPLE</header>
+    <h1>ตัวอย่างเดียวกันในมุมของแต่ละฝ่าย</h1>
+    <p>
+      สถานการณ์สมมติ · ลูกค้าสั่ง 100 ชิ้น ยอมให้แบ่งส่ง จัดสรรได้ 60 ส่งไปแล้ว
+      60 ลูกค้ายืนยันรับแล้ว 40
+    </p>
+    <div class="split">
+      <article><b>40 ชิ้น　ยังไม่ส่ง</b>100 สั่ง − 60 ส่งแล้ว</article>
+      <article class="wait">
+        <b>20 ชิ้น　ระหว่างทาง</b>60 ส่งแล้ว − 40 รับแล้ว
+      </article>
+      <article class="go">
+        <b>60 ชิ้น　ลูกค้ายังไม่ได้รับ</b>40 ยังไม่ส่ง + 20 ระหว่างทาง
+      </article>
+    </div>
+    <h2>เปิดออเดอร์เดียว เห็นงานที่เดินพร้อมกันได้</h2>
+    <table>
+      <tr>
+        <th>ผู้รับงานที่เสนอ</th>
+        <th>งานถัดไป</th>
+        <th>เมื่อใด</th>
+        <th>สิ่งที่ส่งต่อ</th>
+      </tr>
+      <tr>
+        <td>Sales</td>
+        <td>ยืนยันกำหนดส่งอีก 40 ชิ้น</td>
+        <td>เมื่อทราบกำหนดพร้อม</td>
+        <td>วันนัดลูกค้าและหลักฐาน</td>
+      </tr>
+      <tr>
+        <td>คลัง / วางแผน</td>
+        <td>หาที่มาของอีก 40 ชิ้น</td>
+        <td>ทันทีที่พบยอดขาด</td>
+        <td>วิธีเติมของและวันพร้อม</td>
+      </tr>
+      <tr>
+        <td>จัดซื้อ</td>
+        <td>ติดตาม PR / PO ถ้าต้องซื้อ</td>
+        <td>ตามกำหนดอนุมัติและรับเข้า</td>
+        <td>แจ้งคลังเมื่อรับสินค้า</td>
+      </tr>
+      <tr>
+        <td>จัดส่ง</td>
+        <td>ตามผลรับอีก 20 ชิ้นของเที่ยวแรก</td>
+        <td>ถึงกำหนดรับ</td>
+        <td>หลักฐานรับหรือเปิดปัญหา</td>
+      </tr>
+      <tr>
+        <td>หัวหน้าทีม</td>
+        <td>จัดคนรับงานที่ยังไม่มีเจ้าของ</td>
+        <td>พบงานตกค้างหรือเลยกำหนด</td>
+        <td>ชื่อผู้รับผิดชอบและวันนัด</td>
+      </tr>
+    </table>
+    <footer>
+      แยกตัวเลขในรายงานเป็นยอดสั่ง ยอดส่ง ยอดรับ และยอดออกบิลตามหลักฐาน
+      หากไม่มีข้อมูลบิลให้แสดงว่ายังไม่มีข้อมูล
+    </footer>
+  </section>
+  <section id="review">
+    <header>05　 /　 REVIEW　 •　 DRAFT 01</header>
+    <h1>สิ่งที่มีอยู่แล้ว และจุดที่ต้องตกลงก่อนออกแบบ</h1>
+    <table>
+      <tr>
+        <th>จุดทำงาน</th>
+        <th>สิ่งที่ตรวจพบในระบบปัจจุบัน</th>
+        <th>ข้อเสนอสำหรับรอบถัดไป</th>
+      </tr>
+      <tr>
+        <td>เริ่มงาน</td>
+        <td>มีหน้าลูกค้า การเข้าพบ รายการติดตาม และปฏิทินแยกกัน</td>
+        <td>เข้าจากงานของฉันหรือลูกค้า ใช้รายการเดียวแสดงในปฏิทินและประวัติ</td>
+      </tr>
+      <tr>
+        <td>ติดตาม</td>
+        <td>มีผลแบบติดตาม พัก ปิด และมีผลทดลองแยก</td>
+        <td>แสดงผู้รับงาน กำหนด และปุ่มทำขั้นถัดไปในเรื่องเดิม</td>
+      </tr>
+      <tr>
+        <td>เสนอราคา → สั่งซื้อ</td>
+        <td>ใบเสนอราคามีผลตอบรับ แต่ออเดอร์ไม่มีช่องอ้างอิงใบเสนอราคาโดยตรง</td>
+        <td>เชื่อมฉบับราคาและหลักฐานคำสั่งซื้อ ตรวจซ้ำก่อนเปิดออเดอร์</td>
+      </tr>
+      <tr>
+        <td>จัดหา</td>
+        <td>มีสถานะ PR / PO และยอดจัดสรรแยกรายการ</td>
+        <td>แยกงานรอตรวจ รอซื้อ และรอแผนผลิต ใช้ผู้รับผิดชอบตามวิธีจัดหา</td>
+      </tr>
+      <tr>
+        <td>ปิดงาน</td>
+        <td>คำนวณยอดส่งและรับแยกกัน มีทะเบียนข้อร้องเรียน</td>
+        <td>ปิดการส่งมอบเมื่อรับครบ เปิดเคสที่ยังค้างไว้แยกต่างหาก</td>
+      </tr>
+    </table>
+    <h2>สามเรื่องที่ขอให้ทีมตัดสินใจ</h2>
+    <div class="split">
+      <article>
+        <b>01　สั่งซ้ำ</b>Sales เปิดร่างได้เอง หรือส่ง Sales Admin
+        ตรวจและเปิดให้?
+      </article>
+      <article>
+        <b>02　ของขาด</b>ใครตัดสินใจซื้อหรือผลิต และใครรับปากวันส่งกับลูกค้า?
+      </article>
+      <article>
+        <b>03　รับสินค้า</b>ใครยืนยันการรับ และยอมรับหลักฐานแบบใดเมื่อแบ่งส่ง?
+      </article>
+    </div>
+    <details>
+      <summary>หลักฐานในโครงการ · เปิดจากเครื่องต้นทาง</summary>
+      <a href="playwright/CRM-20261217/index.html">137 หน้าจอ</a> ·
+      <a href="../src/ddc/domain/followUp.ts">Follow-up</a> ·
+      <a href="../src/ddc/domain/quotationWorkflow.ts">Quotation</a> ·
+      <a href="../src/ddc/domain/fulfillment.ts">Fulfillment</a> ·
+      <a href="../src/ddc/features/LeadConvertPanel.tsx">Lead</a>
+    </details>
+  </section>
+</html>

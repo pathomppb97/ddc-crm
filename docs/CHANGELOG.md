@@ -1,8 +1,16 @@
 # DDC Agriculture CRM — Enterprise Changelog
 
+## 2026-12-15 — Data quality and sales development
+
+Added filtered quality checks, manager batch assignments with review, ownership history and audited quality exports. Demand groups, seasonal evidence and recorded sales paths now use the existing calendar and customer activity history. See [usage](ddc/MODULES.md#data-quality-and-sales-development) and [acceptance checks](ddc/PHASE234_UAT.md).
+
 All notable changes to the DDC Agriculture CRM Enterprise Platform and Admin Control Plane are documented in this file.
 
 ---
+
+## 2026-12-15 — Sales follow-up and accepted quotations
+
+The existing Cloudflare CRM now links daily work, Customer 360, trial reviews and delivery follow-up. See [the sales workflow](ddc/MODULES.md#sales-follow-up-and-order-handoff) for evidence requirements and limitations. No database migration or customer reassignment runs during deployment.
 
 ## [Phase 1] - 2026-11-27 — Architecture, Database & Security Foundation
 

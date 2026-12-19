@@ -12,9 +12,33 @@ export interface FulfillmentRecord {
   data: FulfillmentOrder;
 }
 
+export type TestOrder = {
+  so: string;
+  reference: string;
+  checkedAt: string;
+  forecastId: string | null;
+  companyId: string | null;
+  customer: string | null;
+  forecast: number | null;
+  seller: string | null;
+  salesAdmin: string | null;
+  manager: string | null;
+  confirmedAt: string | null;
+  approvedAt: string | null;
+  account: string;
+  item: string;
+  qty: number;
+  unit: string;
+  receipt: string;
+  status: string;
+  lineStatus: string;
+  actual?: number;
+  sourceForecast?: number;
+};
 export interface RegisterResponse {
+  testOrders?: TestOrder[];
   records: FulfillmentRecord[];
-  permissions: { create: boolean };
+  permissions: { create: boolean; requestOnly?: boolean };
   actorId: number;
   nextAfter: string | null;
 }

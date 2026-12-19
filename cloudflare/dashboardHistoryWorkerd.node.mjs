@@ -69,13 +69,20 @@ test("historical dashboard uses distinct source rows, role intersection, current
   await request("restricted", "GET", url, null, 403);
 
   const management = await request("reviewer", "GET", url, null, 200);
-  assert.equal(management.rows.length, 172);
-  assert.equal(management.summary.openOrderCount, 25);
-  assert.equal(management.summary.openLineCount, 47);
+  assert.equal(management.rows.length, 163);
+  assert.equal(management.summary.openOrderCount, 19);
+  assert.equal(management.summary.openLineCount, 38);
+  assert.equal(management.closedOrders.length, 9);
+  assert.equal(new Set(management.closedOrders.map((r) => r.orderNo)).size, 6);
+  assert.ok(
+    management.rows.every(
+      (r) => r.kind !== "open_order" || r.date >= "2026-12-01",
+    ),
+  );
   assert.equal(management.summary.invoiceCount, 97);
   assert.equal(management.summary.creditNoteCount, 4);
   assert.equal(management.summary.netInvoicedExVat, 6_285_889.6);
-  assert.deepEqual(management.summary.openQtyByUnit, { pcs: 39_495, set: 20 });
+  assert.deepEqual(management.summary.openQtyByUnit, { pcs: 38_212 });
   assert.equal(management.asOf, "2026-11-26");
   assert.equal(management.coverage.invoices.to, "2026-10-30");
   assert.equal(
@@ -99,11 +106,11 @@ test("historical dashboard uses distinct source rows, role intersection, current
   assert.ok(management.catalog.gaps.some((gap) => gap.id === "GAP-05"));
   assert.equal(
     management.rows.filter((row) => row.sourceId === "INT-03").length,
-    45,
+    37,
   );
   assert.equal(
     management.rows.filter((row) => row.corroboratingBladesRow !== null).length,
-    30,
+    28,
   );
   assert.ok(
     management.rows.every(
@@ -120,6 +127,7 @@ test("historical dashboard uses distinct source rows, role intersection, current
   assert.equal(new Set(seller.rows.map((row) => row.customerCode)).size, 2);
   assert.ok(seller.rows.every((row) => row.linkedCompanyId === aliasId));
   const unassigned = await request("other", "GET", url, null, 200);
+  assert.deepEqual(unassigned.closedOrders, []);
   assert.equal(unassigned.rows.length, 0);
   assert.equal(unassigned.summary.openLineCount, 0);
   assert.deepEqual(unassigned.summary.periods, []);
@@ -177,7 +185,7 @@ test("historical dashboard uses distinct source rows, role intersection, current
 
   await write("companies", []);
   const archiveOnly = await request("admin", "GET", url, null, 200);
-  assert.equal(archiveOnly.rows.length, 172);
+  assert.equal(archiveOnly.rows.length, 163);
   assert.ok(
     archiveOnly.rows.every(
       (row) => row.linkedCompanyId === null && row.trackingId === null,

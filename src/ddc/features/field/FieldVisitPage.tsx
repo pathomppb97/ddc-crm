@@ -1,3 +1,4 @@
+import { validDecision, type Decision } from "../../domain/followUp";
 import {
   useContext,
   useEffect,
@@ -144,6 +145,7 @@ interface FieldVisitDraft {
   photos: DraftPhoto[];
   summary: string;
   outcome: string;
+  decision: Decision;
   followUpDate: string;
 }
 
@@ -184,6 +186,7 @@ const emptyDraft = (): FieldVisitDraft => ({
   photos: [],
   summary: "",
   outcome: "",
+  decision: "follow",
   followUpDate: "",
 });
 
@@ -576,6 +579,10 @@ const FieldVisitForm = ({
       return [
         c.name,
         c.customer_code,
+        c.custom_fields?.d365_master?.customer_account,
+        c.custom_fields?.d365_master?.invoice_account,
+        c.custom_fields?.d365_master?.original_name,
+        c.custom_fields?.d365_master?.original_code,
         c.province,
         c.city,
         c.phone_number,
@@ -1010,6 +1017,19 @@ const FieldVisitForm = ({
       return;
     }
 
+    const outcome =
+      draft.outcome.trim() ||
+      (draft.decision === "follow" ? draft.summary.trim() : "");
+    if (!validDecision(draft.decision, draft.followUpDate, outcome)) {
+      goToSection(6);
+      notify(
+        th
+          ? "ระบุผลหรือเหตุผล และเลือกวันนัดตั้งแต่วันนี้สำหรับงานที่ยังไม่ปิด"
+          : "Enter an outcome and a current or future date for open work.",
+        { type: "warning" },
+      );
+      return;
+    }
     saveInProgress.current = true;
     setSaving(true);
     setSaveError("");
@@ -1121,7 +1141,10 @@ const FieldVisitForm = ({
               checkin_accuracy_m: draft.gpsAccuracyM,
               status: "completed",
               discussion: draft.summary.trim() || null,
-              outcome: draft.outcome.trim() || null,
+              outcome,
+              ...(import.meta.env.VITE_REMOTE_WORKSPACE === "true"
+                ? { contact_decision: draft.decision }
+                : {}),
               follow_up_date: draft.followUpDate || null,
               sales_id: accountId,
             },
@@ -1281,6 +1304,9 @@ const FieldVisitForm = ({
                   draft.summary.trim() ||
                   `ติดตามผลลูกค้า ${companyName}`,
                 due_date: draft.followUpDate,
+                ...(import.meta.env.VITE_REMOTE_WORKSPACE === "true"
+                  ? { contact_decision: draft.decision }
+                  : {}),
                 status: "open",
                 sales_id: accountId,
               },
@@ -1330,7 +1356,12 @@ const FieldVisitForm = ({
     draft.partLines.length > 0 && draft.partLines.every((l) => l.quantity > 0),
     draft.capExpanded && (totalVehicles > 0 || Boolean(draft.capTotalTons)),
     draft.photos.length > 0,
-    Boolean(draft.summary.trim() || draft.outcome.trim()),
+    validDecision(
+      draft.decision,
+      draft.followUpDate,
+      draft.outcome.trim() ||
+        (draft.decision === "follow" ? draft.summary : ""),
+    ),
   ];
   const completedSteps = completed.filter(Boolean).length;
   const sections = th
@@ -3220,18 +3251,47 @@ const FieldVisitForm = ({
                 className="mt-1 h-11"
               />
             </div>
+            <label className="text-xs">
+              {th ? "ดำเนินการต่อ" : "Disposition"}
+              <select
+                className="mt-1 block h-11 w-full rounded-md border bg-background px-2"
+                value={draft.decision}
+                onChange={(e) => {
+                  const decision = e.target.value as Decision;
+                  setDraft((p) => ({
+                    ...p,
+                    decision,
+                    followUpDate: decision === "close" ? "" : p.followUpDate,
+                  }));
+                }}
+              >
+                <option value="follow">{th ? "ติดตามต่อ" : "Follow up"}</option>
+                <option value="pause">
+                  {th ? "พักและทบทวน" : "Pause for review"}
+                </option>
+                <option value="close">
+                  {th ? "ปิดพร้อมเหตุผล" : "Close with reason"}
+                </option>
+              </select>
+            </label>
             <div>
               <label
                 htmlFor="visit-follow-up"
                 className="text-xs text-muted-foreground"
               >
                 {locale === "th"
-                  ? "วันนัดติดตามครั้งถัดไป"
-                  : "Next follow-up date"}
+                  ? draft.decision === "pause"
+                    ? "วันทบทวน"
+                    : "วันนัดติดตามครั้งถัดไป"
+                  : draft.decision === "pause"
+                    ? "Review date"
+                    : "Next follow-up date"}
               </label>
               <Input
                 type="date"
                 id="visit-follow-up"
+                min={bangkokToday()}
+                disabled={draft.decision === "close"}
                 value={draft.followUpDate}
                 onChange={(e) =>
                   setDraft((p) => ({ ...p, followUpDate: e.target.value }))

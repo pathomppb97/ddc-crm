@@ -9,7 +9,7 @@ import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 const origin = "https://crm.example.test";
 const load = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-export async function fixture(t) {
+export async function fixture(t, bindings = {}, outboundService) {
   const bundle = await build({
     entryPoints: [fileURLToPath(new URL("./worker.ts", import.meta.url))],
     format: "esm",
@@ -20,6 +20,8 @@ export async function fixture(t) {
   });
   const runtime = new Miniflare(
     convertV4MiniflareOptions({
+      bindings,
+      ...(outboundService ? { outboundService } : {}),
       modules: true,
       script: bundle.outputFiles[0].text,
       rootPath: tmpdir(),
@@ -37,7 +39,18 @@ export async function fixture(t) {
   t.after(() => runtime.dispose());
   const db = await runtime.getD1Database("DB");
   const schema = await load("./schema.sql");
-  const migration = (await load("./migrations/0004_fulfillment.sql")).trim();
+  const migration =
+    (await load("./migrations/0004_fulfillment.sql")).trim() +
+    "\n\n" +
+    (await load("./migrations/0005_forecasts.sql")).trim() +
+    "\n\n" +
+    (await load("./migrations/0006_so_requests.sql")).trim() +
+    "\n\n" +
+    (await load("./migrations/0007_test_so_trace.sql")).trim() +
+    "\n\n" +
+    (await load("./migrations/0008_inventory_cache.sql")).trim() +
+    "\n\n" +
+    (await load("./migrations/0009_erp_sales_orders.sql")).trim();
   assert.ok(
     schema
       .replaceAll("\r\n", "\n")
@@ -59,6 +72,8 @@ export async function fixture(t) {
     admin: "super_admin",
     viewer: "read_only",
     restricted: "marketing",
+    salesAdmin: "sales_admin",
+    engineer: "sales_engineer",
   }).entries()) {
     const id = index + 1;
     tokens[name] = randomBytes(32).toString("hex");
@@ -102,6 +117,8 @@ export async function fixture(t) {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const text = await response.text();
+    if (expected === "inspect")
+      return { status: response.status, ...JSON.parse(text) };
     if (Array.isArray(expected)) {
       assert.ok(
         expected.includes(response.status),
@@ -112,5 +129,5 @@ export async function fixture(t) {
     assert.equal(response.status, expected, method + " " + path + ": " + text);
     return text ? JSON.parse(text) : undefined;
   };
-  return { db, request };
+  return { db, request, runtime };
 }

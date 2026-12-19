@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS crm_forecasts (id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL);

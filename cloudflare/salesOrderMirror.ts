@@ -1,0 +1,121 @@
+import { odataGet, type Entity } from "./erpOData.ts";
+import { validRef } from "./erpBridge.ts";
+import { jsonResponse } from "./http.ts";
+
+const fields = [
+  "dataAreaId",
+  "SalesOrderNumber",
+  "OrderingCustomerAccountNumber",
+  "CustomerRequisitionNumber",
+  "SalesOrderStatus",
+  "OrderCreationDateTime",
+  "RequestedReceiptDate",
+];
+export function mirrorStatement(
+  db: D1Database,
+  h: Entity,
+  requestId: string | null = null,
+) {
+  const so = String(h.SalesOrderNumber ?? ""),
+    account = String(h.OrderingCustomerAccountNumber ?? "");
+  if (
+    !validRef(so) ||
+    !validRef(account) ||
+    !h.OrderCreationDateTime ||
+    !h.SalesOrderStatus
+  )
+    throw Error("Invalid ERP header");
+  return db
+    .prepare(
+      `INSERT INTO crm_erp_sales_orders(so,account,reference,status,created_at,receipt,checked_at,request_id)
+VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(so) DO UPDATE SET account=excluded.account,reference=excluded.reference,status=excluded.status,receipt=excluded.receipt,checked_at=excluded.checked_at,request_id=coalesce(excluded.request_id,crm_erp_sales_orders.request_id)
+WHERE crm_erp_sales_orders.request_id IS NULL OR (crm_erp_sales_orders.account=excluded.account AND crm_erp_sales_orders.reference=excluded.reference AND (excluded.request_id IS NULL OR excluded.request_id=crm_erp_sales_orders.request_id))`,
+    )
+    .bind(
+      so,
+      account,
+      String(h.CustomerRequisitionNumber ?? ""),
+      String(h.SalesOrderStatus),
+      String(h.OrderCreationDateTime),
+      String(h.RequestedReceiptDate ?? ""),
+      new Date().toISOString(),
+      requestId,
+    );
+}
+export async function syncSalesOrders(
+  db: D1Database,
+  token: string,
+  signal: AbortSignal,
+) {
+  const accounts = (
+    await db
+      .prepare(
+        "SELECT DISTINCT json_extract(j.value,'$.custom_fields.d365_master.customer_account') AS id FROM crm_collections c,json_each(c.body) j WHERE c.name='companies' AND json_extract(j.value,'$.custom_fields.d365_master.environment')='production' AND json_extract(j.value,'$.custom_fields.d365_master.company')='ddc' ORDER BY id",
+      )
+      .all<{ id: string }>()
+  ).results
+    .map((x) => x.id)
+    .filter((id) => id && validRef(id));
+  const since =
+    new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10) +
+    "T00:00:00Z";
+  const headers = new Map<string, Entity>();
+  for (let i = 0; i < accounts.length; i += 15) {
+    const chunk = accounts.slice(i, i + 15);
+    const filter =
+      "dataAreaId eq 'ddc' and OrderCreationDateTime ge " +
+      since +
+      " and (" +
+      chunk
+        .map((x) => "OrderingCustomerAccountNumber eq '" + x + "'")
+        .join(" or ") +
+      ")";
+    for (let skip = 0; ; skip += 250) {
+      if (skip >= 2500) throw Error("Sales order page limit");
+      const rows = await odataGet(token, signal, {
+        set: "SalesOrderHeadersV2",
+        filter,
+        fields,
+        order: ["OrderCreationDateTime desc", "SalesOrderNumber"],
+        top: 250,
+        skip,
+      });
+      for (const row of rows) {
+        if (!chunk.includes(String(row.OrderingCustomerAccountNumber)))
+          throw Error("Unexpected account");
+        headers.set(String(row.SalesOrderNumber), row);
+      }
+      if (rows.length < 250) break;
+    }
+  }
+  const values = [...headers.values()];
+  for (let i = 0; i < values.length; i += 50)
+    await db.batch(values.slice(i, i + 50).map((h) => mirrorStatement(db, h)));
+  return { accounts: accounts.length, orders: values.length, since };
+}
+export async function listMirrored(db: D1Database, url: URL) {
+  const q = (url.searchParams.get("q") || "").trim().toUpperCase(),
+    offset = Number(url.searchParams.get("offset") ?? 0);
+  if (q.length > 100 || !Number.isSafeInteger(offset) || offset < 0)
+    return jsonResponse(400, { error: "Invalid search" });
+  const rows = await db
+    .prepare(
+      `WITH names AS (SELECT json_extract(j.value,'$.custom_fields.d365_master.customer_account') AS code,max(json_extract(j.value,'$.custom_fields.d365_master.customer_name')) AS customer FROM crm_collections c,json_each(c.body) j WHERE c.name='companies' GROUP BY code)
+SELECT s.*,n.customer,r.forecast_id,o.id AS tracking_id FROM crm_erp_sales_orders s JOIN names n ON n.code=s.account
+LEFT JOIN crm_so_requests r ON r.id=s.request_id
+LEFT JOIN crm_fulfillment_orders o ON o.id=(SELECT id FROM crm_fulfillment_orders WHERE upper(json_extract(body,'$.customerOrder.salesOrderNo'))=s.so OR order_no_key=s.so LIMIT 1)
+WHERE instr(upper(s.so||' '||s.account||' '||s.reference||' '||coalesce(n.customer,'')),?)>0 ORDER BY s.created_at DESC,s.so LIMIT 51 OFFSET ?`,
+    )
+    .bind(q, offset)
+    .all();
+  const health = await db
+    .prepare("SELECT value FROM crm_meta WHERE key='inventory_bridge_health'")
+    .first<string>("value");
+  const h = health ? JSON.parse(health) : {};
+  return jsonResponse(200, {
+    rows: rows.results.slice(0, 50),
+    more: rows.results.length > 50,
+    lastRun: h.started,
+    sync: h.salesMirror ?? null,
+  });
+}

@@ -1,5 +1,6 @@
 import { useContext, useMemo, useState } from "react";
 import { Link } from "react-router";
+import { QuoteOrderDraft } from "./QuoteOrderDraft";
 import {
   DataProviderContext,
   useCanAccess,
@@ -239,6 +240,16 @@ export const QuotationWorkflowPanel = () => {
           </span>
         </div>
 
+        {status === "accepted" &&
+          !linesError &&
+          !loadingLines &&
+          !mismatchedLines.length && (
+            <QuoteOrderDraft
+              key={record.id}
+              quote={record}
+              items={quoteLines}
+            />
+          )}
         {/* Critical Integrity Guard: Product vs RFQ Mismatch on existing lines */}
         {mismatchedLines.length > 0 && (
           <div

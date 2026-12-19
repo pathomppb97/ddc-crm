@@ -1,4 +1,5 @@
 import { handleWorkspaceMedia } from "./workspaceMedia.ts";
+import { canAccessResource } from "../src/ddc/domain/permissions.ts";
 import {
   employeeDirectory,
   evaluatePatch,
@@ -10,7 +11,19 @@ import {
 } from "./workspacePolicy.ts";
 import { DEFAULT_ROLE_KEYS } from "../src/ddc/domain/defaultPermissions.ts";
 import { ErpMcpError, type ErpDataset } from "./erpMcp.ts";
-import { readErpOData } from "./erpOData.ts";
+import {
+  readChain,
+  readDomain,
+  sources,
+  validRef,
+  type Domain,
+} from "./erpBridge.ts";
+import { odataGet, readErpOData } from "./erpOData.ts";
+import {
+  readCatalogDemand,
+  readInventory,
+  validDemandItems,
+} from "./erpDemand.ts";
 import {
   erpServiceConfigured,
   ErpServiceAuthError,
@@ -47,6 +60,12 @@ const EMPLOYEE_ROLES = new Set(
 );
 
 interface WorkerEnv extends Env {
+  SO_SANDBOX_TOKEN?: string;
+  SO_PRODUCTION_WRITE_ENABLED?: boolean;
+  SO_WRITE_CLIENT_ID?: string;
+  SO_WRITE_CLIENT_SECRET?: string;
+  SO_TEST_CLIENT_ID?: string;
+  SO_TEST_CLIENT_SECRET?: string;
   ERP_CLIENT_ID?: string;
   ERP_TENANT_ID?: string;
   ERP_CLIENT_SECRET?: string;
@@ -900,6 +919,89 @@ async function handleWorkspaceApi(
 
   const subject = subjectFor(account);
   const actor = { actorId: subject.salesId, roleKey: account.role_key };
+  if (url.pathname.startsWith("/api/crm/v1/")) {
+    const { readCrmDirectory } = await import("./crmDirectory.ts");
+    return readCrmDirectory(request, url, env.DB, subject);
+  }
+  if (url.pathname === "/api/crm/quality-export" && request.method === "POST") {
+    const body = await readJsonObject(request, 65536);
+    if (body instanceof Response) return body;
+    const { scope, ids } = body;
+    if (
+      typeof scope !== "string" ||
+      !["owners", "contacts", "tasks", "dates"].includes(scope) ||
+      !Array.isArray(ids) ||
+      ids.length < 1 ||
+      ids.length > 1000 ||
+      ids.some((id) => typeof id !== "string" || id.length > 128)
+    )
+      return jsonResponse(400, { error: "Invalid selection" });
+    const resource = ["tasks", "dates"].includes(scope)
+      ? "action_items"
+      : "companies";
+    if (
+      !mayRead(subject, resource) ||
+      !canAccessResource(subject, { resource: "reports", action: "export" }) ||
+      !canAccessResource(subject, { resource, action: "update", record: {} }) ||
+      (scope === "contacts" && !mayRead(subject, "contacts"))
+    )
+      return jsonResponse(403, { error: "Export denied" });
+    const table = await env.DB.prepare(
+      "SELECT body,revision FROM crm_collections WHERE name=?",
+    )
+      .bind(resource)
+      .first<{ body: string; revision: number }>();
+    if (!table) return jsonResponse(409, { error: "Reload data" });
+    const selected = new Set(ids);
+    const records = (
+      JSON.parse(table.body) as Record<string, unknown>[]
+    ).filter((r) => selected.has(String(r.id)));
+    if (records.length !== ids.length)
+      return jsonResponse(409, { error: "Reload selection" });
+    await prepareAuditLog(
+      env,
+      account,
+      "quality_export",
+      resource,
+      table.revision,
+      {
+        channel: "web",
+        request_id: crypto.randomUUID(),
+        scope,
+        count: records.length,
+        ids,
+      },
+    ).run();
+    return jsonResponse(200, {
+      records: records.map((r) => [
+        scope,
+        resource,
+        r.id,
+        r.customer_code ?? r.company_id ?? "",
+        r.sales_id ?? "",
+        r.due_date ?? "",
+      ]),
+    });
+  }
+  if (url.pathname === "/api/crm/owner-history" && request.method === "GET") {
+    if (
+      !canAccessResource(subject, {
+        resource: "companies",
+        action: "update",
+        record: {},
+      }) ||
+      !canAccessResource(subject, {
+        resource: "action_items",
+        action: "update",
+        record: {},
+      })
+    )
+      return jsonResponse(403, { error: "History denied" });
+    const { results } = await env.DB.prepare(
+      "SELECT actor_id,created_at,json_extract(detail_json,'$.ownership') AS changes FROM crm_audit_logs WHERE action='workspace_patch' AND json_array_length(detail_json,'$.ownership')>0 ORDER BY id DESC LIMIT 50",
+    ).all();
+    return jsonResponse(200, { results });
+  }
   if (
     url.pathname === "/api/crm/workspace/revision" &&
     request.method === "GET"
@@ -1106,6 +1208,13 @@ async function handleWorkspaceApi(
     const clientRevs = rawClientCollectionRevs as Record<string, unknown>;
     const names = entries.map(([name]) => name);
     const required = new Set(names);
+    if (names.some((n) => ["deals", "rfqs", "quotations"].includes(n)))
+      required.add("activities");
+    if (required.has("activities")) {
+      required.add("action_items");
+      required.add("customer_samples");
+      required.add("companies");
+    }
     if (
       names.some((name) =>
         [
@@ -1196,23 +1305,28 @@ async function handleWorkspaceApi(
       return jsonResponse(400, { error: "No record changes" });
     const assignments = changesForAudit.filter(
       (c) =>
-        c.table_name === "action_items" &&
-        (c.action === "INSERT" ||
-          (c.action === "UPDATE" && c.changed_fields.includes("sales_id"))),
+        (c.table_name === "action_items" && c.action === "INSERT") ||
+        (["companies", "deals", "quotations", "action_items"].includes(
+          c.table_name,
+        ) &&
+          c.action === "UPDATE" &&
+          c.changed_fields.includes("sales_id")),
     );
     if (assignments.length) {
       const { results } = await env.DB.prepare(
         "SELECT id FROM crm_accounts WHERE disabled=0",
       ).all<{ id: number }>();
       const eligible = new Set(results.map((a) => String(a.id + 1_000_000)));
-      const tasks = new Map(
-        proposed.get("action_items")?.map((t) => [String(t.id), t]),
-      );
       if (
-        assignments.some(
-          (change) =>
-            !eligible.has(String(tasks.get(change.record_id)?.sales_id)),
-        )
+        assignments.some((change) => {
+          const id = proposed
+            .get(change.table_name)
+            ?.find((r) => String(r.id) === change.record_id)?.sales_id;
+          return (
+            (change.table_name === "action_items" || id != null) &&
+            !eligible.has(String(id))
+          );
+        })
       )
         return jsonResponse(422, {
           error: "กรุณาเลือกบัญชีพนักงานที่ยังใช้งานอยู่",
@@ -1255,7 +1369,28 @@ async function handleWorkspaceApi(
         "workspace_patch",
         names.join(","),
         nextRevision,
-        { collections: names, changes: changesForAudit },
+        {
+          collections: names,
+          changes: changesForAudit,
+          ownership: assignments
+            .filter(
+              (c) =>
+                c.action === "UPDATE" &&
+                ["companies", "action_items"].includes(c.table_name),
+            )
+            .map((c) => ({
+              resource: c.table_name,
+              id: c.record_id,
+              from:
+                stored
+                  .get(c.table_name)
+                  ?.find((r) => String(r.id) === c.record_id)?.sales_id ?? null,
+              to:
+                proposed
+                  .get(c.table_name)
+                  ?.find((r) => String(r.id) === c.record_id)?.sales_id ?? null,
+            })),
+        },
       ),
     );
     try {
@@ -1291,6 +1426,11 @@ async function handleWorkspaceApi(
     const [
       metadata,
       workspace,
+      erpSalesOrders,
+      soOrigins,
+      testSoTrace,
+      soRequests,
+      forecasts,
       fulfillmentOrders,
       fulfillmentHistory,
       mediaManifest,
@@ -1299,6 +1439,11 @@ async function handleWorkspaceApi(
       env.DB.prepare(
         "SELECT name, body, revision FROM crm_collections ORDER BY name",
       ),
+      env.DB.prepare("SELECT * FROM crm_erp_sales_orders ORDER BY so"),
+      env.DB.prepare("SELECT * FROM crm_so_origins ORDER BY forecast_id"),
+      env.DB.prepare("SELECT * FROM crm_test_so_trace ORDER BY so"),
+      env.DB.prepare("SELECT * FROM crm_so_requests ORDER BY id"),
+      env.DB.prepare("SELECT * FROM crm_forecasts ORDER BY id"),
       env.DB.prepare("SELECT * FROM crm_fulfillment_orders ORDER BY id"),
       env.DB.prepare(
         "SELECT * FROM crm_fulfillment_history ORDER BY order_id, revision",
@@ -1331,6 +1476,11 @@ async function handleWorkspaceApi(
         sourceVersion: meta.get("source_version") ?? null,
         collections,
         collectionRevisions,
+        erpSalesOrders: erpSalesOrders.results,
+        soOrigins: soOrigins.results,
+        testSoTrace: testSoTrace.results,
+        soRequests: soRequests.results,
+        forecasts: forecasts.results,
         fulfillmentOrders: fulfillmentOrders.results,
         fulfillmentHistory: fulfillmentHistory.results,
         mediaManifest: mediaManifest.results,
@@ -1427,7 +1577,14 @@ async function handleErpApi(
     });
   }
   const action = url.pathname.slice("/api/erp/".length);
-  if (request.method !== "GET" || (action !== "status" && action !== "read")) {
+  if (
+    request.method !== "GET" ||
+    (action !== "status" &&
+      action !== "read" &&
+      action !== "bridge" &&
+      action !== "inventory" &&
+      action !== "demand")
+  ) {
     return jsonResponse(404, { error: "Unknown ERP operation" });
   }
   const grants =
@@ -1440,11 +1597,73 @@ async function handleErpApi(
       error: "บทบาท CRM ของคุณยังไม่มีสิทธิ์อ่าน ERP",
     });
   }
+  if (action === "bridge") {
+    const domain = url.searchParams.get("domain") ?? "";
+    const ref = (url.searchParams.get("ref") ?? "").trim();
+    if (domain === "health") {
+      if (account.role_key !== "super_admin")
+        return jsonResponse(403, { error: "Admin only" });
+      const health = await env.DB.prepare(
+        "SELECT value FROM crm_meta WHERE key='inventory_bridge_health'",
+      ).first<string>("value");
+      return jsonResponse(200, { health: health ? JSON.parse(health) : null });
+    }
+    if (
+      (!Object.hasOwn(sources, domain) && domain !== "chain") ||
+      !validRef(ref)
+    )
+      return jsonResponse(400, { error: "Check dataset and reference" });
+    const required =
+      domain === "chain"
+        ? ["sales_orders", "products", "customers", "erp_documents"]
+        : [sources[domain as Domain][3]];
+    if (grants && required.some((r) => !grants.has(r)))
+      return jsonResponse(403, { error: "CRM read permission required" });
+    const signal = AbortSignal.any([
+      request.signal,
+      AbortSignal.timeout(45000),
+    ]);
+    try {
+      const token = await getErpServiceToken(env, ctx);
+      const data =
+        domain === "chain"
+          ? await readChain(token, ref, signal)
+          : {
+              result: {
+                [domain]: await readDomain(
+                  token,
+                  signal,
+                  domain as Domain,
+                  ref,
+                ),
+              },
+              errors: {},
+            };
+      if (domain === "chain" && data.errors.so)
+        return jsonResponse(502, { error: "D365: " + data.errors.so });
+      return jsonResponse(200, {
+        company: "ddc",
+        environment: "production",
+        readAt: new Date().toISOString(),
+        ...data,
+      });
+    } catch (e) {
+      return jsonResponse(e instanceof ErpMcpError ? e.status : 502, {
+        error:
+          e instanceof ErpMcpError || e instanceof ErpServiceAuthError
+            ? e.code
+            : "D365 unavailable",
+      });
+    }
+  }
   if (action === "status") {
     return jsonResponse(200, {
       configured: erpServiceConfigured(env),
       mode: "application",
     });
+  }
+  if (action === "demand" || action === "inventory") {
+    return handleErpDemand(request, env, grants, ctx);
   }
   const domain = url.searchParams.get("domain");
   if (domain !== "products" && domain !== "customers" && domain !== "stock") {
@@ -1515,7 +1734,235 @@ async function handleErpApi(
   }
 }
 
+async function catalogItemNumbers(env: WorkerEnv): Promise<string[]> {
+  const row = await env.DB.prepare(
+    "SELECT body FROM crm_collections WHERE name = 'products'",
+  ).first<{ body: string }>();
+  const products = row ? (JSON.parse(row.body) as unknown) : [];
+  return validDemandItems(
+    Array.isArray(products)
+      ? products.map((p) =>
+          typeof p === "object" && p !== null
+            ? (p as Record<string, unknown>).part_number
+            : undefined,
+        )
+      : [],
+  );
+}
+
+// Open demand and on-hand stock from ERP for every CRM catalog item number.
+async function handleErpDemand(
+  request: Request,
+  env: WorkerEnv,
+  grants: Set<string> | null,
+  ctx: ExecutionContext,
+): Promise<Response> {
+  if (grants && !(grants.has("products") && grants.has("erp_documents"))) {
+    return jsonResponse(403, {
+      code: "crm_erp_read_denied",
+      error: "บทบาท CRM ของคุณยังไม่มีสิทธิ์อ่านยอดสินค้าจาก ERP",
+    });
+  }
+  const url = new URL(request.url);
+  const inventory = url.pathname === "/api/erp/inventory";
+  const codes = [...new Set((url.searchParams.get("items") ?? "").split(","))];
+  const items = inventory
+    ? validDemandItems(codes)
+    : await catalogItemNumbers(env);
+  if (inventory && (!items.length || items.length !== codes.length))
+    return jsonResponse(400, {
+      error: "Expected 1–100 valid D365 item numbers.",
+    });
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]);
+  const read = async (token: string) =>
+    inventory
+      ? readInventory(token, items, signal)
+      : readCatalogDemand(token, items, signal);
+  try {
+    let token = await getErpServiceToken(env, ctx);
+    let rows: Awaited<ReturnType<typeof read>>;
+    try {
+      rows = await read(token);
+    } catch (error) {
+      if (!(error instanceof ErpMcpError) || error.status !== 401) throw error;
+      invalidateErpServiceToken(env, token);
+      token = await getErpServiceToken(env, ctx);
+      rows = await read(token);
+    }
+    console.log(
+      JSON.stringify({
+        event: inventory ? "erp_inventory_read" : "erp_demand_read",
+        status: 200,
+        items: rows.length,
+      }),
+    );
+    const readAt = new Date().toISOString();
+    if (inventory)
+      ctx.waitUntil(
+        env.DB.prepare(
+          "INSERT INTO crm_inventory_cache(item,read_at,payload) SELECT json_extract(value,'$.itemNumber'),?,value FROM json_each(?) WHERE 1 ON CONFLICT(item) DO UPDATE SET read_at=excluded.read_at,payload=excluded.payload WHERE excluded.read_at>crm_inventory_cache.read_at",
+        )
+          .bind(readAt, JSON.stringify(rows))
+          .run()
+          .catch(() => console.warn("inventory_cache_write_failed")),
+      );
+    return jsonResponse(200, { company: "ddc", readAt, rows });
+  } catch (error) {
+    if (inventory && !request.signal.aborted) {
+      const cached = await env.DB.prepare(
+        "SELECT read_at,payload FROM crm_inventory_cache WHERE item IN (SELECT value FROM json_each(?)) AND read_at>=? ORDER BY read_at",
+      )
+        .bind(
+          JSON.stringify(items),
+          new Date(Date.now() - 86400000).toISOString(),
+        )
+        .all<{ read_at: string; payload: string }>();
+      if (cached.results.length) {
+        const sourceError =
+          error instanceof ErpMcpError || error instanceof ErpServiceAuthError
+            ? error.code
+            : "erp_unavailable";
+        console.warn(
+          JSON.stringify({ event: "inventory_snapshot", sourceError }),
+        );
+        return jsonResponse(200, {
+          company: "ddc",
+          snapshot: true,
+          sourceError,
+          readAt: cached.results[0].read_at,
+          rows: cached.results.map((r) => JSON.parse(r.payload)),
+        });
+      }
+    }
+    if (error instanceof ErpMcpError || error instanceof ErpServiceAuthError) {
+      console.warn(
+        JSON.stringify({
+          event: inventory ? "erp_inventory_read" : "erp_demand_read",
+          status: error.status,
+          code: error.code,
+        }),
+      );
+      return jsonResponse(error.status === 401 ? 403 : error.status, {
+        code: error.code,
+        error: error.message,
+      });
+    }
+    return jsonResponse(502, {
+      error: "ERP did not complete the read request",
+    });
+  }
+}
+
 export default {
+  async scheduled(
+    _event: ScheduledController,
+    env: WorkerEnv,
+    ctx: ExecutionContext,
+  ) {
+    if (!Object.is(env.ERP_READ_ENABLED, true)) return;
+    const started = new Date().toISOString();
+    const status: Record<string, unknown> = { started };
+    try {
+      const token = await getErpServiceToken(env, ctx);
+      status.auth = 200;
+      try {
+        const { syncSalesOrders } = await import("./salesOrderMirror.ts");
+        status.salesMirror = await syncSalesOrders(
+          env.DB,
+          token,
+          AbortSignal.timeout(65000),
+        );
+      } catch {
+        status.salesMirror = { error: "sync_failed" };
+      }
+
+      const signal = AbortSignal.timeout(40000);
+      const probe = async (domain: Domain) => {
+        const [set, key] = sources[domain],
+          companyField = domain === "pr" ? "BuyingLegalEntityId" : "dataAreaId";
+        try {
+          const data = await odataGet(token, signal, {
+            set,
+            companyField,
+            filter: companyField + " eq 'ddc'",
+            fields: [companyField, key],
+            top: 1,
+            skip: 0,
+          });
+          return [domain, data.length ? "ok" : "empty"];
+        } catch (e) {
+          return [domain, e instanceof ErpMcpError ? e.status : "error"];
+        }
+      };
+      const previous = await env.DB.prepare(
+        "SELECT value FROM crm_meta WHERE key='inventory_bridge_health'",
+      ).first<string>("value");
+      const prior = previous ? JSON.parse(previous) : null;
+      if (
+        !prior?.checked ||
+        Date.now() - Date.parse(prior.checked) >= 3600000
+      ) {
+        status.datasets = Object.fromEntries(
+          await Promise.all((Object.keys(sources) as Domain[]).map(probe)),
+        );
+        status.checked = started;
+        if ((status.datasets as Record<string, unknown>).so === "ok") {
+          const example = await env.DB.prepare(
+            "SELECT json_extract(body,'$.customerOrder.salesOrderNo') so FROM crm_fulfillment_orders WHERE json_extract(body,'$.customerOrder.salesOrderNo') GLOB 'SSO[0-9]*' ORDER BY json_array_length(body,'$.shipments') DESC LIMIT 1",
+          ).first<string>("so");
+          if (example && validRef(example)) {
+            const proof = await readChain(token, example, signal);
+            status.proof = {
+              counts: Object.fromEntries(
+                Object.entries(proof.result).map(([k, v]) => [k, v.length]),
+              ),
+              errors: proof.errors,
+            };
+          }
+        }
+      } else {
+        status.datasets = prior.datasets;
+        status.checked = prior.checked;
+        status.proof = prior.proof;
+      }
+
+      const keys = await env.DB.prepare(
+        "SELECT item FROM crm_inventory_cache ORDER BY item LIMIT 100",
+      ).all<{ item: string }>();
+      const codes = validDemandItems([
+        ...keys.results.map((x) => x.item),
+        ...(await catalogItemNumbers(env)),
+      ]);
+      if (!codes.length) throw Error("empty");
+      const rows = await readInventory(
+        token,
+        codes,
+        AbortSignal.timeout(45000),
+      );
+      status.inventory = 200;
+      status.count = rows.length;
+      status.withStock = rows.filter((x) => x.stock != null).length;
+      await env.DB.prepare(
+        "INSERT INTO crm_inventory_cache(item,read_at,payload) SELECT json_extract(value,'$.itemNumber'),?,value FROM json_each(?) WHERE 1 ON CONFLICT(item) DO UPDATE SET read_at=excluded.read_at,payload=excluded.payload WHERE excluded.read_at>crm_inventory_cache.read_at",
+      )
+        .bind(started, JSON.stringify(rows))
+        .run();
+    } catch (e) {
+      status.failure =
+        e instanceof ErpMcpError || e instanceof ErpServiceAuthError
+          ? e.code
+          : "read_failed";
+      status.status =
+        e instanceof ErpMcpError || e instanceof ErpServiceAuthError
+          ? e.status
+          : 502;
+    }
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO crm_meta(key,value) VALUES('inventory_bridge_health',?)",
+    )
+      .bind(JSON.stringify({ ...status, finished: new Date().toISOString() }))
+      .run();
+  },
   async fetch(
     request: Request,
     env: WorkerEnv,
@@ -1567,7 +2014,28 @@ export default {
         url.pathname === "/api/crm/fulfillment" ||
         url.pathname.startsWith("/api/crm/fulfillment/")
       ) {
-        return await handleFulfillmentApi(request, url, env.DB, account);
+        return await handleFulfillmentApi(
+          request,
+          url,
+          env.DB,
+          account,
+          url.origin === "https://crm.example.test"
+            ? env.SO_SANDBOX_TOKEN
+            : undefined,
+          {
+            client: env.SO_TEST_CLIENT_ID,
+            secret: env.SO_TEST_CLIENT_SECRET,
+            production:
+              env.SO_PRODUCTION_WRITE_ENABLED === true &&
+              env.SO_WRITE_CLIENT_ID &&
+              env.SO_WRITE_CLIENT_SECRET
+                ? {
+                    client: env.SO_WRITE_CLIENT_ID,
+                    secret: env.SO_WRITE_CLIENT_SECRET,
+                  }
+                : undefined,
+          },
+        );
       }
 
       if (url.pathname.startsWith("/api/crm/")) {

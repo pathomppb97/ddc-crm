@@ -69,7 +69,7 @@ it("ranks LINE products by quantity within a unit and links each contributing or
   const screen = await render(chart(orders));
   await expect.element(screen.getByRole("combobox")).toHaveValue("line");
   await expect
-    .element(screen.getByRole("button", { name: "100 blades" }))
+    .element(screen.getByRole("button", { name: "Blades 100 blades" }))
     .toHaveAttribute("aria-pressed", "true");
   await screen.getByText("ใบมีด A").click();
   for (const order of orders) {
@@ -80,19 +80,50 @@ it("ranks LINE products by quantity within a unit and links each contributing or
       .toHaveAttribute("href", "#/fulfillment?order=" + order.id);
   }
   await expect.element(screen.getByText(/40 blades · On hold/)).toBeVisible();
-  await screen.getByRole("button", { name: "2 sets" }).click();
+  await screen.getByRole("button", { name: /Unclassified/ }).click();
+  await screen.getByRole("button", { name: "2 sets", exact: true }).click();
   await expect.element(screen.getByText("ใบมีด A")).not.toBeInTheDocument();
   await screen.getByText("Adapter").click();
   await expect
     .element(screen.getByRole("link", { name: /Customer b/ }))
     .toBeVisible();
-  await screen.getByRole("button", { name: "9 pcs" }).click();
+  await screen.getByRole("button", { name: "9 pcs", exact: true }).click();
   await screen.getByText("Adapter").click();
   await expect
     .element(screen.getByRole("link", { name: /Customer a/ }))
     .toBeVisible();
 });
 
+it("splits blade families and preserves separate safety units", async () => {
+  const lines = [
+    "ใบมีดตัดโคนอ้อย 5",
+    "ใบมีดสับท่อน JD",
+    "Safety CASE",
+    "Safety JD",
+    "1DD02646",
+  ].map((partNumber, i) => ({
+    ...orders[0].lines[0],
+    id: String(i),
+    partNumber,
+    orderedQty: [6850, 1132, 20, 86, 7][i],
+    unit: i === 3 ? "set" : "pcs",
+    ...(i === 4 ? { masterKind: "sprocket" as const } : {}),
+  }));
+  const screen = await render(chart([{ ...orders[0], lines }]));
+  await expect
+    .element(screen.getByRole("button", { name: /Blades.*7,982 blades/ }))
+    .toBeVisible();
+  await screen.getByRole("button", { name: /Chopper blades.*1,132/ }).click();
+  await expect
+    .element(screen.getByText("ใบมีดตัดโคนอ้อย 5"))
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByText("ใบมีดสับท่อน JD")).toBeVisible();
+  await screen.getByRole("button", { name: /Safety.*20 pcs.*86 sets/ }).click();
+  await screen.getByRole("button", { name: "86 sets", exact: true }).click();
+  await expect.element(screen.getByText("Safety JD")).toBeVisible();
+  await screen.getByRole("button", { name: /Sprockets.*7 pcs/ }).click();
+  await expect.element(screen.getByText("1DD02646")).toBeVisible();
+});
 it("retains existing sources and distinguishes filtered LINE records from inaccessible data", async () => {
   const screen = await render(chart([]));
   await expect.element(screen.getByRole("combobox")).toHaveValue("visits");
@@ -129,7 +160,7 @@ it("includes every ordered product in the totals and expands beyond the top eigh
   }));
   const screen = await render(chart([{ ...orders[0], lines }]));
   await expect
-    .element(screen.getByRole("button", { name: "45 pcs" }))
+    .element(screen.getByRole("button", { name: "Unclassified 45 pcs" }))
     .toBeVisible();
   await expect.element(screen.getByText("Part 9")).toBeVisible();
   await expect.element(screen.getByText("Part 1")).not.toBeInTheDocument();

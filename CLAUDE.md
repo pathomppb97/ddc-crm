@@ -1,3 +1,5 @@
+**MANDATORY — every agent, every task, including resumed or interrupted work.** Read [Agent.MD](../Agent.MD) first, then [workspace rules](../AGENTS.md), [AGENT_LOG.md](../AGENT_LOG.md) in full and [CRM rules](../ddc-crm/AGENTS.md) before working. Check for conflicting locks and claim your own before edits, builds or deployments. Before ending, update affected current status and prepend your own handoff in Agent.MD, record exact changes and observed checks in AGENT_LOG.md, then release only your lock. Include partial, failed and blocked outcomes; never record secrets. Do not create a second handoff.
+
 @AGENTS.md
 
 # Agent Workflow

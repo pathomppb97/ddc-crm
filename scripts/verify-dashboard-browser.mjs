@@ -21,8 +21,8 @@ export async function verifyDashboardBrowser(page, base) {
   const history = await historyApi.json();
   const overview = await overviewApi.json();
   assert.equal(history.asOf, "2026-11-26");
-  assert.equal(history.summary.openOrderCount, 25);
-  assert.equal(history.summary.openLineCount, 47);
+  assert.equal(history.summary.openOrderCount, 19);
+  assert.equal(history.summary.openLineCount, 38);
   assert.equal(
     history.summary.invoiceLineCount + history.summary.creditLineCount,
     125,
@@ -52,16 +52,22 @@ export async function verifyDashboardBrowser(page, base) {
     exact: true,
   });
   await ledger.getByText("6,285,889.60 ฿", { exact: true }).waitFor();
-  await ledger.getByText("2,482,247.82 ฿", { exact: true }).waitFor();
-  await ledger.getByText("2,376,011.85 ฿", { exact: true }).waitFor();
+  await ledger.getByText("2,462,362.27 ฿", { exact: true }).waitFor();
+  await ledger.getByText("2,065,041.64 ฿", { exact: true }).waitFor();
+  await ledger.getByText(/ปิดงานถึง 30 พ.ย. 2569/).click();
+  await ledger
+    .getByText(/SSO2611578/)
+    .first()
+    .waitFor();
+  await ledger.getByText(/ปิดงานถึง 30 พ.ย. 2569/).click();
   const openMetric = ledger
     .locator("dt")
-    .filter({ hasText: "ออเดอร์ค้าง ณ วันตัดข้อมูล" });
-  assert.equal(await openMetric.locator("+dd").innerText(), "25");
-  assert.match(await openMetric.locator("~dd").last().innerText(), /47 บรรทัด/);
+    .filter({ hasText: "ออเดอร์ค้างหลังปิดงาน" });
+  assert.equal(await openMetric.locator("+dd").innerText(), "19");
+  assert.match(await openMetric.locator("~dd").last().innerText(), /38 บรรทัด/);
   await ledger.getByText(/ดูยอดรายเดือนและตรวจรายการต้นทาง/).click();
   await ledger
-    .getByText("รายการที่ตรงกับตัวกรอง 172 / 172", { exact: true })
+    .getByText("รายการที่ตรงกับตัวกรอง 163 / 163", { exact: true })
     .waitFor();
   const unmatched = history.rows.filter((row) => !row.linkedCompanyId).length;
   if (unmatched) {
@@ -70,7 +76,7 @@ export async function verifyDashboardBrowser(page, base) {
     });
     await missingCustomer.check();
     await ledger
-      .getByText(`รายการที่ตรงกับตัวกรอง ${unmatched} / 172`, { exact: true })
+      .getByText(`รายการที่ตรงกับตัวกรอง ${unmatched} / 163`, { exact: true })
       .waitFor();
     await missingCustomer.uncheck();
   }
@@ -82,7 +88,7 @@ export async function verifyDashboardBrowser(page, base) {
     .getByRole("combobox", { name: /ประเภทเอกสาร/ })
     .selectOption("open_order");
   await ledger
-    .getByText("รายการที่ตรงกับตัวกรอง 47 / 172", { exact: true })
+    .getByText("รายการที่ตรงกับตัวกรอง 38 / 163", { exact: true })
     .waitFor();
   const order = history.rows.find(
     (r) => r.kind === "open_order" && r.linkedCompanyId && !r.trackingId,
@@ -101,7 +107,7 @@ export async function verifyDashboardBrowser(page, base) {
     .getByRole("textbox", { name: /ค้นหาเลขเอกสาร/ })
     .fill(order.orderNo);
   await ledger
-    .getByText(`รายการที่ตรงกับตัวกรอง ${lines.length} / 172`, { exact: true })
+    .getByText(`รายการที่ตรงกับตัวกรอง ${lines.length} / 163`, { exact: true })
     .waitFor();
   const csv = rows.first().getByRole("link", { name: /CSV/ });
   const sourceResponse = await page.request.get(
@@ -169,6 +175,6 @@ export async function verifyDashboardBrowser(page, base) {
     "Desktop dashboard content overflows horizontally",
   );
   process.stdout.write(
-    "PASS: source dashboard 25 open orders / 47 lines, 125 invoice and credit lines, net THB 6,285,889.60, CSV readback, paged and searched source rows, linked unsaved draft with dates and stock unknown, live average 7 days\n",
+    "PASS: source dashboard 19 open orders / 38 lines, 125 invoice and credit lines, net THB 6,285,889.60, CSV readback, paged and searched source rows, linked unsaved draft with dates and stock unknown, live average 7 days\n",
   );
 }

@@ -64,6 +64,8 @@ const roleLabels: Record<string, [string, string]> = {
   executive_viewer: ["ผู้บริหารดูรายงาน", "Executive Viewer"],
   management: ["ผู้บริหาร", "Management"],
   sales_manager: ["ผู้จัดการฝ่ายขาย", "Sales Manager"],
+  sales_admin: ["แอดมินฝ่ายขาย", "Sales Admin"],
+  sales_engineer: ["วิศวกรฝ่ายขาย", "Sales Engineer"],
   sales_rep: ["พนักงานขาย", "Sales Representative"],
   marketing: ["การตลาด", "Marketing"],
   engineering: ["วิศวกรรม", "Engineering"],
@@ -93,6 +95,10 @@ function AccountSettings() {
   const [search, setSearch] = useState("");
   const [params, setParams] = useSearchParams();
   const requestedRole = params.get("role") ?? "";
+  const demoPreset = params.get("demo") === "sales_admin";
+  const [createdDemo, setCreatedDemo] = useState("");
+  const [showDemo, setShowDemo] = useState(false);
+
   const roleFilter = DEFAULT_ROLE_KEYS.includes(requestedRole)
     ? requestedRole
     : "";
@@ -412,6 +418,14 @@ function AccountSettings() {
         t(`สร้างบัญชี ${username} แล้ว`, `Created account ${username}.`),
       )
     ) {
+      if (
+        demoPreset &&
+        username === "demo.salesadmin" &&
+        values.get("roleKey") === "sales_admin"
+      ) {
+        setCreatedDemo(String(values.get("password")));
+        setShowDemo(false);
+      }
       form.reset();
       setSearch("");
       setFilter("all");
@@ -711,12 +725,19 @@ function AccountSettings() {
               </Link>
             )}
           </div>
-          <form onSubmit={createAccount}>
+          <form key={String(demoPreset)} onSubmit={createAccount}>
+            {demoPreset && (
+              <p className="aa-note">
+                Demo · Sales Admin — ตรวจยอดและวันที่รับสินค้า ไม่สามารถอนุมัติ
+                SO
+              </p>
+            )}
             <div className="aa-fields aa-create">
               <label>
                 {t("รหัสพนักงาน / ชื่อผู้ใช้", "Employee ID / Username")}
                 <Input
                   name="username"
+                  defaultValue={demoPreset ? "demo.salesadmin" : ""}
                   autoComplete="off"
                   autoCapitalize="none"
                   spellCheck={false}
@@ -739,7 +760,10 @@ function AccountSettings() {
               </label>
               <label>
                 {t("ระดับสิทธิ์", "Role")}
-                <select name="roleKey" defaultValue="read_only">
+                <select
+                  name="roleKey"
+                  defaultValue={demoPreset ? "sales_admin" : "read_only"}
+                >
                   {roleOptions}
                 </select>
               </label>
@@ -755,6 +779,41 @@ function AccountSettings() {
               )}
             </p>
             {feedback("users")}
+            {createdDemo && (
+              <div className="space-y-2 rounded-lg border bg-muted p-3">
+                <strong>demo.salesadmin · Sales Admin</strong>
+                <p>
+                  {t(
+                    "รหัสเริ่มต้นจะแสดงได้เฉพาะหน้านี้ก่อนรีเฟรช โปรดเปลี่ยนหลังเข้าครั้งแรก",
+                    "Available until refresh. Change on first login.",
+                  )}
+                </p>
+                <input
+                  className="rounded border bg-background p-2 font-mono"
+                  type={showDemo ? "text" : "password"}
+                  readOnly
+                  value={createdDemo}
+                  aria-label="Demo initial password"
+                  autoComplete="off"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowDemo(!showDemo)}
+                >
+                  {showDemo
+                    ? t("ซ่อน", "Hide")
+                    : t("ดูรหัสเริ่มต้น", "Reveal initial password")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCreatedDemo("")}
+                >
+                  {t("ปิดและล้าง", "Dismiss")}
+                </Button>
+              </div>
+            )}
           </form>
           <div className="aa-tools">
             <div className="aa-search">

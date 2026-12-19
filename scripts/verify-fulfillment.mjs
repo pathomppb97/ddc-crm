@@ -18,6 +18,7 @@ const assets = path.resolve(
   process.env.DDC_FULFILLMENT_ASSETS || "dist-cloudflare",
 );
 const operationsOnly = process.env.DDC_OPERATIONS_TEST === "1";
+const queueOnly = process.env.DDC_QUEUE_TEST === "1";
 const catalogOnly = process.env.DDC_CATALOG_TEST === "1";
 const mime = {
   ".html": "text/html",
@@ -81,7 +82,12 @@ const createRuntime = () =>
 
 // The reference views and the operational workflow each need an empty register.
 await runSuite(true);
-if (!catalogOnly && !operationsOnly && process.env.DDC_FULFILLMENT_ONLY !== "1")
+if (
+  !queueOnly &&
+  !catalogOnly &&
+  !operationsOnly &&
+  process.env.DDC_FULFILLMENT_ONLY !== "1"
+)
   await runSuite(false);
 
 async function runSuite(viewsOnly) {
@@ -139,6 +145,12 @@ async function exercisePages(runtime, browser, viewsOnly) {
   }
   const btn = (p, name) => p.getByRole("button", { name, exact: true });
   const label = (p, name) => p.getByLabel(name, { exact: true });
+  if (queueOnly) {
+    const { verifyQueue } = await import("./verify-queue.mjs");
+    await verifyQueue({ signIn, base, db });
+    assert.deepEqual(failures, []);
+    return;
+  }
   if (catalogOnly) {
     const { verifyCatalogMedia } = await import("./verify-catalog-media.mjs");
     await verifyCatalogMedia({ signIn, base, db, repo });

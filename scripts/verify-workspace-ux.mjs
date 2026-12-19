@@ -17,7 +17,7 @@ export async function verifyWorkspaceUx(page, reader, base, output) {
     );
     if (!route) {
       await page.locator(".ddc-kpi-tile").first().waitFor();
-      await page.locator(".sales-work-link").first().waitFor();
+      await page.locator("#dashboard-monthly-sales").first().waitFor();
     } else if (route === "companies" || route === "products") {
       await page
         .locator(".ddc-resource-list tbody tr")

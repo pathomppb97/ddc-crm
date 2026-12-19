@@ -1,5 +1,12 @@
 import { useTranslate } from "ra-core";
-import { l, field, option, ref, businessModel } from "../resources/helpers";
+import {
+  l,
+  field,
+  option,
+  ref,
+  businessModel,
+  trialSource,
+} from "../resources/helpers";
 import type { ResourceDef } from "../resources/schema";
 import { ChildSections } from "../ui/ChildSection";
 import { FieldInput } from "../ui/FieldInput";
@@ -29,6 +36,7 @@ export const DEAL_DDC_FIELDS = [
   ),
   field("quantity_uom", "หน่วยของปริมาณ", "Quantity unit"),
   businessModel(),
+  ...trialSource(),
   field("follow_up_date", "วันติดตาม", "Follow-up date", "date"),
   option("loss_reason_id", "เหตุผลที่ไม่ได้งาน", "Loss reason", "loss_reason"),
   field("loss_notes", "รายละเอียดที่ไม่ได้งาน", "Loss details", "textarea", {

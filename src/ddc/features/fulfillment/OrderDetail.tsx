@@ -33,6 +33,7 @@ import {
   statusText,
   useText,
 } from "./presentation";
+import { ErpBridge } from "../ErpBridge";
 import { OrderProgress } from "./OrderProgress";
 import { OrderStock } from "./OrderStock";
 import { orderQuantityText } from "./register";
@@ -237,6 +238,34 @@ export function OrderDetail({
               {company}
             </Link>
           )}
+          {data.quotation && (
+            <p>
+              <Link
+                className="underline"
+                to={
+                  "/quotations/" +
+                  encodeURIComponent(data.quotation.id) +
+                  "/show"
+                }
+              >
+                {data.quotation.number} R{data.quotation.revision}
+              </Link>{" "}
+              {data.quotation.reason}
+            </p>
+          )}
+          {data.review && (
+            <p>
+              {t("ทบทวน", "Review")} ·{" "}
+              {[
+                data.review.date,
+                data.review.owner,
+                data.review.reason,
+                data.review.releaseBy,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
           {(order?.contact || confirmedSo || customerPo) && (
             <div className="ff-order-meta">
               {order?.contact && (
@@ -269,6 +298,7 @@ export function OrderDetail({
         )}
       </header>
       <OrderProgress data={data} summary={summary} />
+      <ErpBridge order={data} />
       {(onHold || nextStep || reviewStock) && (
         <div className="ff-attention">
           <Info aria-hidden="true" />

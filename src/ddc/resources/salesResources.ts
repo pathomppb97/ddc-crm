@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   businessModel,
+  trialSource,
   BY_CUSTOMER,
   BY_OPTIONAL_CUSTOMER,
   choices,
@@ -774,6 +775,7 @@ export const rfqs: ResourceDef = {
     }),
     field("customer_rfq_ref", "เลขอ้างอิงของลูกค้า", "Customer reference"),
     company({ required: true, list: true }),
+    ...trialSource(),
     ref("contact_id", "ผู้ติดต่อ", "Contact", "contacts", "last_name", {
       dependsOn: BY_CUSTOMER,
     }),
@@ -958,6 +960,7 @@ export const quotations: ResourceDef = {
       list: true,
     }),
     company({ required: true, list: true }),
+    ...trialSource(),
     ref("contact_id", "ผู้ติดต่อ", "Contact", "contacts", "last_name", {
       dependsOn: BY_CUSTOMER,
     }),

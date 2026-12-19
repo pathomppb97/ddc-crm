@@ -6,6 +6,12 @@ import type {
   DashboardLineItem,
   DashboardLineOrder,
 } from "../domain/dashboardEvidenceTypes";
+import {
+  groupOf,
+  kindOf,
+  labels,
+  type ProductKind,
+} from "../domain/orderProductGroup";
 import { lineItemUnit } from "../domain/dashboardSalesTrend";
 import { useText, type Translate } from "./fulfillment/presentation";
 
@@ -63,14 +69,64 @@ export function DashboardLineProducts({
   const t = useText();
   const fmt = (value: number) =>
     value.toLocaleString(t("th-TH", "en-GB"), { maximumFractionDigits: 3 });
-  const { groups, lines } = useMemo(() => groupProducts(orders), [orders]);
+  const [byUnit, setByUnit] = useState(false);
+  const [selected, setSelected] = useState<ProductKind>("blade");
+  const [family, setFamily] = useState<ProductKind | null>(null);
+  const label = (kind: ProductKind) => t(labels[kind][0], labels[kind][1]);
+  const overview = useMemo(() => {
+    const buckets = new Map<ProductKind, Map<string, number>>();
+    let lines = 0;
+    for (const order of orders)
+      for (const item of order.lines) {
+        const group = groupOf(kindOf(item)),
+          unit = lineItemUnit(item);
+        const amounts = buckets.get(group) ?? new Map<string, number>();
+        amounts.set(
+          unit,
+          (amounts.get(unit) ?? 0) + Math.round(item.orderedQty * 1000),
+        );
+        buckets.set(group, amounts);
+        lines++;
+      }
+    return { buckets, lines };
+  }, [orders]);
+  const { buckets, lines } = overview;
+  const keys = (Object.keys(labels) as ProductKind[]).filter((k) =>
+    buckets.has(k),
+  );
+  const active = buckets.has(selected) ? selected : keys[0];
+  const filtered = useMemo(
+    () =>
+      byUnit
+        ? orders
+        : orders
+            .map((order) => ({
+              ...order,
+              lines: order.lines.filter(
+                (item) => groupOf(kindOf(item)) === active,
+              ),
+            }))
+            .filter((order) => order.lines.length),
+    [orders, active, byUnit],
+  );
+  const { groups } = useMemo(() => groupProducts(filtered), [filtered]);
   const [choice, setChoice] = useState("");
   const [showAll, setShowAll] = useState(false);
   const units = [...groups.keys()].sort();
   const unit = groups.has(choice) ? choice : (units[0] ?? "");
-  const products = [...(groups.get(unit)?.products ?? [])].sort(
-    ([a, x], [b, y]) => y.total - x.total || a.localeCompare(b),
-  );
+  const current = groups.get(unit);
+  const families = new Map<ProductKind, number>();
+  for (const p of current?.products.values() ?? []) {
+    const k = kindOf(p.sources[0].item);
+    families.set(k, (families.get(k) ?? 0) + p.total);
+  }
+  const sub =
+    !byUnit && family && families.size > 1 && families.has(family)
+      ? family
+      : null;
+  const products = [...(current?.products ?? [])]
+    .filter(([, p]) => !sub || kindOf(p.sources[0].item) === sub)
+    .sort(([a, x], [b, y]) => y.total - x.total || a.localeCompare(b));
   const max = products[0]?.[1].total ?? 1;
 
   return (
@@ -101,26 +157,114 @@ export function DashboardLineProducts({
               <strong className="tabular-nums">{fmt(orders.length)}</strong>{" "}
               {t("ออเดอร์", "orders")} · {fmt(lines)} {t("รายการ", "lines")}
             </p>
-            <div
-              className="flex flex-wrap gap-1.5"
-              role="group"
-              aria-label={t("เลือกหน่วยสั่งซื้อ", "Select order unit")}
-            >
-              {units.map((key) => (
+            <div className="flex gap-1 rounded-lg bg-muted p-1 text-xs">
+              {[false, true].map((mode) => (
                 <button
+                  key={String(mode)}
                   type="button"
-                  key={key}
-                  className="min-w-0 flex-auto break-words rounded-md border px-2 py-2 text-sm font-semibold tabular-nums hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
-                  aria-pressed={key === unit}
+                  aria-pressed={mode === byUnit}
+                  className="flex-1 rounded-md px-2 py-1.5 aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:shadow-sm"
                   onClick={() => {
-                    setChoice(key);
+                    setByUnit(mode);
+                    setChoice("");
+                    setFamily(null);
                     setShowAll(false);
                   }}
                 >
-                  {fmt(groups.get(key)!.total / 1000)} {unitLabel(key, t)}
+                  {mode
+                    ? t("ตามหน่วยนับ", "By unit")
+                    : t("ตามกลุ่มสินค้า", "By product group")}
                 </button>
               ))}
             </div>
+            {!byUnit && (
+              <div
+                role="group"
+                aria-label={t("เลือกกลุ่มสินค้า", "Select product group")}
+                className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-1.5"
+              >
+                {keys.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={active === k}
+                    onClick={() => {
+                      setSelected(k);
+                      setFamily(null);
+                      setChoice("");
+                      setShowAll(false);
+                    }}
+                    className="flex flex-col items-center justify-center rounded-lg border p-2 text-sm hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+                  >
+                    <strong>{label(k)}</strong>
+                    {[...buckets.get(k)!].map(([u, v]) => (
+                      <span key={u} className="text-xs tabular-nums">
+                        {fmt(v / 1000)} {unitLabel(u, t)}
+                      </span>
+                    ))}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(byUnit || units.length > 1) && (
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label={t("เลือกหน่วยสั่งซื้อ", "Select order unit")}
+              >
+                {units.map((key) => (
+                  <button
+                    type="button"
+                    key={key}
+                    className="min-w-0 flex-auto break-words rounded-md border px-2 py-2 text-sm font-semibold tabular-nums hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+                    aria-pressed={key === unit}
+                    onClick={() => {
+                      setChoice(key);
+                      setFamily(null);
+                      setShowAll(false);
+                    }}
+                  >
+                    {fmt(groups.get(key)!.total / 1000)} {unitLabel(key, t)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!byUnit && families.size > 1 && (
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label={t("ประเภทสินค้า", "Product family")}
+              >
+                {[null, ...families.keys()].map((k) => (
+                  <button
+                    type="button"
+                    key={k ?? "all"}
+                    className="rounded-md border px-2 py-1.5 text-xs aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                    aria-pressed={k === sub}
+                    onClick={() => {
+                      setFamily(k);
+                      setShowAll(false);
+                    }}
+                  >
+                    {k
+                      ? label(k) +
+                        " · " +
+                        fmt(families.get(k)! / 1000) +
+                        " " +
+                        unitLabel(unit, t)
+                      : t("ทั้งหมด", "All")}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!byUnit && active === "unknown" && (
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  "ยังไม่พบกลุ่มที่ยืนยันได้จากรหัสหรือชื่อสินค้า",
+                  "No group identified from the product code or description.",
+                )}
+              </p>
+            )}
           </div>
           <ol className="space-y-3">
             {products
@@ -164,8 +308,8 @@ export function DashboardLineProducts({
                             {order.customerName}
                           </Link>
                           <p className="tabular-nums">
-                            {order.orderDate} · {fmt(item.orderedQty)}{" "}
-                            {unitLabel(unit, t)}
+                            {order.orderNo} · {order.orderDate} ·{" "}
+                            {fmt(item.orderedQty)} {unitLabel(unit, t)}
                             {order.stage === "on_hold" &&
                               t(" · พักงาน", " · On hold")}
                           </p>

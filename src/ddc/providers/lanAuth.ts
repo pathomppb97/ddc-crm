@@ -65,7 +65,7 @@ export function createLanAuth() {
     checkError: async () => undefined,
     async getIdentity() {
       const user = account ?? (await refresh());
-      return { id: user.id, fullName: user.username };
+      return { id: user.id, fullName: user.username, roleKey: user.roleKey };
     },
     async canAccess(params) {
       if (!account) return false;

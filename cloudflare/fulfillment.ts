@@ -1,4 +1,9 @@
+import type { TestConfig } from "./soRequests.ts";
+import { mayRead, subjectFor } from "./workspacePolicy.ts";
+import { validateConversion } from "../src/ddc/domain/quoteBalance.ts";
+import type { Row } from "../src/ddc/domain/followUp.ts";
 import {
+  forecastSchema,
   hasSubmittedPr,
   parseFulfillmentOrder,
   prBasisChanged,
@@ -36,6 +41,15 @@ const stale = () =>
 const invalid = (message: string) => error(400, "invalid_fulfillment", message);
 
 async function loadAccess(db: D1Database, account: Account) {
+  if (
+    account.role_key === "sales_admin" ||
+    account.role_key === "sales_engineer"
+  )
+    return (action: Action, owner?: number | "all") =>
+      action === "read" ||
+      (account.role_key === "sales_engineer" &&
+        (action === "create" || action === "update") &&
+        owner === account.id);
   const grants =
     account.role_key === "super_admin"
       ? []
@@ -99,8 +113,30 @@ async function listOrders(
   const rows = results.slice(0, LIST_SIZE);
   return jsonResponse(200, {
     records: rows.map((row) => view(row, account, can)),
+    testOrders: after
+      ? []
+      : (
+          await db
+            .prepare(
+              `SELECT t.so,t.reference,t.checked_at AS checkedAt,t.evidence,r.forecast_id AS forecastId,
+      json_extract(f.body,'$.companyId') AS companyId,json_extract(f.body,'$.customer') AS customer,
+      json_extract(f.body,'$.qty') AS forecast,f.updated_by AS seller,r.requested_by AS salesAdmin,r.reviewed_by AS manager,
+      r.created_at AS confirmedAt,r.reviewed_at AS approvedAt
+      FROM crm_test_so_trace t LEFT JOIN crm_so_requests r ON r.id=t.request_id
+      LEFT JOIN crm_forecasts f ON f.id=r.forecast_id
+      WHERE ?=1 OR f.owner_id=? ORDER BY t.checked_at DESC,t.so DESC`,
+            )
+            .bind(Number(allOwners), account.id)
+            .all<{ evidence: string }>()
+        ).results.map(({ evidence, ...r }) => ({
+          ...r,
+          ...JSON.parse(evidence),
+        })),
     actorId: account.id,
-    permissions: { create: can("create", account.id) },
+    permissions: {
+      create: can("create", account.id),
+      requestOnly: ["sales_rep", "sales_engineer"].includes(account.role_key),
+    },
     nextAfter: results.length > LIST_SIZE ? rows[rows.length - 1].id : null,
   });
 }
@@ -168,6 +204,51 @@ async function save(
     : null;
   const orderKey = data.orderNo.normalize("NFKC").trim().toUpperCase();
   const mutationId = crypto.randomUUID();
+  let conversionCount = -1;
+  let sourceRevision = "";
+  if (!previous && data.quotation) {
+    const subject = subjectFor(account);
+    if (
+      !["quotations", "quotation_items", "products"].every((name) =>
+        mayRead(subject, name),
+      )
+    )
+      return forbidden();
+    const [sources, converted, revision] = await db.batch<
+      Record<string, unknown>
+    >([
+      db.prepare(
+        "SELECT name,body FROM crm_collections WHERE name IN ('quotations','quotation_items','products')",
+      ),
+      db
+        .prepare(
+          "SELECT body FROM crm_fulfillment_orders WHERE json_extract(body,'$.quotation.id')=?",
+        )
+        .bind(data.quotation.id),
+      db.prepare("SELECT value FROM crm_meta WHERE key='revision'"),
+    ]);
+    const tables = new Map(
+      sources.results.map((r) => [
+        String(r.name),
+        JSON.parse(String(r.body)) as Row[],
+      ]),
+    );
+    conversionCount = converted.results.length;
+    sourceRevision = String(revision.results[0]?.value);
+    try {
+      validateConversion(
+        data,
+        tables.get("quotations") ?? [],
+        tables.get("quotation_items") ?? [],
+        tables.get("products") ?? [],
+        converted.results.map((r) => JSON.parse(String(r.body))),
+      );
+    } catch (cause) {
+      return invalid(
+        cause instanceof Error ? cause.message : "Invalid quotation",
+      );
+    }
+  }
   let submittedBy = previous?.submitted_by ?? null;
   if (data.prStatus === "submitted" && before?.prStatus !== "submitted")
     submittedBy = account.id;
@@ -203,7 +284,10 @@ async function save(
         .prepare(
           `INSERT INTO crm_fulfillment_orders
         (id,order_no_key,owner_id,revision,body,submitted_by,updated_at,updated_by,mutation_id)
-        VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`,
+        SELECT ?,?,?,?,?,?,?,?,? WHERE (? IS NULL OR EXISTS (SELECT 1 FROM crm_forecasts WHERE id=? AND revision=?)) AND (?=-1 OR (
+          (SELECT value FROM crm_meta WHERE key='revision')=? AND
+          (SELECT count(*) FROM crm_fulfillment_orders WHERE json_extract(body,'$.quotation.id')=?)=?
+        )) ON CONFLICT DO NOTHING`,
         )
         .bind(
           id,
@@ -215,6 +299,13 @@ async function save(
           row.updated_at,
           row.updated_by,
           mutationId,
+          data.forecastId ?? null,
+          data.forecastId ?? null,
+          data.forecastRevision ?? null,
+          conversionCount,
+          sourceRevision,
+          data.quotation?.id ?? null,
+          conversionCount,
         );
   // Both logs are conditional on this request winning the revision check. D1 rolls
   // back the complete batch if either insert fails.
@@ -270,6 +361,8 @@ export async function handleFulfillmentApi(
   url: URL,
   db: D1Database,
   account: Account | null,
+  sandboxToken?: string,
+  testConfig?: TestConfig,
 ): Promise<Response> {
   const permissionProbe =
     url.pathname === "/api/crm/fulfillment" && request.method === "HEAD";
@@ -286,6 +379,122 @@ export async function handleFulfillmentApi(
   if (!can("read")) return forbidden();
   const segments = url.pathname.split("/").slice(4);
   const [id, operation] = segments;
+  if (
+    id === "erp-orders" &&
+    segments.length === 1 &&
+    request.method === "GET"
+  ) {
+    if (
+      !can("read", "all") ||
+      ![
+        "sales_manager",
+        "sales_rep",
+        "sales_engineer",
+        "sales_admin",
+        "super_admin",
+        "system_admin",
+      ].includes(account.role_key)
+    )
+      return forbidden();
+    const { listMirrored } = await import("./salesOrderMirror.ts");
+    return listMirrored(db, url);
+  }
+  if (id === "so-requests" && segments.length === 1) {
+    const { handleRequests } = await import("./soRequests.ts");
+    return handleRequests(request, db, account, can, testConfig);
+  }
+  if (id === "forecasts" && segments.length === 1) {
+    if (request.method === "GET") {
+      const { results } = await db
+        .prepare(
+          "SELECT f.*,o.channel,o.created_at FROM crm_forecasts f LEFT JOIN crm_so_origins o ON o.forecast_id=f.id WHERE ?=1 OR f.owner_id=? ORDER BY f.updated_at DESC",
+        )
+        .bind(Number(can("read", "all")), account.id)
+        .all<OrderRow>();
+      return jsonResponse(200, {
+        plans: results.map((r) => ({
+          id: r.id,
+          revision: r.revision,
+          data: JSON.parse(r.body),
+          requestedBy: r.updated_by,
+          channel: (r as OrderRow & { channel?: string }).channel ?? "legacy",
+          createdAt: (r as OrderRow & { created_at?: string }).created_at,
+          canEdit: can("update", r.owner_id) && account.id === r.owner_id,
+        })),
+      });
+    }
+    if (request.method !== "POST") return invalid("Unsupported method");
+    const body = await readJsonObject(request, 8192);
+    if (body instanceof Response) return body;
+    const parsed = forecastSchema.safeParse(body.data);
+    if (!parsed.success || typeof body.id !== "string" || !UUID.test(body.id))
+      return invalid("Check forecast fields and quantity.");
+    const plan = parsed.data;
+    const old = await db
+      .prepare("SELECT * FROM crm_forecasts WHERE id=?")
+      .bind(body.id)
+      .first<OrderRow>();
+    if (
+      !can(old ? "update" : "create", old?.owner_id ?? account.id) ||
+      !can("read", old?.owner_id ?? account.id)
+    )
+      return forbidden();
+    if (old && old.owner_id !== account.id) return forbidden();
+    if ((old?.revision ?? 0) !== body.expectedRevision) return stale();
+    if (
+      plan.companyId &&
+      !(await db
+        .prepare(
+          "SELECT 1 FROM crm_collections c,json_each(c.body) j WHERE c.name='companies' AND CAST(json_extract(j.value,'$.id') AS TEXT)=?",
+        )
+        .bind(plan.companyId)
+        .first())
+    )
+      return invalid("Unknown customer");
+    const args = [
+      JSON.stringify(plan),
+      account.username,
+      new Date().toISOString(),
+      body.id,
+    ];
+    const result = old
+      ? await db
+          .prepare(
+            "UPDATE crm_forecasts SET body=?, updated_by=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND NOT EXISTS (SELECT 1 FROM crm_so_requests WHERE forecast_id=?4 AND status!='rejected') AND NOT EXISTS (SELECT 1 FROM crm_so_requests r, json_each(r.body,'$.lines') l WHERE r.status!='rejected' AND json_extract(l.value,'$.forecastId')=?4) AND NOT EXISTS (SELECT 1 FROM crm_fulfillment_orders WHERE json_extract(body,'$.forecastId')=?)",
+          )
+          .bind(...args, old.revision, body.id)
+          .run()
+      : (
+          await db.batch([
+            db
+              .prepare(
+                "INSERT OR IGNORE INTO crm_forecasts(body,updated_by,updated_at,id,owner_id,revision) VALUES(?,?,?,?,?,1)",
+              )
+              .bind(...args, account.id),
+            db
+              .prepare(
+                "INSERT INTO crm_so_origins(forecast_id,channel,created_at,actor) SELECT ?,?,?,? WHERE changes()=1",
+              )
+              .bind(
+                body.id,
+                request.headers.get("X-DDC-Channel") === "mcp"
+                  ? "mcp"
+                  : request.headers.get("X-DDC-Channel") === "api"
+                    ? "api"
+                    : "web",
+                args[2],
+                account.username,
+              ),
+          ])
+        )[0];
+    return result.meta.changes
+      ? jsonResponse(200, { saved: true })
+      : error(
+          409,
+          "forecast_locked",
+          "Forecast changed or already linked to an SO.",
+        );
+  }
   if (segments.length > 2 || (id !== undefined && !UUID.test(id))) {
     return error(404, "not_found", "Order not found.");
   }
@@ -298,6 +507,11 @@ export async function handleFulfillmentApi(
     : null;
   if (id && (!previous || !can("read", previous.owner_id))) {
     return error(404, "not_found", "Order not found.");
+  }
+  if (previous && operation === "erp-test" && request.method === "POST") {
+    if (!sandboxToken || account.role_key !== "super_admin") return forbidden();
+    const { submitTestOrder } = await import("./testSalesOrder.ts");
+    return submitTestOrder(db, previous, sandboxToken);
   }
   if (previous && operation === "history" && request.method === "GET")
     return history(db, url, previous);
@@ -353,7 +567,52 @@ export async function handleFulfillmentApi(
   const before = previous
     ? (JSON.parse(previous.body) as FulfillmentOrder)
     : null;
+  if (before && before.forecastId !== data.forecastId)
+    return invalid("Forecast link is locked.");
+  if (!previous && data.forecastId && !sandboxToken) return forbidden();
+  if (data.forecastId) {
+    const row = await db
+      .prepare("SELECT * FROM crm_forecasts WHERE id=?")
+      .bind(data.forecastId)
+      .first<OrderRow>();
+    if (!row || !can("read", row.owner_id)) return forbidden();
+    if (!previous && data.forecastRevision !== row.revision)
+      return error(
+        409,
+        "forecast_changed",
+        "Reload the forecast before conversion.",
+      );
+    const p = forecastSchema.parse(JSON.parse(row.body));
+    if (
+      !p.item ||
+      !p.companyId ||
+      p.companyId !== data.companyId ||
+      data.lines.some((l) => l.partNumber !== p.item || l.unit !== p.unit) ||
+      data.customerOrder?.salesOrderNo !== data.orderNo
+    )
+      return invalid(
+        "Use the same SO number, customer, item and unit as the conversion.",
+      );
+  }
   if (before) {
+    if (
+      JSON.stringify(before.quotation) !== JSON.stringify(data.quotation) ||
+      (before.quotation &&
+        (before.companyId !== data.companyId ||
+          before.orderNo !== data.orderNo ||
+          before.lines.length !== data.lines.length ||
+          before.lines.some((line, i) => {
+            const updated = data.lines[i];
+            return (
+              line.id !== updated.id ||
+              line.orderedQty !== updated.orderedQty ||
+              line.unit !== updated.unit ||
+              line.partNumber !== updated.partNumber
+            );
+          })))
+    )
+      return invalid("Source quotation and ordered lines are locked.");
+    if (before.review && !data.review) data.review = before.review;
     // Clients opened before the upgrade can still save a stock or shipment edit.
     if (before.customerOrder && !data.customerOrder) {
       data.customerOrder = before.customerOrder;
@@ -362,6 +621,13 @@ export async function handleFulfillmentApi(
     if (failure) return failure;
   } else if (hasSubmittedPr(data.prStatus)) {
     return invalid("Create the order before submitting a PR.");
+  }
+  if (data.review && data.review.owner !== before?.review?.owner) {
+    const active = await db
+      .prepare("SELECT 1 FROM crm_accounts WHERE disabled=0 AND username=?")
+      .bind(data.review.owner)
+      .first();
+    if (!active) return invalid("Choose an active follow-up owner.");
   }
   if (before?.companyId !== data.companyId) {
     const customer = await db

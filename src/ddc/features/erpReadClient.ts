@@ -18,7 +18,12 @@ export class ErpRequestError extends Error {
 }
 
 export async function erpRequest<T>(
-  path: "status" | `read?${string}`,
+  path:
+    | `bridge?${string}`
+    | "status"
+    | "demand"
+    | `inventory?${string}`
+    | `read?${string}`,
   { signal }: { signal: AbortSignal },
 ): Promise<T> {
   const response = await fetch(`/api/erp/${path}`, {

@@ -436,6 +436,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src\\components\\atomic-crm\\misc\\workspaceImport.ts",
+          "type": "registry:component"
+        },
+        {
           "path": "src\\components\\atomic-crm\\misc\\usePapaParse.tsx",
           "type": "registry:component"
         },

@@ -4,7 +4,7 @@ import {
   summarizeFulfillment,
   type FulfillmentOrder,
 } from "@/ddc/domain/fulfillment";
-import type { FulfillmentRecord } from "./client";
+import type { FulfillmentRecord, TestOrder } from "./client";
 import { dateText, type Translate } from "./presentation";
 
 export function orderIdentity(
@@ -231,4 +231,24 @@ export function pageNumbers(page: number, count: number) {
   const length = Math.min(5, count);
   const first = Math.max(1, Math.min(page - 2, count - length + 1));
   return Array.from({ length }, (_, i) => first + i);
+}
+
+export function findTestOrders(
+  rows: TestOrder[],
+  query: string,
+  company: string | null,
+) {
+  const q = query.trim().toLocaleLowerCase();
+  return rows.filter(
+    (r) =>
+      (!company || r.companyId === company) &&
+      [
+        r.so,
+        r.reference,
+        r.customer,
+        r.account,
+        r.item,
+        r.forecastId && "REQ-" + r.forecastId.slice(0, 8),
+      ].some((v) => v?.toLocaleLowerCase().includes(q)),
+  );
 }

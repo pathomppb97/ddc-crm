@@ -1,4 +1,7 @@
+import type { ProductKind } from "./orderProductGroup";
+
 export interface DashboardLineItem {
+  masterKind?: ProductKind;
   id: string;
   partNumber: string;
   unit: string;
@@ -13,6 +16,7 @@ export interface DashboardLineOrder {
   customerName: string;
   orderDate: string;
   stage: "open" | "in_progress" | "on_hold";
+  dispatches?: { day: string; lineId: string; qty: number }[];
   lines: DashboardLineItem[];
 }
 

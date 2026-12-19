@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>DDC CRM • จากคำขอถึงรับครบ | R07</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font:
+        16px/1.5 "Leelawadee UI",
+        Tahoma,
+        sans-serif;
+      color: #142a43;
+      background: #edf2f7;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      border-radius: 9px;
+      border: 1px solid #ccd6e1;
+      background: white;
+      padding: 10px 14px;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover {
+      outline: 2px solid var(--c);
+      outline-offset: 2px;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    header {
+      background: #102641;
+      color: white;
+      padding: 14px 3%;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    header b {
+      font: bold 22px Arial;
+      letter-spacing: 0.5px;
+    }
+    header button {
+      margin-left: auto;
+      background: #223c59;
+      color: white;
+      border: 0;
+      font-size: 14px;
+    }
+    main {
+      max-width: 1480px;
+      margin: auto;
+      display: grid;
+      grid-template-columns: 263px 1fr;
+      gap: 22px;
+      padding: 22px;
+    }
+    aside,
+    .card,
+    .phone,
+    dialog {
+      background: white;
+      border: 1px solid #d9e2ec;
+      border-radius: 16px;
+      padding: 18px;
+    }
+    aside {
+      padding: 14px;
+      height: fit-content;
+    }
+    nav button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      text-align: left;
+      gap: 10px;
+      border: none;
+      font-size: 14px;
+      padding: 8px 9px;
+    }
+    nav button span {
+      font: 700 13px Arial;
+      color: var(--c);
+      background: var(--p);
+      padding: 6px;
+      border-radius: 6px;
+    }
+    nav .active {
+      background: var(--c);
+      color: white;
+    }
+    small,
+    .sub {
+      font-size: 14px;
+      color: #60738a;
+    }
+    .sub {
+      margin: 5px 0 15px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 5px 0;
+    }
+    h1 {
+      font-size: 26px;
+    }
+    h2 {
+      font-size: 21px;
+    }
+    h3 {
+      font-size: 17px;
+    }
+    .row,
+    .top {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .top {
+      justify-content: space-between;
+    }
+    .pill,
+    .tag {
+      background: var(--p);
+      color: var(--c);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    .tag {
+      background: #edf2f7;
+      color: #385370;
+    }
+    .primary {
+      background: var(--c);
+      color: white;
+      border-color: var(--c);
+    }
+    .card {
+      margin: 12px 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 11px;
+      margin: 16px 0;
+    }
+    .stat {
+      border: 1px solid #dae4ed;
+      border-radius: 11px;
+      padding: 13px;
+      background: white;
+    }
+    .stat b {
+      display: block;
+      font-size: 23px;
+      color: var(--c);
+    }
+    .job {
+      display: block;
+      text-align: left;
+      width: 100%;
+      border: 1px solid var(--c);
+      background: var(--p);
+      margin: 14px 0;
+      padding: 16px;
+    }
+    .job strong {
+      display: block;
+      font-size: 18px;
+    }
+    .job i {
+      color: var(--c);
+      font-style: normal;
+      display: block;
+      font-size: 15px;
+      margin-top: 12px;
+    }
+    .work {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(250px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .phone {
+      max-width: 425px;
+      width: 100%;
+      margin: auto;
+      background: #f7fafc;
+      border: 6px solid #142a43;
+      border-radius: 26px;
+      padding: 15px;
+      overflow: hidden;
+    }
+    .phone .card {
+      padding: 14px;
+    }
+    .phone h1 {
+      font-size: 22px;
+    }
+    .phone .stat {
+      padding: 9px;
+    }
+    .phone .stat b {
+      font-size: 18px;
+    }
+    .phone .stat small {
+      font-size: 13px;
+    }
+    .phone .grid {
+      gap: 6px;
+    }
+    .bottom {
+      display: flex;
+      justify-content: space-around;
+      font-size: 14px;
+      color: var(--c);
+      font-weight: bold;
+      padding: 12px 0 0;
+    }
+    .tips {
+      border-left: 4px solid var(--c);
+    }
+    .route {
+      display: flex;
+      overflow: auto;
+      align-items: center;
+      margin: 13px 0;
+      gap: 8px;
+      white-space: nowrap;
+      font: 600 13px Arial;
+      color: #5a7185;
+    }
+    .route span {
+      padding: 7px 9px;
+      background: white;
+      border-radius: 7px;
+    }
+    .route .past {
+      color: #007965;
+      background: #d9f4ed;
+    }
+    .route .now {
+      background: var(--c);
+      color: white;
+    }
+    .hint,
+    .warn {
+      background: #e9f1fc;
+      color: #234e7a;
+      border-radius: 10px;
+      padding: 12px;
+      margin: 12px 0;
+      font-size: 15px;
+    }
+    .warn {
+      background: #fff1d9;
+      color: #884205;
+    }
+    .ok {
+      background: #dcf6ee;
+      color: #006955;
+    }
+    .field {
+      font-size: 14px;
+      color: #40566e;
+      display: block;
+      margin: 12px 0;
+    }
+    input,
+    select,
+    textarea {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      color: #142a43;
+      font-size: 16px;
+    }
+    textarea {
+      height: 72px;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #dce4ed;
+      margin: 14px 0;
+    }
+    .kv {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid #e7edf3;
+      padding: 10px 0;
+    }
+    .kv b {
+      text-align: right;
+    }
+    .event {
+      padding: 9px 0;
+      border-bottom: 1px solid #dee7ef;
+      font-size: 14px;
+    }
+    .event b {
+      color: var(--c);
+    }
+    .title {
+      font: bold 12px Arial;
+      letter-spacing: 1.5px;
+      color: var(--c);
+    }
+    #root {
+      min-width: 0;
+    }
+    .num {
+      font: 700 14px Arial;
+      letter-spacing: 1px;
+    }
+    dialog {
+      margin: auto;
+      width: min(92vw, 520px);
+      box-shadow: 0 25px 70px #071c4530;
+      padding: 22px;
+      max-height: 93dvh;
+      overflow: auto;
+    }
+    dialog::backdrop {
+      background: #0819337a;
+    }
+    dialog.drawer {
+      width: min(94vw, 535px);
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0 0 0 auto;
+      border-radius: 18px 0 0 18px;
+      padding: 28px;
+    }
+    .close {
+      padding: 4px 11px;
+      font-size: 20px;
+    }
+    .actions {
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+    .actions .primary {
+      flex: 1;
+    }
+    .err {
+      color: #aa2338;
+      font-size: 14px;
+    }
+    #jump {
+      display: none;
+    }
+    .dim {
+      font-size: 13px;
+      color: #62798e;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      text-align: left;
+      padding: 9px;
+      border-bottom: 1px solid #dce4ed;
+    }
+    th {
+      font-size: 14px;
+      background: #f0f5f9;
+    }
+    .compare {
+      background: #ffedce;
+      color: #99481b;
+      font-weight: bold;
+    }
+    @media (max-width: 970px) {
+      main {
+        grid-template-columns: 1fr;
+        padding: 14px;
+      }
+      aside {
+        display: none;
+      }
+      #jump {
+        display: block;
+        margin-bottom: 12px;
+      }
+      .work {
+        grid-template-columns: 1fr;
+      }
+      .phone {
+        max-width: 100%;
+        border: 0;
+        padding: 0;
+        background: transparent;
+      }
+      .phone .stat small {
+        font-size: 12px;
+      }
+      header b {
+        font-size: 17px;
+      }
+      header {
+        gap: 7px;
+      }
+      header small {
+        display: none;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      .stat {
+        padding: 8px;
+      }
+      .stat b {
+        font-size: 18px;
+      }
+      .grid {
+        gap: 6px;
+      }
+      .card {
+        padding: 14px;
+      }
+      dialog,
+      dialog.drawer {
+        margin: auto 0 0;
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        max-height: 92dvh;
+        border-radius: 22px 22px 0 0;
+        padding: 18px;
+      }
+      td,
+      th {
+        padding: 6px;
+        font-size: 14px;
+      }
+      .phone .bottom {
+        display: none;
+      }
+      .work {
+        gap: 0;
+      }
+    }
+  </style>
+  <header>
+    <b>⚙　DDC CRM</b
+    ><small style="color: #c5d5e6">R07　 /　 Interactive walkthrough</small
+    ><span style="font-size: 13px">ข้อมูลจำลอง</span
+    ><button onclick="location.reload()">เริ่มใหม่ ↺</button>
+  </header>
+  <main>
+    <aside>
+      <h3>เส้นทางของงาน</h3>
+      <p class="sub">เลือกขั้นเพื่อดูตัวอย่าง ณ จุดนั้น</p>
+      <nav id="nav"></nav>
+      <hr />
+      <small
+        >เลือกขั้นจากเมนูจะโหลดข้อมูลตัวอย่างใหม่
+        กดปุ่มหลักในหน้าต่างเพื่อเดินเรื่องต่อ</small
+      >
+    </aside>
+    <div id="root"></div>
+  </main>
+  <dialog id="pop"></dialog>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      roles = ["ผู้บริหาร", "เซลล์", "แอดมินขาย"],
+      en = ["Executive", "Sales", "Sales Admin"],
+      color = ["#6846ad", "#00776b", "#a35408"],
+      pale = ["#f2edff", "#e2f6f1", "#fff1df"];
+    const data = [
+      [
+        1,
+        "งานของฉัน",
+        "นัดวันนี้ · 09.30 น.",
+        "เปิดลูกค้า 360°",
+        "โรงงานตัวอย่าง A",
+        "เริ่มเข้าพบ",
+        "นัดวันนี้และข้อมูลติดต่ออยู่ในหน้าเดียว เซลล์ไม่ต้องจำรหัสลูกค้า",
+        0,
+      ],
+      [
+        1,
+        "บันทึกเข้าพบ",
+        "ลูกค้าต้องการใบมีดเพิ่ม",
+        "เลือกสินค้าและจำนวน",
+        "เลือกสินค้าหน้างาน",
+        "เพิ่มในคำขอ",
+        "ดึงลูกค้าและผู้ติดต่อจากนัด กรอกเฉพาะสิ่งที่ลูกค้าต้องการรอบนี้",
+        0,
+      ],
+      [
+        1,
+        "ตะกร้าขอราคา",
+        "ตรวจรายการก่อนส่ง",
+        "ตรวจคำขอ",
+        "ส่งคำขอราคา RFQ-07",
+        "ส่งให้แอดมิน",
+        "ระบบส่งรายการและกำหนดตอบไปคิวแอดมิน เซลล์เห็นสถานะรอราคา",
+        0,
+      ],
+      [
+        2,
+        "คิวคำขอราคา",
+        "RFQ-07 · ตอบภายใน 11.00 น.",
+        "จัดทำใบเสนอราคา",
+        "ร่างใบเสนอราคา",
+        "ส่งอนุมัติ",
+        "เปิดเอกสารข้างรายการเดิม คัดลอกจำนวนและหน่วยจาก RFQ",
+        1,
+      ],
+      [
+        0,
+        "ศูนย์อนุมัติ",
+        "ราคาเกินเงื่อนไขมาตรฐาน",
+        "ตรวจใบเสนอราคา",
+        "พิจารณาราคา",
+        "อนุมัติฉบับนี้",
+        "หากต้องแก้ไข ให้ส่งเหตุผลกลับแอดมินและออกฉบับถัดไป",
+        1,
+      ],
+      [
+        1,
+        "ใบเสนอราคาพร้อมส่ง",
+        "อนุมัติแล้ว · รอแจ้งลูกค้า",
+        "เปิดฉบับอนุมัติ",
+        "บันทึกการส่งราคา",
+        "บันทึกว่าส่งแล้ว",
+        "การส่งราคาเปิดงานติดตาม ยังไม่มีการสั่งซื้อหรือการกันของ",
+        2,
+      ],
+      [
+        1,
+        "ติดตามผลราคา",
+        "ได้รับ PO จากลูกค้า",
+        "แนบหลักฐานจำลอง",
+        "รับคำสั่งซื้อ",
+        "ส่ง PO ให้ตรวจ",
+        "ทดลองเอกสารราคาไม่ตรงเพื่อดูการคืนงาน หรือเลือกให้ราคาตรงตั้งแต่ต้น",
+        3,
+      ],
+      [
+        2,
+        "ตรวจเอกสารเข้า",
+        "PO-07 · ตรวจเทียบใบเสนอราคา",
+        "เปิดเทียบเอกสาร",
+        "เทียบ QT กับ PO",
+        "ยืนยันเปิด O-07",
+        "ราคาไม่ตรงต้องขอคำยืนยันก่อนเปิดออเดอร์ เก็บฉบับเดิมไว้",
+        3,
+      ],
+      [
+        1,
+        "งานส่งกลับ",
+        "ราคาใน PO ต่างจากที่ตกลง",
+        "ดูสิ่งที่ต้องแก้",
+        "ขอ PO ฉบับแก้ไข",
+        "ส่งฉบับใหม่ให้ตรวจ",
+        "ตัวอย่างนี้ลูกค้าแก้ PO ให้ตรงราคาเดิม ถ้าลูกค้าต่อรองต้องกลับไปแก้ใบเสนอราคา",
+        3,
+      ],
+      [
+        2,
+        "จัดสรรสินค้า",
+        "O-07 · ตรวจของพร้อมส่ง",
+        "ตรวจยอดคลัง A",
+        "ตรวจและจัดสรร",
+        "ขอคลังตรวจวันพร้อม",
+        "หักคิวเดิมก่อนรับปากลูกค้า แยกยอดนับจริงออกจากของที่ว่าง",
+        4,
+      ],
+      [
+        2,
+        "งานประสานคลัง",
+        "W-07 · ได้รับผลจากคลัง",
+        "ตรวจหลักฐานรับเข้า",
+        "ยืนยันผลจากคลัง",
+        "จัดสรรและแจ้งเซลล์",
+        "ตัวอย่างข้ามเวลาไปเมื่อคลังรับเข้าและตรวจปล่อยแล้ว ของที่แค่คาดว่าจะเข้ายังนำมาจองไม่ได้",
+        4,
+      ],
+      [
+        1,
+        "ตกลงกำหนดส่ง",
+        "สินค้าได้รับการจัดสรรแล้ว",
+        "บันทึกคำตอบลูกค้า",
+        "ยืนยันวันส่ง",
+        "ส่งนัดให้แอดมิน",
+        "วันที่ลูกค้าขอและวันที่รับปากส่งแยกจากกัน",
+        4,
+      ],
+      [
+        2,
+        "คิวพร้อมส่ง",
+        "O-07 · จัดส่งตามนัด",
+        "เปิดรายการส่ง",
+        "บันทึกเที่ยวส่ง",
+        "บันทึกส่งและแจ้งเซลล์",
+        "เก็บเลขเที่ยวและวันส่งจริง รอหลักฐานรับก่อนปิดส่งมอบ",
+        5,
+      ],
+      [
+        1,
+        "ติดตามการรับ",
+        "ติดต่อลูกค้าหลังส่ง",
+        "บันทึกผลติดตาม",
+        "หลักฐานการรับ",
+        "ส่งผลให้แอดมิน",
+        "เซลล์เก็บหลักฐานผู้รับ แอดมินตรวจยอด ณ เที่ยวส่ง",
+        5,
+      ],
+      [
+        2,
+        "ยืนยันยอดรับ",
+        "ตรวจหลักฐานและยอดค้าง",
+        "ตรวจยอดรับจริง",
+        "ตรวจปิดการส่งมอบ",
+        "ปิดส่งมอบ",
+        "ยืนยันรับครบทุกบรรทัดจึงปิดส่งมอบ ยอดออกบิลรอข้อมูลบัญชี",
+        6,
+      ],
+      [
+        0,
+        "ทบทวนผล",
+        "O-07 · ลูกค้ารับครบแล้ว",
+        "ดูประวัติทั้งเรื่อง",
+        "ประวัติ O-07",
+        "จบการจำลอง",
+        "ตรวจย้อนกลับตั้งแต่เริ่มนัดจนถึงหลักฐานรับสินค้าได้จากออเดอร์เดียว",
+        6,
+      ],
+    ];
+    let i = 0,
+      qty = 30,
+      price = 120,
+      po = 115,
+      rev = 1,
+      correction = false,
+      why = "",
+      historyLog = [],
+      day = "2026-12-20",
+      when = "2026-12-20",
+      channel = "LINE",
+      reasonDraft = "",
+      mismatch = true;
+    const tone = (r) => "--c:" + color[r] + ";--p:" + pale[r],
+      esc = (v) =>
+        String(v)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;"),
+      money = (v) =>
+        "฿" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }),
+      qt = () => "QT-07 R" + rev,
+      pn = () => (correction ? "PO-07 R2" : "PO-07"),
+      kv = (l, v) =>
+        '<div class="kv"><span>' + l + "</span><b>" + v + "</b></div>",
+      hint = (t, w = "") => '<div class="hint ' + w + '">' + t + "</div>",
+      stat = (k, v) =>
+        '<div class="stat"><small>' + k + "</small><b>" + v + "</b></div>",
+      next = () => (i === 7 && po === price ? 9 : i === 8 ? 7 : i + 1);
+    function seek(n) {
+      i = +n;
+      qty = 30;
+      rev = 1;
+      price = 120;
+      po = i >= 9 ? 120 : 115;
+      correction = i >= 9;
+      historyLog = [];
+      why = "";
+      day = when = "2026-12-20";
+      channel = "LINE";
+      render();
+    }
+    function render() {
+      let [r, title, desc, action, popTitle, confirm, tip, d] = data[i];
+      document.body.style.cssText = tone(r);
+      $("nav").innerHTML = data
+        .map(
+          ([a, t], j) =>
+            '<button style="' +
+            tone(a) +
+            '" class="' +
+            (j === i ? "active" : "") +
+            '" onclick="seek(' +
+            j +
+            ')"><span>' +
+            String(j + 1).padStart(2, "0") +
+            "</span>" +
+            t +
+            "</button>",
+        )
+        .join("");
+      let ref =
+          i < 3
+            ? "นัด V-01"
+            : i === 3
+              ? "RFQ-07"
+              : i < 7
+                ? qt()
+                : i < 9
+                  ? pn()
+                  : "O-07",
+        queue =
+          i === 7 && po !== price
+            ? "พบราคาต่าง"
+            : i === 7
+              ? "ราคาตรงแล้ว"
+              : i === 9
+                ? "ต้องจัดหา"
+                : i === 15
+                  ? "จบการส่งมอบ"
+                  : i === 3 && why
+                    ? "คืนแก้ราคา"
+                    : "งานของฉัน";
+      let panel =
+        '<div class="top"><span class="pill">' +
+        roles[r] +
+        " · " +
+        en[r] +
+        "</span><small>" +
+        ref +
+        "</small></div><h1>" +
+        title +
+        '</h1><div class="sub">โรงงานตัวอย่าง A　·　คุณเอ</div><div class="grid">' +
+        stat("รายการ", i < 2 ? "นัดพบ" : "BL-04") +
+        stat(i < 2 ? "เวลานัด" : "จำนวน", i < 2 ? "09.30" : qty + " ใบ") +
+        stat(
+          i < 4 ? "สถานะ" : "มูลค่า",
+          i < 3 ? "เข้าพบ" : why ? "แก้ไข" : "RFQ",
+          money(qty * price),
+        ) +
+        '</div><div class="card"><div class="top"><h3>' +
+        queue +
+        '</h3><span class="tag">01</span></div><button class="job" onclick="openBox()"><strong>' +
+        desc +
+        "</strong><small>" +
+        (i < 2
+          ? "ลูกค้าเดิม • ดูประวัติและเปิดเรื่อง"
+          : i === 3
+            ? "จากเซลล์ • ใบมีดตัดอ้อย"
+            : ref + " • ใบมีดตัดอ้อย") +
+        "</small><i>" +
+        action +
+        "　→</i></button>" +
+        (i === 3 && why
+          ? hint("เหตุผลที่คืน • " + esc(why), "warn")
+          : i === 7 && price !== po
+            ? hint(
+                "ราคาต่าง " +
+                  money(Math.abs(price - po)) +
+                  " ต่อใบ • ยังเปิดออเดอร์ไม่ได้",
+                "warn",
+              )
+            : i === 9
+              ? hint("คงคลัง 80 ใบ แต่ยังมีภาระจากออเดอร์เดิม", "warn")
+              : i === 15
+                ? hint(
+                    "รับครบ " + qty + " ใบ • ยอดค้างรับ 0 • ยังไม่ยืนยันบิล",
+                    "ok",
+                  )
+                : "") +
+        '</div><div class="card"><h3>ข้อมูลที่เชื่อมไว้</h3>' +
+        kv("ลูกค้า", "A · C-001") +
+        kv("ผู้ดูแล", "เซลล์ A") +
+        (i >= 2 ? kv("วันที่ต้องการ", day) : kv("ความสนใจ", "ใบมีดตัดอ้อย")) +
+        (i >= 4 ? kv("ใบเสนอราคา", qt()) : "") +
+        (i >= 7 ? kv("PO ลูกค้า", pn()) : "") +
+        (i >= 9 ? kv("ออเดอร์", "O-07 / 01") : "") +
+        (i >= 12 ? kv("วันตกลงส่ง", when) : "") +
+        "</div>";
+      $("root").innerHTML =
+        '<select id="jump" aria-label="เลือกฉาก" onchange="seek(this.value)">' +
+        data
+          .map(
+            ([a, t], j) =>
+              '<option value="' +
+              j +
+              '" ' +
+              (i === j ? "selected" : "") +
+              ">" +
+              (j + 1) +
+              " · " +
+              roles[a] +
+              " / " +
+              t +
+              "</option>",
+          )
+          .join("") +
+        '</select><div class="top"><span class="title">SCREEN ' +
+        String(i + 1).padStart(2, "0") +
+        "　 /　16　 •　" +
+        (r === 1 ? "MOBILE" : "DESKTOP") +
+        '</span><button class="primary" onclick="openBox()">' +
+        action +
+        ' →</button></div><div class="route">' +
+        ["ลูกค้า", "RFQ-07", qt(), "PO-07", "O-07", "SH-07", "รับครบ"]
+          .map(
+            (v, j) =>
+              '<span class="' +
+              (j === d ? "now" : j < d ? "past" : "") +
+              '">' +
+              v +
+              "</span>",
+          )
+          .join(" → ") +
+        '</div><div class="work"><div class="' +
+        (r === 1 ? "phone" : "") +
+        '">' +
+        panel +
+        '</div><div><div class="card tips"><div class="title">NEXT ACTION</div><h2>' +
+        action +
+        "</h2><p>" +
+        tip +
+        "</p><hr><small>เมื่อยืนยันในหน้าต่าง</small><h3>" +
+        (i === 15
+          ? "จบเรื่อง"
+          : roles[data[next()][0]] + " → " + data[next()][1]) +
+        '</h3></div><div class="card"><h3>ประวัติรอบนี้</h3>' +
+        (historyLog.length
+          ? historyLog.slice(-4).reverse().join("")
+          : '<p class="sub">กดปุ่มหลักเพื่อเริ่ม • เลือกขั้นจากเมนูจะเริ่มตัวอย่างใหม่ที่ขั้นนั้น</p>') +
+        '</div><p class="dim">เฉพาะการจำลอง • ไม่ส่งข้อความ ไม่สร้างเอกสารจริง ไม่บันทึกใน CRM</p></div></div>';
+      window.scrollTo(0, 0);
+    }
+    function field(label, id, value, type = "text", attrs = "") {
+      return (
+        '<label class="field">' +
+        label +
+        '<input required id="' +
+        id +
+        '" type="' +
+        type +
+        '" value="' +
+        esc(value) +
+        '" ' +
+        attrs +
+        "></label>"
+      );
+    }
+    function openBox() {
+      let [r, t, d, a, title, cta] = data[i],
+        p = $("pop"),
+        bad = price !== po,
+        tot = money(qty * price),
+        stock = 20 + qty,
+        inner = [
+          kv("ผู้ติดต่อ", "คุณเอ • ฝ่ายจัดซื้อ") +
+            kv("รุ่นเครื่อง", "รถตัดอ้อย A") +
+            kv("นัดหมาย", "17 ธ.ค. 09.30") +
+            hint("ลูกค้าเดิม • มีประวัติซื้อ BL-04"),
+          '<label class="field">รายการสินค้า<select><option>BL-04 · ใบมีดตัดอ้อย / ใบ</option></select></label>' +
+            field(
+              "จำนวน (ใบ)",
+              "qty",
+              qty,
+              "number",
+              'min="1" max="9999" step="1"',
+            ) +
+            field(
+              "ลูกค้าต้องการรับวันที่",
+              "due",
+              day,
+              "date",
+              'min="2026-12-20"',
+            ) +
+            hint(
+              "ของว่าง 20 ใบ แต่คิวเดิมยังขาดจัดสรร 40 ใบ • ขอราคาได้ ยังไม่ยืนยันวันส่ง",
+              "warn",
+            ),
+          kv("สินค้า", "BL-04 × " + qty + " ใบ") +
+            kv("วันที่ต้องการรับ", day) +
+            kv("กำหนดตอบราคา", "17 ธ.ค. ก่อน 11.00 น.") +
+            kv("ผู้รับงาน", "แอดมินขาย") +
+            hint("แนบข้อมูลจากนัด V-01 แล้ว"),
+          kv("คำขอ", "RFQ-07 • " + qty + " ใบ") +
+            (why ? hint("แก้ไขตามคำขอ • " + esc(why), "warn") : "") +
+            field(
+              "ราคาต่อใบก่อน VAT (บาท)",
+              "price",
+              price,
+              "number",
+              'min="1" max="999999" step="0.01" oninput="document.getElementById(\'amt\').textContent=money(this.value*qty)"',
+            ) +
+            kv("รวมก่อน VAT", '<span id="amt">' + tot + "</span>") +
+            hint("กรณีจำลองนี้ต้องขออนุมัติราคา • " + qt()),
+          kv("ฉบับที่ตรวจ", qt()) +
+            kv("จำนวน", qty + " ใบ") +
+            kv("ราคา / ใบ", money(price)) +
+            kv("ก่อน VAT", tot) +
+            field(
+              "เหตุผลเมื่อส่งกลับแก้ไข",
+              "why",
+              "",
+              "text",
+              'placeholder="ระบุสิ่งที่ให้แก้"',
+            ) +
+            hint("อนุมัติแล้วส่งให้เซลล์ • หากคืนแก้จะสร้างฉบับถัดไป"),
+          kv("เอกสาร", qt()) +
+            kv("ยอดเสนอ", tot) +
+            '<label class="field">ช่องทาง<select id="chan"><option>LINE</option><option>Email</option></select></label>' +
+            hint("จำลองว่าส่งแล้ว • นัดติดตาม 18 ธ.ค. เวลา 10.00 น."),
+          kv("อ้างอิง", qt() + " · " + money(price) + " / ใบ") +
+            '<label class="field">PO-07 • เอกสารจำลอง<select id="poval"><option value="' +
+            (price === 115 ? 110 : 115) +
+            '">ราคาต่าง · ' +
+            (price === 115 ? 110 : 115) +
+            ' บาท</option><option value="' +
+            price +
+            '">ราคาตรง · ' +
+            money(price) +
+            "</option></select></label>" +
+            kv("จำนวน", qty + " ใบ") +
+            kv("วันที่ต้องการรับ", day),
+          "<table><tr><th>รายการ</th><th>" +
+            qt() +
+            "</th><th>" +
+            pn() +
+            "</th></tr><tr><td>พาร์ท</td><td>BL-04</td><td>BL-04</td></tr><tr><td>จำนวน</td><td>" +
+            qty +
+            "</td><td>" +
+            qty +
+            '</td></tr><tr class="' +
+            (bad ? "compare" : "") +
+            '"><td>ราคา</td><td>' +
+            money(price) +
+            "</td><td>" +
+            money(po) +
+            "</td></tr></table>" +
+            hint(
+              bad
+                ? "ราคาต่างรวม " +
+                    money(Math.abs(price - po) * qty) +
+                    " • คืนให้เซลล์ยืนยันกับลูกค้า"
+                : "ตรงกัน • ตรวจไม่พบเลขซ้ำในตัวอย่าง",
+              bad ? "warn" : "ok",
+            ),
+          kv("ใบเสนอราคา", money(price) + " / ใบ") +
+            kv("PO-07 เดิม", money(po) + " / ใบ") +
+            hint(
+              "ลูกค้ายืนยันแก้ราคาเป็น " +
+                money(price) +
+                " บาท • จำลองแนบ PO-07 R2 โดยเก็บฉบับเดิม",
+            ),
+          kv("นับจริง − กัก − จอง", "80 − 10 − 50 = 20") +
+            kv("ยังไม่ได้จัดสรรคิวเดิม", "40 ใบ") +
+            kv("ความต้องการใหม่", qty + " ใบ") +
+            hint(
+              "ต้องเติม " +
+                stock +
+                " ใบ จึงพอทั้งสองคิว • เปิด W-07 ให้คลังตอบก่อน 15.00 น.",
+              "warn",
+            ),
+          kv("คลัง A • 19 ธ.ค.", "รับเข้า " + stock + " ใบ") +
+            kv("ว่างรวมหลังตรวจปล่อย", 20 + stock + " ใบ") +
+            kv("กันให้คิวเดิมก่อน", "40 ใบ") +
+            kv("กันให้ O-07", qty + " ใบ") +
+            hint("ว่างหลังจัดสรร 0 ใบ • เอกสารรับเข้า GR-07", "ok"),
+          kv("ต้องการรับ", day) +
+            kv("พร้อมตั้งแต่", "2026-12-19") +
+            field(
+              "วันส่งที่ตกลง • จำลองรับวันเดียวกัน",
+              "when",
+              day,
+              "date",
+              'min="2026-12-19" max="' + day + '"',
+            ) +
+            hint("หากตกลงไม่ได้ให้กลับไปตรวจแผนก่อนสัญญาวันส่ง"),
+          kv("วันส่ง", when) +
+            kv("ยอดจัดสรร", qty + " ใบ") +
+            kv("เลขเที่ยว", "SH-07") +
+            kv("หลักฐาน", "ใบส่งของจำลอง DO-07") +
+            hint("จำลองส่งเต็มจำนวน • ยอดรับยังเป็น 0"),
+          kv("เที่ยวส่ง", "SH-07") +
+            kv("ผู้รับ", "คุณเอ • " + when) +
+            kv("รับจริง", qty + " ใบ") +
+            hint("แนบหลักฐานรับครบ POD-07 จำลอง"),
+          kv("สั่ง / ส่ง / รับ", qty + " / " + qty + " / " + qty) +
+            kv("ค้างส่ง", "0 ใบ") +
+            kv("ระหว่างทาง", "0 ใบ") +
+            kv("หลักฐาน", "POD-07") +
+            hint("ปิดเฉพาะการส่งมอบ • รอข้อมูลบิลแยก", "ok"),
+          kv("เอกสาร", "RFQ-07 → " + qt() + " → " + pn()) +
+            kv("ออเดอร์", "O-07 → SH-07 → POD-07") +
+            kv("ผล", "รับครบ " + qty + " ใบ") +
+            (historyLog.join("") ||
+              hint("โหมดเปิดดูเฉพาะหน้า • ยังไม่มีประวัติรอบนี้")),
+        ][i];
+      if (i === 7 && bad) cta = "คืนให้เซลล์แก้ PO";
+      p.className = [3, 4, 7, 9, 10, 14, 15].includes(i) ? "drawer" : "";
+      p.innerHTML =
+        '<form id="form"><div class="top"><span class="pill">' +
+        roles[r] +
+        " • " +
+        (p.className ? "แผงรายละเอียด" : "หน้าต่างยืนยัน") +
+        '</span><button type="button" class="close" onclick="$(\'pop\').close()" aria-label="ปิด">×</button></div><h2>' +
+        title +
+        '</h2><p class="sub">โรงงานตัวอย่าง A　/　BL-04</p>' +
+        inner +
+        '<div id="err" class="err"></div><div class="actions">' +
+        (i === 4
+          ? '<button type="button" onclick="backPrice()">คืนแก้ราคา</button>'
+          : "") +
+        '<button class="primary">' +
+        cta +
+        " →</button></div></form>";
+      if (i === 4) $("why").required = false;
+      $("form").onsubmit = (e) => {
+        e.preventDefault();
+        advance(cta);
+      };
+      p.showModal();
+      p.scrollTop = 0;
+    }
+    function add(t) {
+      historyLog.push(
+        '<div class="event"><b>' +
+          roles[data[i][0]] +
+          "</b> · " +
+          esc(t) +
+          "</div>",
+      );
+    }
+    function backPrice() {
+      let v = $("why").value.trim();
+      if (!v) {
+        $("err").textContent = "กรุณาระบุเหตุผลเพื่อให้แอดมินแก้ได้ตรงจุด";
+        return;
+      }
+      add("คืน " + qt() + " • " + v);
+      why = v;
+      rev++;
+      i = 3;
+      $("pop").close();
+      render();
+    }
+    function advance(t) {
+      if (i === 1) {
+        qty = +$("qty").value;
+        day = $("due").value;
+      }
+      if (i === 3) {
+        price = +$("price").value;
+        why = "";
+        t += " · " + qt() + " " + money(price);
+      }
+      if (i === 5) {
+        channel = $("chan").value;
+        t += " · " + channel;
+      }
+      if (i === 6) {
+        po = +$("poval").value;
+        t += " · " + money(po);
+      }
+      if (i === 8) {
+        po = price;
+        correction = true;
+        t += " · PO-07 R2";
+      }
+      if (i === 11) when = $("when").value;
+      $("pop").close();
+      if (i === 15) {
+        $("root").innerHTML =
+          '<section class="card"><div class="pill">จบการจำลอง • O-07</div><h1>ลูกค้ารับครบ ' +
+          qty +
+          " ใบ</h1>" +
+          kv("ยอดออเดอร์ก่อน VAT", money(price * qty)) +
+          kv("ยอดบิล", "ยังไม่ได้ยืนยัน") +
+          historyLog.join("") +
+          '<button class="primary" onclick="location.reload()">ทดลองรอบใหม่</button></section>';
+        window.scrollTo(0, 0);
+        return;
+      }
+      add(t);
+      i = next();
+      render();
+    }
+    render();
+  </script>
+</html>

@@ -1,0 +1,1184 @@
+[
+  {
+    "title": "ติดตามทีม",
+    "steps": [
+      {
+        "role": 0,
+        "name": "ภาพรวมยอดขาย",
+        "targets": [
+          {
+            "code": "01",
+            "label": "ยอดขายและออเดอร์",
+            "to": "/"
+          }
+        ],
+        "action": "เจาะยอด",
+        "branches": []
+      },
+      {
+        "role": 0,
+        "name": "รายการเสี่ยง",
+        "targets": [
+          {
+            "code": "02",
+            "label": "ทะเบียนออเดอร์",
+            "to": "/fulfillment"
+          }
+        ],
+        "action": "เปิดงาน",
+        "branches": []
+      },
+      {
+        "role": 0,
+        "name": "ตรวจออเดอร์",
+        "targets": [
+          {
+            "code": "03",
+            "label": "รายละเอียดงาน",
+            "to": "/fulfillment?panel=stock"
+          },
+          {
+            "code": "06",
+            "label": "ประวัติงาน",
+            "to": "/fulfillment?panel=history"
+          }
+        ],
+        "action": "มอบหมาย",
+        "branches": [
+          {
+            "label": "↗ ตรวจยอดส่ง • 05.02",
+            "step": "05.02"
+          }
+        ]
+      },
+      {
+        "role": 2,
+        "name": "รับงานแก้ไข",
+        "targets": [
+          {
+            "code": "201",
+            "label": "งานติดตาม",
+            "to": "/action_items"
+          }
+        ],
+        "action": "แจ้งกำหนด",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "ติดต่อกลับ",
+        "targets": [
+          {
+            "code": "102",
+            "label": "ประวัติการเข้าพบ",
+            "to": "/timeline"
+          }
+        ],
+        "action": "รายงานผล",
+        "branches": []
+      },
+      {
+        "role": 0,
+        "name": "ทบทวนผล",
+        "targets": [
+          {
+            "code": "01",
+            "label": "กลับ Dashboard",
+            "to": "/"
+          }
+        ],
+        "action": "",
+        "branches": [
+          {
+            "label": "↶ ยังไม่จบ • คืนแอดมิน 01.03",
+            "step": "01.03"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "ลูกค้า",
+    "steps": [
+      {
+        "role": 1,
+        "name": "ค้นหาลูกค้า",
+        "targets": [
+          {
+            "code": "215",
+            "label": "ลีด",
+            "to": "/leads"
+          },
+          {
+            "code": "212",
+            "label": "บริษัท",
+            "to": "/companies"
+          }
+        ],
+        "action": "เปิดบริษัท",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "ลูกค้า 360°",
+        "targets": [
+          {
+            "code": "258",
+            "label": "ผู้ติดต่อ",
+            "to": "/contacts"
+          },
+          {
+            "code": "206",
+            "label": "ที่อยู่",
+            "to": "/company_addresses/create"
+          },
+          {
+            "code": "209",
+            "label": "เขตขาย",
+            "to": "/company_territories/create"
+          }
+        ],
+        "action": "ดูข้อมูล",
+        "branches": [
+          {
+            "label": "↗ สั่งซ้ำ • 05.01",
+            "step": "05.01"
+          }
+        ]
+      },
+      {
+        "role": 1,
+        "name": "ประเมินลูกค้า",
+        "targets": [
+          {
+            "code": "207",
+            "label": "รูปแบบธุรกิจ",
+            "to": "/company_business_models/create"
+          },
+          {
+            "code": "210",
+            "label": "กำลังการผลิต",
+            "to": "/customer_capacity_profiles/create"
+          },
+          {
+            "code": "252",
+            "label": "รถและเครื่องจักร",
+            "to": "/customer_fleets"
+          }
+        ],
+        "action": "ดูประวัติ",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "ความต้องการ",
+        "targets": [
+          {
+            "code": "253",
+            "label": "ประวัติซื้อ",
+            "to": "/customer_purchase_history"
+          },
+          {
+            "code": "254",
+            "label": "ความต้องการ",
+            "to": "/customer_requirements"
+          },
+          {
+            "code": "211",
+            "label": "การใช้พาร์ท",
+            "to": "/customer_part_usage/create"
+          }
+        ],
+        "action": "เลือกสินค้า",
+        "branches": [
+          {
+            "label": "↗ ขอพัฒนา • 07.01",
+            "step": "07.01"
+          }
+        ]
+      },
+      {
+        "role": 1,
+        "name": "สินค้าที่สนใจ",
+        "targets": [
+          {
+            "code": "208",
+            "label": "ความสนใจ",
+            "to": "/company_product_interests/create"
+          },
+          {
+            "code": "103",
+            "label": "แค็ตตาล็อก",
+            "to": "/catalog"
+          }
+        ],
+        "action": "นัดพบ",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "นัดหมาย",
+        "targets": [
+          {
+            "code": "104",
+            "label": "ปฏิทิน",
+            "to": "/calendar"
+          },
+          {
+            "code": "201",
+            "label": "งานติดตาม",
+            "to": "/action_items"
+          }
+        ],
+        "action": "",
+        "branches": [
+          {
+            "label": "↗ ถึงวันนัด • 03.01",
+            "step": "03.01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "เข้าพบ",
+    "steps": [
+      {
+        "role": 1,
+        "name": "งานวันนี้",
+        "targets": [
+          {
+            "code": "104",
+            "label": "ปฏิทิน",
+            "to": "/calendar"
+          },
+          {
+            "code": "201",
+            "label": "งานติดตาม",
+            "to": "/action_items"
+          }
+        ],
+        "action": "เริ่มพบ",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "เข้าพบลูกค้า",
+        "targets": [
+          {
+            "code": "101",
+            "label": "บันทึกเข้าพบ",
+            "to": "/field-visit"
+          },
+          {
+            "code": "202",
+            "label": "กิจกรรม",
+            "to": "/activities"
+          },
+          {
+            "code": "203",
+            "label": "ผู้ร่วมกิจกรรม",
+            "to": "/activity_participants/create"
+          }
+        ],
+        "action": "แนบข้อมูล",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "ผลการเข้าพบ",
+        "targets": [
+          {
+            "code": "204",
+            "label": "ภาพถ่าย",
+            "to": "/activity_photos/create"
+          },
+          {
+            "code": "205",
+            "label": "สินค้าที่คุย",
+            "to": "/activity_products/create"
+          },
+          {
+            "code": "102",
+            "label": "ดูประวัติ",
+            "to": "/timeline"
+          }
+        ],
+        "action": "ขอตัวอย่าง",
+        "branches": [
+          {
+            "label": "↗ เลือกพาร์ท • 08.01",
+            "step": "08.01"
+          }
+        ]
+      },
+      {
+        "role": 2,
+        "name": "เตรียมตัวอย่าง",
+        "targets": [
+          {
+            "code": "255",
+            "label": "ตัวอย่าง",
+            "to": "/customer_samples"
+          },
+          {
+            "code": "246",
+            "label": "เอกสารอ้างอิง",
+            "to": "/document_references/create"
+          }
+        ],
+        "action": "แจ้งส่ง",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "ติดตามผลทดลอง",
+        "targets": [
+          {
+            "code": "255",
+            "label": "ดูผลรายตัว",
+            "to": "/customer_samples"
+          },
+          {
+            "code": "201",
+            "label": "นัดติดตาม",
+            "to": "/action_items"
+          }
+        ],
+        "action": "ผลผ่าน",
+        "branches": [
+          {
+            "label": "↶ รอผล • นัดใหม่ 03.01",
+            "step": "03.01"
+          }
+        ]
+      },
+      {
+        "role": 1,
+        "name": "โอกาสขาย",
+        "targets": [
+          {
+            "code": "257",
+            "label": "ดีล",
+            "to": "/deals"
+          },
+          {
+            "code": "213",
+            "label": "คู่แข่ง",
+            "to": "/deal_competitors/create"
+          },
+          {
+            "code": "214",
+            "label": "สินค้าในดีล",
+            "to": "/deal_products/create"
+          }
+        ],
+        "action": "",
+        "branches": [
+          {
+            "label": "↗ ขอราคา • 04.01",
+            "step": "04.01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "เสนอราคา",
+    "steps": [
+      {
+        "role": 1,
+        "name": "ขอราคา",
+        "targets": [
+          {
+            "code": "220",
+            "label": "คำขอราคา",
+            "to": "/rfqs"
+          },
+          {
+            "code": "219",
+            "label": "รายการ RFQ",
+            "to": "/rfq_items/create"
+          }
+        ],
+        "action": "ส่งคำขอ",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "จัดทำราคา",
+        "targets": [
+          {
+            "code": "218",
+            "label": "ใบเสนอราคา",
+            "to": "/quotations"
+          },
+          {
+            "code": "217",
+            "label": "รายการราคา",
+            "to": "/quotation_items/create"
+          }
+        ],
+        "action": "ขออนุมัติ",
+        "branches": []
+      },
+      {
+        "role": 0,
+        "name": "ตรวจเงื่อนไข",
+        "targets": [
+          {
+            "code": "218",
+            "label": "ใบเสนอราคา",
+            "to": "/quotations"
+          },
+          {
+            "code": "241",
+            "label": "กฎอนุมัติ",
+            "to": "/approval_rules"
+          }
+        ],
+        "action": "อนุมัติ",
+        "branches": [
+          {
+            "label": "↶ ไม่อนุมัติ • แก้ราคา 04.02",
+            "step": "04.02"
+          }
+        ]
+      },
+      {
+        "role": 1,
+        "name": "ส่งให้ลูกค้า",
+        "targets": [
+          {
+            "code": "218",
+            "label": "ใบเสนอราคา",
+            "to": "/quotations"
+          },
+          {
+            "code": "246",
+            "label": "เอกสาร",
+            "to": "/document_references/create"
+          }
+        ],
+        "action": "ตามผล",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "ผลตอบรับ",
+        "targets": [
+          {
+            "code": "201",
+            "label": "ติดตาม",
+            "to": "/action_items"
+          },
+          {
+            "code": "257",
+            "label": "โอกาสขาย",
+            "to": "/deals"
+          }
+        ],
+        "action": "ลูกค้าสั่ง",
+        "branches": [
+          {
+            "label": "↶ ต่อรอง • ขอฉบับใหม่ 04.02",
+            "step": "04.02"
+          }
+        ]
+      },
+      {
+        "role": 1,
+        "name": "รับหลักฐาน",
+        "targets": [
+          {
+            "code": "08",
+            "label": "เปิดคำร้อง Forecast",
+            "to": "/fulfillment?lane=forecast"
+          },
+          {
+            "code": "246",
+            "label": "แนบหลักฐาน",
+            "to": "/document_references/create"
+          }
+        ],
+        "action": "",
+        "branches": [
+          {
+            "label": "↗ ตรวจออเดอร์ • 05.01",
+            "step": "05.01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "ส่งมอบ",
+    "steps": [
+      {
+        "role": 1,
+        "name": "รับคำร้อง Forecast",
+        "targets": [
+          {
+            "code": "212",
+            "label": "ลูกค้า",
+            "to": "/companies"
+          },
+          {
+            "code": "08",
+            "label": "เปิดคำร้อง Forecast",
+            "to": "/fulfillment?lane=forecast"
+          }
+        ],
+        "action": "ส่งตรวจ",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "ตรวจรายการ",
+        "targets": [
+          {
+            "code": "02A",
+            "label": "ยืนยัน Actual",
+            "to": "/fulfillment?lane=confirm"
+          },
+          {
+            "code": "02",
+            "label": "ทะเบียนงาน",
+            "to": "/fulfillment"
+          },
+          {
+            "code": "03",
+            "label": "รายละเอียด",
+            "to": "/fulfillment?panel=stock"
+          },
+          {
+            "code": "07",
+            "label": "แก้ไข",
+            "to": "/fulfillment?panel=edit"
+          }
+        ],
+        "action": "ตรวจของ",
+        "branches": [
+          {
+            "label": "↶ ข้อมูลไม่ครบ • คืนเซลล์ 05.01",
+            "step": "05.01"
+          }
+        ]
+      },
+      {
+        "role": 2,
+        "name": "จัดสรรสินค้า",
+        "targets": [
+          {
+            "code": "09",
+            "label": "สต็อก",
+            "to": "/fulfillment?panel=summary"
+          },
+          {
+            "code": "04",
+            "label": "จัดซื้อ PR / PO",
+            "to": "/fulfillment?panel=procurement"
+          }
+        ],
+        "action": "แจ้งพร้อม",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "นัดวันถึงลูกค้า",
+        "targets": [
+          {
+            "code": "02B",
+            "label": "ส่งให้ผู้จัดการ",
+            "to": "/fulfillment?lane=confirm"
+          },
+          {
+            "code": "02C",
+            "label": "อนุมัติ SO",
+            "to": "/fulfillment?lane=pending"
+          },
+          {
+            "code": "03",
+            "label": "รายละเอียดงาน",
+            "to": "/fulfillment?panel=stock"
+          },
+          {
+            "code": "06",
+            "label": "ประวัติ",
+            "to": "/fulfillment?panel=history"
+          }
+        ],
+        "action": "ยืนยัน",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "จัดส่งแต่ละเที่ยว",
+        "targets": [
+          {
+            "code": "05",
+            "label": "ส่งสินค้า",
+            "to": "/fulfillment?panel=delivery"
+          },
+          {
+            "code": "06",
+            "label": "บันทึก",
+            "to": "/fulfillment?panel=history"
+          }
+        ],
+        "action": "ตรวจรับ",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "ยืนยันยอดรับ",
+        "targets": [
+          {
+            "code": "05",
+            "label": "ยืนยันรับ",
+            "to": "/fulfillment?panel=delivery"
+          },
+          {
+            "code": "03",
+            "label": "ยอดคงเหลือ",
+            "to": "/fulfillment?panel=stock"
+          }
+        ],
+        "action": "",
+        "branches": [
+          {
+            "label": "↗ รับครบ • ลูกค้า 02.02",
+            "step": "02.02"
+          },
+          {
+            "label": "↶ ส่งไม่ครบ • จัดสรร 05.03",
+            "step": "05.03"
+          },
+          {
+            "label": "↗ พบปัญหา • 06.01",
+            "step": "06.01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "หลังขาย",
+    "steps": [
+      {
+        "role": 1,
+        "name": "เปิดประวัติส่ง",
+        "targets": [
+          {
+            "code": "212",
+            "label": "ลูกค้า",
+            "to": "/companies"
+          },
+          {
+            "code": "05",
+            "label": "เที่ยวส่ง",
+            "to": "/fulfillment?panel=delivery"
+          }
+        ],
+        "action": "แจ้งปัญหา",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "เปิดเคส",
+        "targets": [
+          {
+            "code": "223",
+            "label": "เคสบริการ",
+            "to": "/service_cases"
+          },
+          {
+            "code": "222",
+            "label": "พาร์ทที่พบปัญหา",
+            "to": "/service_case_products/create"
+          }
+        ],
+        "action": "ส่งตรวจ",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "ประสานคุณภาพ",
+        "targets": [
+          {
+            "code": "221",
+            "label": "บันทึกการสื่อสาร",
+            "to": "/service_case_communications/create"
+          },
+          {
+            "code": "246",
+            "label": "หลักฐาน",
+            "to": "/document_references/create"
+          }
+        ],
+        "action": "ขอยกเว้น",
+        "branches": [
+          {
+            "label": "↗ ไม่ต้องอนุมัติ • 06.05",
+            "step": "06.05"
+          }
+        ]
+      },
+      {
+        "role": 0,
+        "name": "พิจารณาเคส",
+        "targets": [
+          {
+            "code": "223",
+            "label": "ตรวจเคส",
+            "to": "/service_cases"
+          }
+        ],
+        "action": "อนุมัติ",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "ติดตามการแก้",
+        "targets": [
+          {
+            "code": "221",
+            "label": "ประวัติการแก้",
+            "to": "/service_case_communications/create"
+          },
+          {
+            "code": "246",
+            "label": "แนบผล",
+            "to": "/document_references/create"
+          }
+        ],
+        "action": "ส่งผล",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "ยืนยันกับลูกค้า",
+        "targets": [
+          {
+            "code": "223",
+            "label": "ปิดเคส",
+            "to": "/service_cases"
+          },
+          {
+            "code": "102",
+            "label": "ประวัติ",
+            "to": "/timeline"
+          }
+        ],
+        "action": "",
+        "branches": [
+          {
+            "label": "↗ ปิดเคส • 02.02",
+            "step": "02.02"
+          },
+          {
+            "label": "↶ ยังมีปัญหา • ตรวจซ้ำ 06.03",
+            "step": "06.03"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "พัฒนาสินค้า",
+    "steps": [
+      {
+        "role": 1,
+        "name": "ความต้องการใหม่",
+        "targets": [
+          {
+            "code": "254",
+            "label": "ความต้องการ",
+            "to": "/customer_requirements"
+          },
+          {
+            "code": "103",
+            "label": "แค็ตตาล็อก",
+            "to": "/catalog"
+          }
+        ],
+        "action": "ขอพัฒนา",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "เปิดโครงการ",
+        "targets": [
+          {
+            "code": "237",
+            "label": "โครงการพัฒนา",
+            "to": "/dev_projects"
+          },
+          {
+            "code": "238",
+            "label": "ข้อกำหนด",
+            "to": "/dev_project_requirements/create"
+          }
+        ],
+        "action": "วางแผน",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "ติดตามโครงการ",
+        "targets": [
+          {
+            "code": "236",
+            "label": "แผนงาน",
+            "to": "/dev_project_milestones/create"
+          },
+          {
+            "code": "239",
+            "label": "ความเสี่ยง",
+            "to": "/dev_project_risks/create"
+          }
+        ],
+        "action": "บันทึกผล",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "ตัวอย่างโครงการ",
+        "targets": [
+          {
+            "code": "240",
+            "label": "ตัวอย่างพัฒนา",
+            "to": "/dev_project_samples/create"
+          },
+          {
+            "code": "246",
+            "label": "เอกสาร",
+            "to": "/document_references/create"
+          }
+        ],
+        "action": "ส่งทดลอง",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "ทดสอบกับลูกค้า",
+        "targets": [
+          {
+            "code": "255",
+            "label": "ผลทดลอง",
+            "to": "/customer_samples"
+          },
+          {
+            "code": "201",
+            "label": "นัดติดตาม",
+            "to": "/action_items"
+          }
+        ],
+        "action": "รายงาน",
+        "branches": [
+          {
+            "label": "↗ ผ่านและขอราคา • 04.01",
+            "step": "04.01"
+          },
+          {
+            "label": "↶ ไม่ผ่าน • ปรับแผน 07.03",
+            "step": "07.03"
+          }
+        ]
+      },
+      {
+        "role": 0,
+        "name": "ตรวจความคืบหน้า",
+        "targets": [
+          {
+            "code": "237",
+            "label": "โครงการ",
+            "to": "/dev_projects"
+          },
+          {
+            "code": "01",
+            "label": "ภาพรวม",
+            "to": "/"
+          }
+        ],
+        "action": "",
+        "branches": []
+      }
+    ]
+  },
+  {
+    "title": "ข้อมูลสินค้า",
+    "steps": [
+      {
+        "role": 1,
+        "name": "ค้นหาพาร์ท",
+        "targets": [
+          {
+            "code": "103",
+            "label": "แค็ตตาล็อก",
+            "to": "/catalog"
+          },
+          {
+            "code": "233",
+            "label": "สินค้า",
+            "to": "/products"
+          }
+        ],
+        "action": "ขอแก้ไข",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "ตรวจรุ่นเครื่อง",
+        "targets": [
+          {
+            "code": "227",
+            "label": "ผู้ผลิต",
+            "to": "/manufacturers"
+          },
+          {
+            "code": "226",
+            "label": "รุ่นเครื่อง",
+            "to": "/machine_models"
+          },
+          {
+            "code": "224",
+            "label": "แบรนด์",
+            "to": "/brands"
+          }
+        ],
+        "action": "จับคู่",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "การใช้งาน",
+        "targets": [
+          {
+            "code": "225",
+            "label": "เครื่องที่ใช้ได้",
+            "to": "/product_machine_applications"
+          },
+          {
+            "code": "228",
+            "label": "รหัสลูกค้า",
+            "to": "/product_customer_references/create"
+          },
+          {
+            "code": "230",
+            "label": "พาร์ทเกี่ยวข้อง",
+            "to": "/product_relations/create"
+          }
+        ],
+        "action": "เปิดสเปก",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "ข้อมูลวิศวกรรม",
+        "targets": [
+          {
+            "code": "232",
+            "label": "สเปก",
+            "to": "/product_specifications/create"
+          },
+          {
+            "code": "231",
+            "label": "รุ่นแก้ไข",
+            "to": "/product_revisions/create"
+          },
+          {
+            "code": "229",
+            "label": "หมวดสินค้า",
+            "to": "/product_hierarchy_nodes"
+          }
+        ],
+        "action": "ตรวจช่องทาง",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "เครือข่ายขาย",
+        "targets": [
+          {
+            "code": "235",
+            "label": "ตัวแทน",
+            "to": "/dealer_networks"
+          },
+          {
+            "code": "234",
+            "label": "พื้นที่สินค้า",
+            "to": "/dealer_product_coverage/create"
+          }
+        ],
+        "action": "แจ้งผล",
+        "branches": []
+      },
+      {
+        "role": 1,
+        "name": "เลือกพาร์ท",
+        "targets": [
+          {
+            "code": "103",
+            "label": "แค็ตตาล็อก",
+            "to": "/catalog"
+          },
+          {
+            "code": "205",
+            "label": "เพิ่มในกิจกรรม",
+            "to": "/activity_products/create"
+          }
+        ],
+        "action": "",
+        "branches": [
+          {
+            "label": "↗ คืนรายการไปใบเข้าพบ • 03.03",
+            "step": "03.03"
+          },
+          {
+            "label": "↗ เพิ่มในคำขอราคา • 04.01",
+            "step": "04.01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "ตั้งค่า",
+    "steps": [
+      {
+        "role": 1,
+        "name": "บัญชีของฉัน",
+        "targets": [
+          {
+            "code": "105",
+            "label": "โปรไฟล์",
+            "to": "/profile"
+          },
+          {
+            "code": "108",
+            "label": "ประวัติอัปเดต",
+            "to": "/changelog"
+          }
+        ],
+        "action": "ขอปรับ",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "ข้อมูลกลาง",
+        "targets": [
+          {
+            "code": "106",
+            "label": "ตั้งค่า",
+            "to": "/settings"
+          },
+          {
+            "code": "107",
+            "label": "นำเข้า",
+            "to": "/import"
+          },
+          {
+            "code": "256",
+            "label": "แถวต้นทาง",
+            "to": "/customer_source_rows"
+          }
+        ],
+        "action": "เปิดเมนู",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "พื้นที่และตลาด",
+        "targets": [
+          {
+            "code": "243",
+            "label": "รูปแบบธุรกิจ",
+            "to": "/business_models"
+          },
+          {
+            "code": "251",
+            "label": "เขตการขาย",
+            "to": "/territories"
+          }
+        ],
+        "action": "เปิดเมนู",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "กระบวนการขาย",
+        "targets": [
+          {
+            "code": "250",
+            "label": "ไปป์ไลน์",
+            "to": "/pipelines"
+          },
+          {
+            "code": "249",
+            "label": "ขั้นตอนขาย",
+            "to": "/pipeline_stages/create"
+          }
+        ],
+        "action": "เปิดเมนู",
+        "branches": []
+      },
+      {
+        "role": 2,
+        "name": "ตัวเลือกและฟิลด์",
+        "targets": [
+          {
+            "code": "248",
+            "label": "หมวดตัวเลือก",
+            "to": "/option_categories/create"
+          },
+          {
+            "code": "247",
+            "label": "ตัวเลือก",
+            "to": "/master_options"
+          },
+          {
+            "code": "244",
+            "label": "ฟิลด์กำหนดเอง",
+            "to": "/custom_field_definitions"
+          }
+        ],
+        "action": "ขอสิทธิ์",
+        "branches": []
+      },
+      {
+        "role": 3,
+        "name": "ผู้ดูแลระบบ",
+        "targets": [
+          {
+            "code": "110",
+            "label": "บัญชีผู้ใช้",
+            "to": "/lan-account"
+          },
+          {
+            "code": "109",
+            "label": "สิทธิ์",
+            "to": "/permissions"
+          },
+          {
+            "code": "245",
+            "label": "บทบาท",
+            "to": "/ddc_roles/create"
+          },
+          {
+            "code": "242",
+            "label": "ตรวจสอบย้อนหลัง",
+            "to": "/audit_log"
+          }
+        ],
+        "action": "",
+        "branches": [
+          {
+            "label": "↗ กลับหน้าหลักตามสิทธิ์",
+            "step": "ิทธิ์"
+          }
+        ]
+      }
+    ]
+  }
+]

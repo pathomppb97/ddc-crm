@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { useOpenTasks, useBangkokDate } from "./useFollowUps";
+import { overdueTasks } from "../domain/followUp";
 import {
   useGetIdentity,
   useGetList,
@@ -19,6 +22,7 @@ import { useDdcLocale } from "../ui/labels";
  * overdue follow-ups, refreshed every minute.
  */
 export const NotificationsBell = () => {
+  const [open, setOpen] = useState(false);
   const translate = useTranslate();
   const locale = useDdcLocale();
   const { identity } = useGetIdentity();
@@ -28,27 +32,17 @@ export const NotificationsBell = () => {
     "notifications",
     {
       filter: { recipient_sales_id: identity?.id, "read_at@is": null },
-      pagination: { page: 1, perPage: 20 },
+      pagination: { page: 1, perPage: Number.MAX_SAFE_INTEGER },
       sort: { field: "created_at", order: "DESC" },
     },
     { enabled, refetchInterval: 60_000 },
   );
-  const today = new Date().toISOString().slice(0, 10);
-  const { total: overdue = 0 } = useGetList(
-    "action_items",
-    {
-      filter: {
-        sales_id: identity?.id,
-        "status@in": "(open,in_progress)",
-        "due_date@lt": today,
-      },
-      pagination: { page: 1, perPage: 1 },
-      sort: { field: "due_date", order: "ASC" },
-    },
-    { enabled, refetchInterval: 60_000 },
-  );
-  const count = notifications.length + (overdue > 0 ? 1 : 0);
-
+  const today = useBangkokDate();
+  const tasks = useOpenTasks(enabled);
+  const overdue = enabled
+    ? overdueTasks(tasks.data ?? [], identity?.id, today).length
+    : 0;
+  const count = notifications.length + overdue;
   const markAllRead = () =>
     updateMany(
       "notifications",
@@ -60,7 +54,7 @@ export const NotificationsBell = () => {
     );
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           <Button
@@ -78,7 +72,7 @@ export const NotificationsBell = () => {
           </Button>
         }
       />
-      <PopoverContent align="end" className="w-80">
+      <PopoverContent align="end" className="w-80 max-w-[95vw]">
         <div className="mb-2 flex items-center justify-between">
           <p className="text-sm font-semibold">
             {translate("ddc.notifications.title")}
@@ -93,19 +87,27 @@ export const NotificationsBell = () => {
           {overdue > 0 ? (
             <li>
               <Link
-                to={`/action_items?filter=${encodeURIComponent(JSON.stringify({ sales_id: identity?.id, status: "open" }))}`}
+                to="/calendar?view=overdue"
+                onClick={() => setOpen(false)}
                 className="text-red-700 underline dark:text-red-300"
               >
                 {translate("ddc.notifications.overdue", { count: overdue })}
               </Link>
             </li>
           ) : null}
+          {notifications.length > 0 && (
+            <li className="font-semibold">
+              {locale === "th" ? "การอนุมัติ" : "Approvals"} (
+              {notifications.length})
+            </li>
+          )}
           {notifications.map((n) => (
             <li key={n.id} className="border-l-2 border-sky-500 pl-2">
               <Link
                 to={
                   n.entity_type ? `/${n.entity_type}/${n.entity_id}/show` : "#"
                 }
+                onClick={() => setOpen(false)}
                 className="font-medium underline-offset-2 hover:underline"
               >
                 {translate(`ddc.notifications.kind.${n.kind}`, { _: n.title })}
@@ -114,6 +116,11 @@ export const NotificationsBell = () => {
                 {n.body} ·{" "}
                 {new Date(n.created_at).toLocaleString(
                   locale === "th" ? "th-TH" : "en-GB",
+                  {
+                    timeZone: "Asia/Bangkok",
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  },
                 )}
               </div>
             </li>

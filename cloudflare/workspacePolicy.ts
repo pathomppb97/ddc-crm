@@ -1,3 +1,5 @@
+import { validQualification } from "../src/ddc/domain/salesPaths.ts";
+import { validDecision, validReview } from "../src/ddc/domain/followUp.ts";
 import {
   allowedManualTransitions,
   assertCanDecide,
@@ -197,6 +199,130 @@ export function evaluatePatch(
       b = after.get(id);
     const fields = differences(a ?? {}, b ?? {});
     if (!fields.length) continue;
+    if (name === "customer_samples") return null;
+    if (
+      ["deals", "rfqs", "quotations"].includes(name) &&
+      b?.trial_activity_id != null &&
+      (!a ||
+        fields.some((k) => ["trial_activity_id", "company_id"].includes(k)))
+    ) {
+      const source = parents
+        .get("activities")
+        ?.find((r) => String(r.id) === String(b.trial_activity_id));
+      if (
+        !mayRead(subject, "activities") ||
+        !source ||
+        String(source.company_id) !== String(b.company_id) ||
+        !validReview(source.trial_review) ||
+        source.trial_review.status !== "passed" ||
+        source.status !== "completed"
+      )
+        return null;
+    }
+    if (name === "activities") {
+      if (
+        a?.qualification &&
+        (!b ||
+          fields.some((k) =>
+            [
+              "qualification",
+              "status",
+              "company_id",
+              "sales_id",
+              "outcome",
+              "start_at",
+            ].includes(k),
+          ))
+      )
+        return null;
+      if (b?.qualification) {
+        if (
+          (a && !a.qualification) ||
+          !b.contact_decision ||
+          !validQualification(b.qualification)
+        )
+          return null;
+      }
+      if (
+        b?.trial_passed &&
+        (!validReview(b.trial_review) || b.trial_review.status !== "passed")
+      )
+        return null;
+      if (a && b?.trial_review && !a.trial_review) return null;
+      if (
+        a?.trial_review &&
+        (!b ||
+          fields.some((k) =>
+            [
+              "trial_review",
+              "trial_passed",
+              "company_id",
+              "outcome",
+              "status",
+              "sales_id",
+              "start_at",
+              "contact_decision",
+              "follow_up_date",
+            ].includes(k),
+          ))
+      )
+        return null;
+      if (b?.trial_review) {
+        const review = b.trial_review;
+        if (
+          !validReview(review) ||
+          !b.contact_decision ||
+          !parents
+            .get("customer_samples")
+            ?.some(
+              (s) =>
+                String(s.id) === review.sampleId &&
+                String(s.company_id) === String(b.company_id),
+            )
+        )
+          return null;
+      }
+      if (!a && b?.contact_decision) {
+        if (
+          String(b.sales_id) !== String(subject.salesId) ||
+          b.status !== "completed" ||
+          !parents
+            .get("companies")
+            ?.some((c) => String(c.id) === String(b.company_id)) ||
+          !validDecision(b.contact_decision, b.follow_up_date, b.outcome)
+        )
+          return null;
+        const tasks = parents.get("action_items") ?? [];
+        const linked = tasks.filter((r) => String(r.activity_id) === id);
+        if (
+          b.contact_decision === "close"
+            ? linked.length !== 0
+            : linked.length !== 1 ||
+              linked[0].due_date !== b.follow_up_date ||
+              linked[0].status !== "open" ||
+              String(linked[0].company_id) !== String(b.company_id) ||
+              String(linked[0].sales_id) !== String(subject.salesId)
+        )
+          return null;
+        if (b.resolved_task_id != null) {
+          const old = oldParents
+            .get("action_items")
+            ?.find((r) => String(r.id) === String(b.resolved_task_id));
+          const now = tasks.find(
+            (r) => String(r.id) === String(b.resolved_task_id),
+          );
+          if (
+            !old ||
+            !["open", "in_progress"].includes(String(old.status)) ||
+            String(old.sales_id) !== String(subject.salesId) ||
+            String(old.company_id) !== String(b.company_id) ||
+            now?.status !== "done" ||
+            String(now.resolved_activity_id) !== id
+          )
+            return null;
+        }
+      }
+    }
     let permitted = false;
     if (name === "notifications") {
       permitted =

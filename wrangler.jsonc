@@ -6,8 +6,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
-    "ERP_READ_ENABLED": false
+    "ERP_READ_ENABLED": true
   },
   "observability": {
     "enabled": true,

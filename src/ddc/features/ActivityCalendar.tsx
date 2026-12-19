@@ -9,7 +9,7 @@ import {
   useGetIdentity,
   useTranslate,
 } from "ra-core";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ChevronLeft, ChevronRight, Plus, UserRoundPlus } from "lucide-react";
 import {
   Dialog,
@@ -33,7 +33,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDdcLocale } from "../ui/labels";
-import { bangkokToday } from "../domain/bangkokDay";
+import { SalesQueue } from "./SalesQueue";
+import { useOpenTasks, useBangkokDate } from "./useFollowUps";
+import { overdueTasks } from "../domain/followUp";
 import {
   activityDay,
   calendarDays,
@@ -55,7 +57,9 @@ export const ActivityCalendar = () => {
     resource: "activities",
     action: "create",
   });
-  const todayKey = bangkokToday();
+  const todayKey = useBangkokDate();
+  const [params] = useSearchParams();
+  const view = params.get("view");
   const [selectedDay, setSelectedDay] = useState(todayKey);
   const [month, setMonth] = useState(todayKey);
   const [customerQuery, setCustomerQuery] = useState("");
@@ -85,19 +89,13 @@ export const ActivityCalendar = () => {
     sort: { field: "start_at", order: "ASC" },
   });
 
-  const {
-    data: overdue = [],
-    total: overdueTotal,
-    isError: overdueError,
-  } = useGetList("action_items", {
-    filter: {
-      "status@in": "(open,in_progress)",
-      "due_date@lt": todayKey,
-      ...(mineOnly && identity ? { sales_id: identity.id } : {}),
-    },
-    pagination: { page: 1, perPage: 50 },
-    sort: { field: "due_date", order: "ASC" },
-  });
+  const { data: openTasks = [], isError: overdueError } = useOpenTasks();
+  const overdue = overdueTasks(
+    openTasks,
+    mineOnly ? identity?.id : undefined,
+    todayKey,
+  );
+  const overdueTotal = overdue.length;
   const sinceLabel = shiftDate(todayKey, -90);
   const {
     data: companies = [],
@@ -175,10 +173,25 @@ export const ActivityCalendar = () => {
   const names = new Map(
     companies.map((company) => [String(company.id), company.name]),
   );
+  if (remoteWorkspaceEnabled && view)
+    return (
+      <div className="field-workspace field-calendar">
+        <SalesQueue key={view} view={view} />
+        {view === "unassigned" && <UnassignedFollowUps names={names} />}
+      </div>
+    );
   return (
     <div className="field-workspace field-calendar">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1>{th ? "ปฏิทินกิจกรรม" : "Activity calendar"}</h1>
+        {remoteWorkspaceEnabled && (
+          <Link
+            className="font-semibold text-primary underline"
+            to="/calendar?view=today"
+          >
+            {th ? "รายการงานวันนี้" : "Today's list"}
+          </Link>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <label className="field-check">
             <input

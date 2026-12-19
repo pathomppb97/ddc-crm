@@ -85,7 +85,7 @@ async function exerciseErp(t, erpReadEnabled) {
       );
     if (erpStatus !== 200) return new Response(null, { status: erpStatus });
     return Response.json({
-      value: filter.includes(" gt ")
+      value: url.searchParams.has("$skip")
         ? []
         : [{ ...ds[2], dataAreaId: "ddc", Extra: "discard" }],
     });
@@ -215,3 +215,54 @@ test("workerd suspends ERP for a signed-in employee before any outbound request"
   exerciseErp(t, false));
 test("workerd serves an explicitly enabled ERP integration using application credentials", (t) =>
   exerciseErp(t, true));
+
+test("inventory only: enforce grants, cache successful reads and expire failed live fallback", async (t) => {
+  const { fixture } = await import("./workerdFixture.mjs");
+  let denied = false;
+  const { db, request } = await fixture(
+    t,
+    {
+      ERP_READ_ENABLED: true,
+      ERP_TENANT_ID: "b9313e4a-150a-4e58-80cc-70b179e603f5",
+      ERP_CLIENT_ID: randomUUID(),
+      ERP_CLIENT_SECRET: randomUUID(),
+    },
+    async (r) => {
+      if (new URL(r.url).hostname === "login.microsoftonline.com")
+        return Response.json({
+          access_token: randomUUID(),
+          expires_in: 3600,
+          token_type: "Bearer",
+        });
+      assert.equal(new URL(r.url).pathname, "/data/DDCInventOnHandDetails");
+      return denied
+        ? new Response(null, { status: 403 })
+        : Response.json({
+            value: [
+              {
+                dataAreaId: "ddc",
+                ItemNumber: "ABC",
+                WarehouseId: "FG",
+                InventoryDimensionId: "D",
+                PhysicalInventoryQuantity: 7,
+                AvailablePhysicalQuantity: 4,
+              },
+            ],
+          });
+    },
+  );
+  const path = "/api/erp/inventory?items=ABC";
+  await request(null, "GET", path, null, 401);
+  await request("restricted", "GET", path, null, 403);
+  await request("admin", "GET", path + "%27", null, 400);
+  const live = await request("admin", "GET", path, null, 200);
+  assert.equal(live.rows[0].fg, "7");
+  denied = true;
+  const old = await request("admin", "GET", path, null, 200);
+  assert.equal(old.snapshot, true);
+  assert.equal(old.sourceError, "erp_access_denied");
+  assert.equal(old.rows[0].fgAvailable, "4");
+  await request("restricted", "GET", path, null, 403);
+  await db.prepare("UPDATE crm_inventory_cache SET read_at='2000-01-01'").run();
+  await request("admin", "GET", path, null, 403);
+});

@@ -1,3 +1,4 @@
+import { taskKind, validDay } from "./followUp.ts";
 /**
  * Dashboard KPIs.
  *
@@ -97,6 +98,7 @@ export interface KpiDataset {
   }>;
   actionItems: Array<{
     id: Id;
+    description?: string;
     company_id?: Id | null;
     due_date?: string | null;
     status: string;
@@ -409,7 +411,8 @@ export const computeKpis = (
   const overdueActions = data.actionItems.filter(
     (item) =>
       ["open", "in_progress"].includes(item.status) &&
-      item.due_date != null &&
+      taskKind(item) === "customer" &&
+      validDay(item.due_date) &&
       item.due_date < today &&
       salesMatches(item.sales_id) &&
       companyMatches(companyOf(item.company_id)),

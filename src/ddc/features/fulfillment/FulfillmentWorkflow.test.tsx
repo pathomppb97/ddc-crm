@@ -1,6 +1,9 @@
 import { CoreAdminContext, testDataProvider } from "ra-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { TestOrderTrace } from "./TestOrderTrace";
+import { findTestOrders } from "./register";
+import { ForecastPanel } from "./ForecastPanel";
 import { OrderDetail } from "./OrderDetail";
 import { OrderEditor } from "./OrderEditor";
 import type { FulfillmentRecord } from "./client";
@@ -182,4 +185,117 @@ describe("Fulfillment workflow", () => {
       }),
     );
   });
+});
+
+it("shows two linked orders, shipments and remaining forecast without counting unrelated orders", async () => {
+  const plan = {
+    id: "plan",
+    revision: 1,
+    canEdit: true,
+    data: {
+      customer: "Farm",
+      season: "2027",
+      companyId: "1",
+      item: "PART-1",
+      unit: "PCS",
+      qty: 5000,
+      description: "Blade",
+      invoice: "",
+      delivery: "",
+    },
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        plans: [plan],
+        requests: [],
+        admin: false,
+        manager: false,
+      }),
+    ),
+  );
+  const records = ["A", "B"].map((id) => ({
+    ...pending,
+    id,
+    data: {
+      ...pending.data,
+      forecastId: "plan",
+      orderNo: id,
+      lines: [{ ...pending.data.lines[0], orderedQty: 1000 }],
+      shipments: [
+        {
+          id,
+          lineId: "line-1",
+          quantity: 150,
+          reference: id,
+          shippedDate: "2026-12-10",
+          receivedDate: null,
+        },
+      ],
+    },
+  }));
+  const view = await render(
+    <CoreAdminContext
+      dataProvider={testDataProvider({
+        getList: async () => ({ data: [], total: 0 }),
+      })}
+    >
+      <ForecastPanel
+        actor={1}
+        create
+        records={[pending, ...records]}
+        company={null}
+        open={vi.fn()}
+      />
+    </CoreAdminContext>,
+  );
+  await expect
+    .element(view.getByRole("group", { name: "SO workflow" }))
+    .toBeVisible();
+  for (const value of ["5,000", "2,000", "300", "1,700"])
+    await expect.element(view.getByText(value, { exact: true })).toBeVisible();
+  await expect.element(view.getByText(/3,000/)).toBeVisible();
+});
+
+it("opens ERP Test evidence by SO or reference and excludes unmatched customer filters", async () => {
+  const row = {
+    so: "SSO2690042",
+    reference: "CRM-2612180212184ABC",
+    account: "Test",
+    item: "1DD02210",
+    qty: 1,
+    actual: 1,
+    sourceForecast: 5,
+    unit: "EA",
+    receipt: "2026-12-28",
+    checkedAt: "2026-12-18T10:00:00Z",
+    status: "Backorder",
+    lineStatus: "Backorder",
+    companyId: null,
+    customer: null,
+    forecast: null,
+    forecastId: null,
+    seller: null,
+    salesAdmin: null,
+    manager: null,
+    confirmedAt: null,
+    approvedAt: null,
+  };
+  const rows = [
+    row,
+    { ...row, so: "SSO2690041", reference: "CRMTEST-20261218-01" },
+  ];
+  expect(findTestOrders(rows, "crmtest-20261218-01", null)).toHaveLength(1);
+  expect(findTestOrders(rows, "1DD02210", null)).toHaveLength(2);
+  expect(findTestOrders(rows, "", "123")).toHaveLength(0);
+  const results = findTestOrders(rows, "sso2690042", null);
+  const view = await render(
+    <CoreAdminContext>
+      <TestOrderTrace rows={results} query="sso2690042" />
+    </CoreAdminContext>,
+  );
+  await expect.element(view.getByText("CRM-2612180212184ABC")).toBeVisible();
+  await expect.element(view.getByText(/Forecast: 5/)).toBeVisible();
+  await expect.element(view.getByText(/SSO2690041/)).not.toBeInTheDocument();
 });

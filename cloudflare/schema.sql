@@ -99,3 +99,41 @@ CREATE TABLE IF NOT EXISTS crm_fulfillment_history (
 );
 
 CREATE INDEX IF NOT EXISTS idx_crm_fulfillment_owner ON crm_fulfillment_orders(owner_id, id);
+
+CREATE TABLE IF NOT EXISTS crm_forecasts (id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS crm_so_requests (
+  id TEXT PRIMARY KEY,
+  forecast_id TEXT NOT NULL REFERENCES crm_forecasts(id),
+  owner_id INTEGER NOT NULL,
+  requested_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  body TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',erp_header TEXT,
+  reviewed_by TEXT,
+  reviewed_at TEXT,
+  reason TEXT,
+  erp_so TEXT UNIQUE
+);
+CREATE INDEX IF NOT EXISTS idx_so_requests_plan ON crm_so_requests(forecast_id, status);
+
+CREATE TABLE IF NOT EXISTS crm_test_so_trace (
+  so TEXT PRIMARY KEY,
+  reference TEXT NOT NULL UNIQUE,
+  request_id TEXT UNIQUE REFERENCES crm_so_requests(id),
+  checked_at TEXT NOT NULL,
+  evidence TEXT NOT NULL CHECK(json_valid(evidence))
+);
+
+CREATE TABLE IF NOT EXISTS crm_inventory_cache (item TEXT PRIMARY KEY, read_at TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)));
+
+CREATE TABLE IF NOT EXISTS crm_erp_sales_orders (
+  so TEXT PRIMARY KEY, account TEXT NOT NULL, reference TEXT NOT NULL,
+  status TEXT NOT NULL, created_at TEXT NOT NULL, receipt TEXT,
+  checked_at TEXT NOT NULL, request_id TEXT UNIQUE REFERENCES crm_so_requests(id)
+);
+CREATE INDEX IF NOT EXISTS idx_erp_so_account ON crm_erp_sales_orders(account,created_at);
+CREATE TABLE IF NOT EXISTS crm_so_origins (
+  forecast_id TEXT PRIMARY KEY REFERENCES crm_forecasts(id),
+  channel TEXT NOT NULL, created_at TEXT NOT NULL, actor TEXT NOT NULL
+);

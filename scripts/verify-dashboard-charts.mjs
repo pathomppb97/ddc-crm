@@ -54,7 +54,7 @@ export async function verifyDashboardCharts(admin, sales, base, db) {
     /customer_requirements\/[^/]+\/show/,
   );
   await salesMeasure.selectOption("orders");
-  await trend.getByRole("button", { name: /2026-11.*5 Order/ }).waitFor();
+  await trend.getByRole("button", { name: /2026-11.*0 Order/ }).waitFor();
   await admin.goto(base + "/#/?from=2026-03-01&to=2026-03-31");
   await salesMeasure.selectOption("invoices");
   await trend.getByRole("button", { name: /2026-03.*1,130,961/ }).waitFor();
@@ -151,7 +151,7 @@ export async function verifyDashboardCharts(admin, sales, base, db) {
   ).json();
   assert.equal(history.access.invoices, null);
   assert.equal(await mobile.locator("option[value='invoices']").count(), 0);
-  await mobile.getByRole("button", { name: /2026-11.*5 Order/ }).waitFor();
+  await mobile.getByRole("button", { name: /2026-11.*0 Order/ }).waitFor();
   assert.ok(
     await sales.evaluate(
       () =>
@@ -210,7 +210,19 @@ export async function verifyDashboardCharts(admin, sales, base, db) {
         prNumber: "",
         poNumber: "",
         prStatus: "unassessed",
-        shipments: [],
+        shipments:
+          !masked && index === 0
+            ? [
+                {
+                  id: "dispatch",
+                  lineId: id + "-0",
+                  quantity: 20,
+                  shippedDate: "2026-12-08",
+                  receivedDate: null,
+                  reference: "QA",
+                },
+              ]
+            : [],
         lines: items.map(([partNumber, unit, orderedQty], i) => ({
           id: id + "-" + i,
           partNumber,
@@ -253,6 +265,16 @@ export async function verifyDashboardCharts(admin, sales, base, db) {
   }
   await admin.goto(base + "/#/?from=2026-01-01&to=2026-12-15");
   await admin.reload();
+  if (!masked) {
+    const summary = admin
+      .locator("summary")
+      .filter({ hasText: /ส่งจริงตามทะเบียน LINE.*2026-12.*20 pcs/ });
+    await summary.click();
+    await admin
+      .getByText(/ส่ง 2026-12-08.*20 pcs.*LINE-QA-0.*2026-11-30/)
+      .waitFor();
+    await summary.click();
+  }
   await decemberRow.waitFor();
   await trend.getByRole("button", { name: /2026-03.*1,130,961/ }).waitFor();
   assert.equal(
@@ -292,6 +314,13 @@ export async function verifyDashboardCharts(admin, sales, base, db) {
     String(december.length),
     String(itemCount),
   ]);
+  await demand
+    .getByRole("button", { name: /ใบมีด.*ใบ/ })
+    .first()
+    .waitFor();
+  await demand
+    .getByRole("button", { name: "ตามหน่วยนับ", exact: true })
+    .click();
   const units = { blade: "ใบ", pcs: "ชิ้น", set: "ชุด" };
   for (const [unit, qty] of Object.entries(quantities)) {
     await demand
@@ -325,6 +354,13 @@ export async function verifyDashboardCharts(admin, sales, base, db) {
     ),
     { orders: december.length, lines: itemCount, ...quantities },
   );
+  if (!masked)
+    assert.ok(
+      decRows.some(
+        (r) =>
+          r[1] === "กลุ่มสินค้า · ใบมีด" && r[2] === 17 && r[3] === "blade",
+      ),
+    );
   const invoice = decRows.find(
     (row) => row[1] === "ยอดสุทธิใบแจ้งหนี้หลังใบลดหนี้",
   );

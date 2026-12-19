@@ -84,6 +84,7 @@ import {
   isResourceEnabled,
 } from "../featureFlags";
 import { workspacePages } from "../pages/catalog";
+import { WorkflowTrail } from "../features/WorkCenter";
 import { PageIntroduction } from "../pages/PageIntroduction";
 
 interface NavItem {
@@ -97,6 +98,16 @@ interface NavItem {
 
 const extraItems: Partial<Record<ResourceGroup | "home", NavItem[]>> = {
   home: [
+    ...(remoteWorkspaceEnabled
+      ? [
+          {
+            to: "/work",
+            label: { th: "ศูนย์งาน", en: "Work center" },
+            icon: ClipboardList,
+            resource: "dashboard",
+          },
+        ]
+      : []),
     {
       to: "/",
       label: { th: "แดชบอร์ด", en: "Dashboard" },
@@ -463,7 +474,11 @@ const DdcSidebar = ({ nav }: { nav: Navigation }) => {
       </SidebarHeader>
       <SidebarContent className="px-1.5 py-2">
         <NavGroup
-          title={translate("ddc.field.nav_section")}
+          title={
+            remoteWorkspaceEnabled
+              ? label({ th: "งานประจำวัน", en: "Daily work" })
+              : translate("ddc.field.nav_section")
+          }
           items={nav.primary}
         />
         {!!nav.custom.length && (
@@ -479,6 +494,7 @@ const DdcSidebar = ({ nav }: { nav: Navigation }) => {
 };
 
 const mobileLabels: Record<string, Label> = {
+  "/work": { th: "ศูนย์งาน", en: "Work" },
   "/": { th: "หน้าหลัก", en: "Home" },
   "/fulfillment": { th: "ออเดอร์", en: "Orders" },
   "/companies": { th: "ลูกค้า", en: "Customers" },
@@ -490,7 +506,7 @@ const MobileBottomBar = ({ nav }: { nav: Navigation }) => {
   const { toggleSidebar, openMobile } = useSidebar();
   const label = useLabel();
   const tabs = [
-    "/",
+    remoteWorkspaceEnabled ? "/work" : "/",
     nav.orders ? "/fulfillment" : "/catalog",
     "/field-visit",
     "/companies",
@@ -689,6 +705,7 @@ export const DdcLayout = ({
               )}
             >
               <Suspense fallback={<Loading />}>
+                <WorkflowTrail />
                 <PageIntroduction />
                 {children}
               </Suspense>

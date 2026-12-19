@@ -252,6 +252,7 @@ export async function verifyFulfillmentViews(page, base, db) {
   assert.equal(await result.innerText(), "1 จาก 16");
   await button("ล้างตัวกรอง").click();
   await firstOrder(0);
+  await result.filter({ hasText: /^16$/ }).waitFor();
   assert.equal(await result.innerText(), "16");
   assert.equal(await search.inputValue(), "");
   assert.equal(await filter.inputValue(), "all");
@@ -264,10 +265,13 @@ export async function verifyFulfillmentViews(page, base, db) {
     base + "/#/fulfillment?companyId=90000&status=promiseMissing",
   );
   await button("ล้างตัวกรอง").click();
-  await button("ดูทุกลูกค้า").waitFor();
+  const customerFilter = page.getByRole("combobox", {
+    name: "Customer snapshot",
+  });
+  assert.equal(await customerFilter.inputValue(), "90000");
   assert.equal(await rows.count(), 1);
   assert.equal(await metric("open").locator("strong").innerText(), "1");
-  await button("ดูทุกลูกค้า").click();
+  await customerFilter.selectOption("");
   await rows.nth(4).waitFor();
   process.stdout.write(
     "PASS: eight register counts, dashboard deep link, requested timing, combined search and reset, on-hold toggle\n",

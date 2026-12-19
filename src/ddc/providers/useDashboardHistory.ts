@@ -23,6 +23,17 @@ export interface DashboardHistoryPayload {
     invoices: "all" | "own" | null;
     canCreate: boolean;
   };
+  closedOrders?: Pick<
+    SalesEvidenceRow,
+    | "orderNo"
+    | "date"
+    | "customerName"
+    | "partNumber"
+    | "openQty"
+    | "unit"
+    | "sourceRow"
+    | "id"
+  >[];
   rows: DashboardHistoryRow[];
   lineOrders?: DashboardLineOrder[] | null;
   summary: ReturnType<typeof summarizeSalesEvidence>;

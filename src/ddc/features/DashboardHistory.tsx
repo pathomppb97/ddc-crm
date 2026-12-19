@@ -109,6 +109,24 @@ export function DashboardHistory() {
       month <= range.to.slice(0, 7)
     );
   }
+  const closed = payload.closedOrders ?? [];
+  const monthsSent = new Map<string, Map<string, number>>();
+  const sent = (payload.lineOrders ?? [])
+    .flatMap((order) =>
+      (order.dispatches ?? []).flatMap((shipment) => {
+        const line = order.lines.find((l) => l.id === shipment.lineId);
+        if (!line) return [];
+        const month = shipment.day.slice(0, 7);
+        const totals = monthsSent.get(month) ?? new Map<string, number>();
+        totals.set(
+          line.unit,
+          (totals.get(line.unit) ?? 0) + Math.round(shipment.qty * 1000),
+        );
+        monthsSent.set(month, totals);
+        return [{ order, line, shipment }];
+      }),
+    )
+    .sort((a, b) => a.shipment.day.localeCompare(b.shipment.day));
   const unlinked = rows.filter((row) => !row.linkedCompanyId).length;
   const pageSize = 12;
   const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
@@ -145,11 +163,60 @@ export function DashboardHistory() {
           )}
         </p>
       </header>
+      {closed.length > 0 && (
+        <details className="rounded-md border p-3">
+          <summary className="cursor-pointer font-medium">
+            {t("ปิดงานถึง 30 พ.ย. 2569", "Closed through 30 Nov 2026")} ·{" "}
+            {new Set(closed.map((r) => r.orderNo)).size} SO · {closed.length}{" "}
+            {t("บรรทัด", "lines")}
+          </summary>
+          <p className="my-2 text-sm text-muted-foreground">
+            {t(
+              "ตามกำหนดส่งเดิมในไฟล์ แยกออกจากยอดค้าง ไม่ใช้เป็นหลักฐานส่งของหรือออกบิล",
+              "Original scheduled dates. Excluded from backlog. No dispatch or invoice inferred.",
+            )}
+          </p>
+          {closed.map((r) => (
+            <p key={r.id} className="border-t py-2 text-sm break-words">
+              {r.date} · {r.orderNo} · {r.customerName} · {r.partNumber} ·{" "}
+              {r.openQty} {r.unit} · {t("แถว", "Row")} {r.sourceRow}
+            </p>
+          ))}
+        </details>
+      )}
+      {[...monthsSent]
+        .sort(([a], [b]) => b.localeCompare(a))
+        .map(([m, totals]) => (
+          <details key={m} className="rounded-md border p-3">
+            <summary className="cursor-pointer font-medium">
+              {t("ส่งจริงตามทะเบียน LINE", "LINE dispatches")} · {m} ·{" "}
+              {[...totals]
+                .map(([u, v]) => n(v / 1000, 3) + " " + u)
+                .join(" · ")}
+            </summary>
+            <p className="my-2 text-sm text-muted-foreground">
+              {t(
+                "แยกตามวันส่งจริงทุกออเดอร์ที่มีสิทธิ์ดู รวมงานข้ามเดือน",
+                "By dispatch date across permitted orders, including carryovers",
+              )}
+            </p>
+            {sent
+              .filter((r) => r.shipment.day.startsWith(m))
+              .map(({ order, line, shipment }, i) => (
+                <p className="border-t py-2 text-sm break-words" key={i}>
+                  {t("ส่ง", "Sent")} {shipment.day} · {n(shipment.qty, 3)}{" "}
+                  {line.unit} · {line.partNumber} · {order.customerName} ·{" "}
+                  {order.orderNo} ({t("สั่ง", "Ordered")} {order.orderDate})
+                </p>
+              ))}
+          </details>
+        ))}
+
       <dl className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {access.orders && (
           <>
             <LedgerMetric
-              label={t("ออเดอร์ค้าง ณ วันตัดข้อมูล", "Open orders at cutoff")}
+              label={t("ออเดอร์ค้างหลังปิดงาน", "Remaining open orders")}
               value={n(s.openOrderCount)}
               detail={`${n(s.openLineCount)} ${t("บรรทัด", "lines")} · ${Object.entries(
                 s.openQtyByUnit,

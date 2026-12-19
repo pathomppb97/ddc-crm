@@ -1,3 +1,4 @@
+import { groupOf, kindOf, labels } from "./orderProductGroup";
 import type {
   DashboardLineItem,
   DashboardLineOrder,
@@ -77,9 +78,11 @@ function validDay(value: string | null | undefined) {
 export function lineItemUnit({
   unit,
   partNumber,
-}: Pick<DashboardLineItem, "unit" | "partNumber">) {
+  masterKind,
+}: Pick<DashboardLineItem, "unit" | "partNumber" | "masterKind">) {
   const key = unit.trim().toLowerCase();
-  if (key === "pcs" && partNumber.trim().startsWith("ใบมีด")) return "blade";
+  if (key === "pcs" && groupOf(kindOf({ partNumber, masterKind })) === "blade")
+    return "blade";
   return key === "pcs" || key === "set" ? key : unit.trim();
 }
 
@@ -365,6 +368,30 @@ export function dashboardSalesExport(
         add(
           th ? "จำนวนสินค้าในออเดอร์ลูกค้า" : "Quantity in customer orders",
           amount,
+          unit,
+          scope,
+        );
+      const breakdown = new Map<
+        string,
+        { name: string; unit: string; qty: number }
+      >();
+      for (const order of period.lineOrders)
+        for (const item of order.lines) {
+          const kind = kindOf(item),
+            group = groupOf(kind),
+            unit = lineItemUnit(item);
+          const name = [...new Set([group, kind])]
+            .map((k) => labels[k][th ? 0 : 1])
+            .join(" / ");
+          const key = JSON.stringify([name, unit]);
+          const row = breakdown.get(key) ?? { name, unit, qty: 0 };
+          row.qty += Math.round(item.orderedQty * 1000);
+          breakdown.set(key, row);
+        }
+      for (const { name, unit, qty } of breakdown.values())
+        add(
+          (th ? "กลุ่มสินค้า · " : "Product group · ") + name,
+          qty / 1000,
           unit,
           scope,
         );

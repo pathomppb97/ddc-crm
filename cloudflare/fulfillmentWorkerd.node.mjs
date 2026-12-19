@@ -218,7 +218,7 @@ test("workerd enforces order ownership, independent PR decisions, optimistic rev
     .run();
   const own = await request("seller", "GET", base, null, 200);
   assert.equal(own.records.length, 1);
-  assert.deepEqual(own.permissions, { create: false });
+  assert.deepEqual(own.permissions, { create: false, requestOnly: true });
   assert.equal(
     (await request("other", "GET", base, null, 200)).records.length,
     0,
@@ -315,4 +315,523 @@ test("workerd retains an unassessed PR until the team chooses its disposition", 
     200,
   );
   assert.equal(assessed.record.data.prStatus, "not_required");
+});
+
+test("forecast draft, revision, permissions and SO conversion", async (t) => {
+  const { request } = await fixture(t, { SO_SANDBOX_TOKEN: "fixture" });
+  const path = base + "/forecasts",
+    id = randomUUID();
+  const data = {
+    season: "2027",
+    customer: "Farm",
+    companyId: "",
+    item: "",
+    description: "Part",
+    unit: "pcs",
+    qty: 5000,
+    invoice: "",
+    delivery: "",
+  };
+  await request("viewer", "POST", path, { id, data, expectedRevision: 0 }, 403);
+  await request("seller", "POST", path, { id, data, expectedRevision: 0 }, 200);
+  await request("seller", "POST", path, { id, data, expectedRevision: 0 }, 409);
+  Object.assign(data, { companyId: "21", item: "P1" });
+  await request("seller", "POST", path, { id, data, expectedRevision: 1 }, 200);
+  assert.equal(
+    (await request("seller", "GET", path, null, 200)).plans[0].revision,
+    2,
+  );
+  for (const orderNo of ["SO-A", "SO-B"]) {
+    const order = {
+      forecastId: id,
+      forecastRevision: 2,
+      companyId: "21",
+      orderNo,
+      customerOrder: { salesOrderNo: orderNo },
+      orderDate: "2026-11-30",
+      promisedDate: null,
+      stage: "open",
+      notes: "",
+      prNumber: "",
+      lines: [
+        {
+          id: "a",
+          partNumber: "P1",
+          unit: "pcs",
+          orderedQty: 2000,
+          onHandQty: null,
+          allocatedQty: null,
+          stockAsOf: null,
+        },
+      ],
+      shipments: [],
+    };
+    await request(
+      "seller",
+      "POST",
+      base,
+      { id: randomUUID(), data: order },
+      201,
+    );
+  }
+  await request("seller", "POST", path, { id, data, expectedRevision: 2 }, 409);
+});
+
+test("Sales Engineer forecast -> Sales Admin Actual and receipt -> Sales Manager -> D365 Test", async (t) => {
+  let header, line;
+  const posts = [];
+  const { request } = await fixture(
+    t,
+    { SO_TEST_CLIENT_ID: "fixture", SO_TEST_CLIENT_SECRET: "fixture" },
+    async (req) => {
+      const u = new URL(req.url);
+      if (u.hostname === "login.microsoftonline.com")
+        return Response.json({ access_token: "fixture" });
+      assert.equal(u.hostname, "ddc-test.sandbox.operations.dynamics.com");
+      const entity = u.pathname.split("/").pop();
+      if (req.method === "POST") {
+        posts.push(entity);
+        const data = await req.json();
+        if (entity === "SalesOrderHeadersV2")
+          header = { ...data, SalesOrderNumber: "SSO-FIXTURE" };
+        else line = data;
+        return Response.json(header, { status: 201 });
+      }
+      return Response.json({
+        value:
+          entity === "ReleasedProductsV2"
+            ? [{ ItemNumber: "P1", SalesUnitSymbol: "EA" }]
+            : entity === "CustomersV3"
+              ? [
+                  {
+                    CustomerAccount: "C1",
+                    OnHoldStatus: "No",
+                    InvoiceAccount: "C1",
+                  },
+                ]
+              : entity === "CustomerPostalAddresses"
+                ? [{ AddressLocationId: "L1", AddressStreet: "Farm" }]
+                : [entity === "SalesOrderLines" ? line : header].filter(
+                    Boolean,
+                  ),
+      });
+    },
+  );
+  const id = randomUUID(),
+    path = base + "/so-requests";
+  const data = {
+    season: "2027",
+    customer: "Test customer",
+    companyId: "21",
+    item: "P1",
+    description: "Part",
+    unit: "EA",
+    qty: 5000,
+    invoice: "",
+    delivery: "",
+  };
+  await request(
+    "engineer",
+    "POST",
+    base + "/forecasts",
+    { id, data, expectedRevision: 0 },
+    200,
+  );
+  const body = {
+    id: randomUUID(),
+    forecastId: id,
+    revision: 1,
+    qty: 2000,
+    receiptDate: "2099-01-15",
+    confirmation: "Phone",
+    delivery: "Farm",
+    account: "C1",
+    location: "L1",
+    invoiceAccount: "C1",
+    site: "S",
+    warehouse: "W",
+  };
+  for (const role of ["viewer", "seller", "engineer", "manager"])
+    await request(role, "POST", path, body, 403);
+  await request("salesAdmin", "POST", path, { ...body, receiptDate: "" }, 400);
+  await request(
+    "salesAdmin",
+    "POST",
+    path,
+    { ...body, receiptDate: "2026-02-30" },
+    400,
+  );
+  await request("salesAdmin", "POST", path, body, 201);
+  await request("salesAdmin", "POST", path, { ...body, id: randomUUID() }, 409);
+  await request(
+    "engineer",
+    "POST",
+    base + "/forecasts",
+    { id, data, expectedRevision: 1 },
+    409,
+  );
+  const [row] = (await request("manager", "GET", path, null, 200)).requests;
+  assert.equal(row.status, "pending");
+  assert.equal(row.erp_so, null);
+  assert.equal(row.body.qty, 2000);
+  const decision = { id: body.id, action: "approve", reason: "" };
+  for (const role of ["seller", "salesAdmin", "admin"])
+    await request(role, "POST", path, decision, 403);
+  assert.equal(posts.length, 0);
+  await request("manager", "POST", path, decision, 200);
+  await request("manager", "POST", path, decision, 409);
+  assert.deepEqual(posts, ["SalesOrderHeadersV2", "SalesOrderLines"]);
+  assert.equal(header.RequestedReceiptDate, "2099-01-15T12:00:00Z");
+  assert.equal(line.RequestedReceiptDate, header.RequestedReceiptDate);
+  assert.equal(line.OrderedSalesQuantity, 2000);
+  assert.equal(
+    (await request("engineer", "GET", path, null, 200)).requests[0].erp_so,
+    "SSO-FIXTURE",
+  );
+  const trace = (await request("seller", "GET", base, null, 200)).testOrders;
+  assert.equal(trace.length, 1);
+  assert.equal(trace[0].so, "SSO-FIXTURE");
+  assert.equal(trace[0].forecast, 5000);
+  assert.equal(trace[0].actual, 2000);
+  assert.equal(trace[0].manager, "manager");
+  assert.equal(trace[0].receipt, "2099-01-15");
+  const another = { ...body, id: randomUUID(), qty: 100 };
+  await request("salesAdmin", "POST", path, another, 201);
+  await request(
+    "manager",
+    "POST",
+    path,
+    { id: another.id, action: "reject", reason: "Review quantity" },
+    200,
+  );
+  assert.equal(posts.length, 2);
+});
+
+test("test SO evidence is searchable without production order counts or own-only leaks", async (t) => {
+  const { db, request } = await fixture(t);
+  await db
+    .prepare("INSERT INTO crm_test_so_trace VALUES(?,?,NULL,?,?)")
+    .bind(
+      "SSO2690042",
+      "CRM-2612180212184ABC",
+      "2026-12-18",
+      JSON.stringify({ qty: 1, item: "1DD02210" }),
+    )
+    .run();
+  const response = await request("admin", "GET", base, null, 200);
+  assert.equal(response.records.length, 0);
+  assert.equal(response.testOrders[0].so, "SSO2690042");
+  await db
+    .prepare("UPDATE crm_collections SET body=? WHERE name='role_permissions'")
+    .bind(
+      JSON.stringify([
+        {
+          role_key: "sales_rep",
+          resource: "sales_orders",
+          action: "read",
+          scope: "own",
+        },
+      ]),
+    )
+    .run();
+  assert.equal(
+    (await request("seller", "GET", base, null, 200)).testOrders.length,
+    0,
+  );
+});
+
+test("Isolated production contract: explicit approval, mapped customer, separate ledger", async (t) => {
+  let header, line;
+  const posts = [];
+  const { db, request } = await fixture(
+    t,
+    {
+      SO_PRODUCTION_WRITE_ENABLED: true,
+      SO_WRITE_CLIENT_ID: "fixture",
+      SO_WRITE_CLIENT_SECRET: "fixture",
+    },
+    async (req) => {
+      const u = new URL(req.url);
+      if (u.hostname === "login.microsoftonline.com")
+        return Response.json({ access_token: "fixture" });
+      assert.equal(u.hostname, "ddcthailand.operations.dynamics.com");
+      const entity = u.pathname.split("/").pop();
+      if (req.method === "POST") {
+        posts.push(entity);
+        const data = await req.json();
+        if (entity === "SalesOrderHeadersV2")
+          header = {
+            ...data,
+            SalesOrderNumber: "SSO-FIXTURE",
+            SalesOrderStatus: "Backorder",
+            OrderCreationDateTime: new Date().toISOString(),
+          };
+        else line = data;
+        return Response.json(header, { status: 201 });
+      }
+      return Response.json({
+        value:
+          entity === "ReleasedProductsV2"
+            ? [{ ItemNumber: "P1", SalesUnitSymbol: "EA" }]
+            : entity === "CustomersV3"
+              ? [
+                  {
+                    CustomerAccount: "C1",
+                    OnHoldStatus: "No",
+                    InvoiceAccount: "C1",
+                  },
+                ]
+              : entity === "CustomerPostalAddresses"
+                ? [{ AddressLocationId: "L1", AddressStreet: "Farm" }]
+                : [entity === "SalesOrderLines" ? line : header].filter(
+                    Boolean,
+                  ),
+      });
+    },
+  );
+  const id = randomUUID(),
+    path = base + "/so-requests";
+  const data = {
+    season: "2027",
+    customer: "Test customer",
+    companyId: "21",
+    item: "P1",
+    description: "Part",
+    unit: "EA",
+    qty: 5000,
+    invoice: "",
+    delivery: "",
+  };
+  await request(
+    "engineer",
+    "POST",
+    base + "/forecasts",
+    { id, data, expectedRevision: 0 },
+    200,
+  );
+  const body = {
+    id: randomUUID(),
+    forecastId: id,
+    revision: 1,
+    qty: 2000,
+    receiptDate: "2099-01-15",
+    confirmation: "Phone",
+    delivery: "Farm",
+    account: "C1",
+    location: "L1",
+    invoiceAccount: "C1",
+    site: "S",
+    warehouse: "W",
+  };
+
+  body.environment = "production";
+  await request("salesAdmin", "POST", path, body, 409);
+  await db
+    .prepare("UPDATE crm_collections SET body=? WHERE name='companies'")
+    .bind(
+      JSON.stringify([
+        {
+          id: 21,
+          custom_fields: {
+            d365_master: {
+              environment: "production",
+              company: "ddc",
+              customer_account: "C1",
+              customer_name: "Farm",
+            },
+          },
+        },
+      ]),
+    )
+    .run();
+  await request("salesAdmin", "POST", path, body, 201);
+  const decision = { id: body.id, action: "approve", reason: "QA" };
+  await request("manager", "POST", path, decision, 409);
+  await request(
+    "manager",
+    "POST",
+    path,
+    { ...decision, environment: "production" },
+    409,
+  );
+  assert.equal(posts.length, 0);
+  await request(
+    "manager",
+    "POST",
+    path,
+    {
+      ...decision,
+      environment: "production",
+      acknowledgement: "PRODUCTION:" + body.id,
+    },
+    200,
+  );
+  assert.equal(posts.length, 2);
+  assert.equal(header.SalesOrderName, undefined);
+  assert.equal(
+    (await request("engineer", "GET", base + "/erp-orders", null, 200)).rows[0]
+      .forecast_id,
+    id,
+  );
+  assert.equal(
+    (await request("engineer", "GET", base, null, 200)).testOrders.length,
+    0,
+  );
+});
+
+test("Sales Admin groups forecasts of one customer into one multi-line D365 Test SO", async (t) => {
+  let header;
+  const lines = [];
+  const posts = [];
+  const { db, request } = await fixture(
+    t,
+    { SO_TEST_CLIENT_ID: "fixture", SO_TEST_CLIENT_SECRET: "fixture" },
+    async (req) => {
+      const u = new URL(req.url);
+      if (u.hostname === "login.microsoftonline.com")
+        return Response.json({ access_token: "fixture" });
+      assert.equal(u.hostname, "ddc-test.sandbox.operations.dynamics.com");
+      const entity = u.pathname.split("/").pop();
+      if (req.method === "POST") {
+        posts.push(entity);
+        const data = await req.json();
+        if (entity === "SalesOrderHeadersV2")
+          header = { ...data, SalesOrderNumber: "SSO-MULTI" };
+        else lines.push(data);
+        return Response.json(header, { status: 201 });
+      }
+      const filter = u.searchParams.get("$filter") ?? "";
+      const item = /ItemNumber eq '([^']+)'/.exec(filter)?.[1];
+      return Response.json({
+        value:
+          entity === "ReleasedProductsV2"
+            ? [{ ItemNumber: item, SalesUnitSymbol: "EA" }]
+            : entity === "CustomersV3"
+              ? [
+                  {
+                    CustomerAccount: "C1",
+                    OnHoldStatus: "No",
+                    InvoiceAccount: "C1",
+                  },
+                ]
+              : entity === "CustomerPostalAddresses"
+                ? [{ AddressLocationId: "L1", AddressStreet: "Farm" }]
+                : entity === "SalesOrderLines"
+                  ? lines
+                  : [header].filter(Boolean),
+      });
+    },
+  );
+  await db
+    .prepare("UPDATE crm_collections SET body=? WHERE name='companies'")
+    .bind(
+      JSON.stringify([
+        { id: 21, name: "Test customer" },
+        { id: 99, name: "Other customer" },
+      ]),
+    )
+    .run();
+  const path = base + "/so-requests";
+  const make = async (item, qty, companyId = "21") => {
+    const id = randomUUID();
+    await request(
+      "engineer",
+      "POST",
+      base + "/forecasts",
+      {
+        id,
+        expectedRevision: 0,
+        data: {
+          season: "2027",
+          customer: "Test customer",
+          companyId,
+          item,
+          description: "Part " + item,
+          unit: "EA",
+          qty,
+          invoice: "",
+          delivery: "",
+        },
+      },
+      200,
+    );
+    return id;
+  };
+  const a = await make("P1", 3000);
+  const b = await make("P2", 2000);
+  const other = await make("P3", 10, "99");
+  const body = {
+    id: randomUUID(),
+    forecastId: a,
+    revision: 1,
+    qty: 2500,
+    receiptDate: "2099-01-15",
+    confirmation: "Phone",
+    delivery: "Farm",
+    account: "C1",
+    location: "L1",
+    invoiceAccount: "C1",
+    site: "S",
+    warehouse: "W",
+    extra: [{ forecastId: b, revision: 1, qty: 2000 }],
+  };
+  // Another customer's forecast cannot join; a forecast cannot appear twice.
+  await request(
+    "salesAdmin",
+    "POST",
+    path,
+    { ...body, extra: [{ forecastId: other, revision: 1, qty: 1 }] },
+    409,
+  );
+  await request(
+    "salesAdmin",
+    "POST",
+    path,
+    { ...body, extra: [{ forecastId: a, revision: 1, qty: 1 }] },
+    400,
+  );
+  await request("salesAdmin", "POST", path, body, 201);
+  // The grouped second forecast is locked: no second request, no edit.
+  await request(
+    "salesAdmin",
+    "POST",
+    path,
+    { ...body, id: randomUUID(), forecastId: b, qty: 1, extra: [] },
+    409,
+  );
+  const [row] = (await request("manager", "GET", path, null, 200)).requests;
+  assert.deepEqual(
+    row.body.lines.map((l) => [l.item, l.forecast, l.qty]),
+    [
+      ["P1", 3000, 2500],
+      ["P2", 2000, 2000],
+    ],
+  );
+  await request(
+    "manager",
+    "POST",
+    path,
+    { id: body.id, action: "approve", reason: "" },
+    200,
+  );
+  assert.deepEqual(posts, [
+    "SalesOrderHeadersV2",
+    "SalesOrderLines",
+    "SalesOrderLines",
+  ]);
+  assert.deepEqual(
+    lines.map((l) => [l.ItemNumber, l.OrderedSalesQuantity]),
+    [
+      ["P1", 2500],
+      ["P2", 2000],
+    ],
+  );
+  assert.equal(
+    (await request("seller", "GET", path, null, 200)).requests[0].erp_so,
+    "SSO-MULTI",
+  );
+  const [trace] = (await request("seller", "GET", base, null, 200)).testOrders;
+  assert.equal(trace.forecast, 5000);
+  assert.equal(trace.actual, 4500);
+  assert.equal(trace.lines.length, 2);
 });

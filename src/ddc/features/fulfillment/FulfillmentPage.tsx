@@ -1,4 +1,6 @@
-import { useRef, useState } from "react";
+import { TestOrderTrace } from "./TestOrderTrace";
+import { findTestOrders } from "./register";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetIdentity, useGetMany } from "ra-core";
 import { useLocation, useSearchParams } from "react-router";
@@ -42,6 +44,8 @@ import {
 } from "./client";
 import { OrderDetail, type DetailTab } from "./OrderDetail";
 import { OrderEditor } from "./OrderEditor";
+import { ErpOrderRegister } from "./ErpOrderRegister";
+import { ForecastPanel } from "./ForecastPanel";
 import { StockByPart } from "./StockByPart";
 import { dateText, errorText, statusText, useText } from "./presentation";
 
@@ -87,10 +91,20 @@ export function FulfillmentPage() {
       : null;
   });
   const [notice, setNotice] = useState("");
-  const [search, setSearch] = useState("");
+  const soParam = params.get("so") ?? "";
+  const [search, setSearch] = useState(soParam);
+  useEffect(() => {
+    setSearch(soParam);
+    setPage(1);
+  }, [soParam]);
   const [page, setPage] = useState(1);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const [sort, setSort] = useState<OrderSort>("newest");
+  const loaded = !!register.data;
+  useEffect(() => {
+    if (soParam && loaded)
+      listHeading.current?.scrollIntoView({ block: "center" });
+  }, [soParam, loaded]);
   const orderId = params.get("order");
   const companyFilter = params.get("companyId");
   function setView(nextView: RegisterView) {
@@ -120,6 +134,23 @@ export function FulfillmentPage() {
   const selected = records.find((r) => r.id === orderId);
   function open(id: string | null, tab?: DetailTab) {
     const next = new URLSearchParams(params);
+    const panel = params.get("panel");
+    if (id && panel === "edit") {
+      const item = records.find((r) => r.id === id);
+      if (item?.canEdit) {
+        edit(item);
+        return;
+      }
+    }
+    if (
+      id &&
+      !tab &&
+      (panel === "delivery" ||
+        panel === "procurement" ||
+        panel === "history" ||
+        panel === "stock")
+    )
+      tab = panel;
     if (id) next.set("order", id);
     else next.delete("order");
     setEditor(null);
@@ -145,7 +176,25 @@ export function FulfillmentPage() {
     setNotice(t("บันทึกแล้ว", "Saved"));
     void client.invalidateQueries({ queryKey });
   }
-  const heading = t("ติดตามออเดอร์และการส่งมอบ", "Order fulfillment");
+  const erpView = params.has("erpOrders");
+  const mirrorAllowed = [
+    "sales_manager",
+    "sales_rep",
+    "sales_engineer",
+    "sales_admin",
+    "super_admin",
+    "system_admin",
+  ].includes(String(identity?.roleKey));
+  const requestsView = params.has("lane") || params.has("request");
+  const heading = t("ออเดอร์และการส่งมอบ", "Orders & delivery");
+  function switchView(requests: boolean) {
+    const next = new URLSearchParams();
+    if (companyFilter) next.set("companyId", companyFilter);
+    if (requests) next.set("lane", "all");
+    setSearch("");
+    setPage(1);
+    setParams(next);
+  }
   if (identityError)
     return (
       <div role="alert" className="space-y-2 py-4">
@@ -193,7 +242,13 @@ export function FulfillmentPage() {
         </Button>
       </div>
     );
+  const cutoff = params.get("lineThrough") ?? "";
   const scoped = records
+    .filter(
+      (r) =>
+        !cutoff ||
+        (/^LINE-/i.test(r.data.orderNo) && r.data.orderDate <= cutoff),
+    )
     .filter((r) => !companyFilter || r.data.companyId === companyFilter)
     .map(orderRow);
   const views: Record<RegisterView, string> = {
@@ -225,6 +280,10 @@ export function FulfillmentPage() {
   const view: RegisterView = Object.hasOwn(views, statusParam)
     ? (statusParam as RegisterView)
     : "all";
+  const testRows =
+    view === "all" && !cutoff
+      ? findTestOrders(register.data?.testOrders ?? [], q, companyFilter)
+      : [];
   const isFiltered = view !== "all" || !!q;
   const count = (key: RegisterView) =>
     scoped.filter((row) => matches(key, row)).length;
@@ -345,7 +404,14 @@ export function FulfillmentPage() {
                 className="ff-outline"
                 aria-busy={register.isFetching}
                 disabled={register.isFetching}
-                onClick={() => void register.refetch()}
+                onClick={() => {
+                  void register.refetch();
+                  if (requestsView)
+                    for (const k of ["forecasts", "so-requests"])
+                      void client.invalidateQueries({
+                        queryKey: [k, identity?.id],
+                      });
+                }}
               >
                 <RefreshCw
                   className={
@@ -355,226 +421,388 @@ export function FulfillmentPage() {
                 />
                 {t("รีเฟรช", "Refresh")}
               </button>
-              {register.data?.permissions.create && (
-                <button
-                  type="button"
-                  className="ff-primary"
-                  onClick={() => edit()}
-                >
-                  <Plus aria-hidden="true" />
-                  {t("เปิดงานใหม่", "New order")}
-                </button>
-              )}
+              {!erpView &&
+                !requestsView &&
+                register.data?.permissions.create &&
+                !register.data.permissions.requestOnly && (
+                  <button
+                    type="button"
+                    className="ff-primary"
+                    onClick={() => edit()}
+                  >
+                    <Plus aria-hidden="true" />
+                    {t("บันทึกออเดอร์เดิม", "Record existing order")}
+                  </button>
+                )}
             </div>
           </header>
-          {companyFilter && (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <strong>{customer(companyFilter)}</strong>
-              <Button
-                type="button"
-                size="sm"
-                variant="link"
+          {params.has("panel") && (
+            <p className="my-3 rounded-lg border bg-card p-3">
+              {t(
+                "เลือกออเดอร์จากทะเบียนด้านล่างเพื่อเปิดขั้นตอน",
+                "Select an order below to open",
+              )}{" "}
+              · {params.get("panel")}{" "}
+              <button
+                className="ml-3 underline"
                 onClick={() => {
                   const next = new URLSearchParams(params);
-                  next.delete("companyId");
+                  next.delete("panel");
                   setParams(next);
-                  setPage(1);
                 }}
               >
-                {t("ดูทุกลูกค้า", "Show all customers")}
-              </Button>
-            </div>
+                {t("กลับมุมมองปกติ", "Reset")}
+              </button>
+            </p>
           )}
-
-          <div className="ff-metrics">
-            {metrics.map(([key, Icon, related]) => (
-              <div className="ff-panel ff-metric-card" key={key}>
-                <button
-                  type="button"
-                  className="ff-metric"
-                  data-metric={key}
-                  aria-pressed={view === key}
-                  onClick={() => setView(view === key ? "all" : key)}
+          <nav className="wc-tabs wc-orders-tabs" aria-label="Order workspace">
+            <button
+              aria-pressed={!requestsView && !erpView}
+              onClick={() => {
+                if (requestsView || erpView) switchView(false);
+              }}
+            >
+              {t("ทะเบียนและจัดส่ง", "Order register")}
+            </button>
+            <button
+              aria-pressed={requestsView}
+              onClick={() => {
+                if (!requestsView) switchView(true);
+              }}
+            >
+              {t("คำร้อง SO", "SO requests")}
+            </button>
+            {mirrorAllowed && (
+              <button
+                aria-pressed={erpView}
+                onClick={() => setParams({ erpOrders: "1" })}
+              >
+                SO · D365
+              </button>
+            )}
+          </nav>
+          {erpView && mirrorAllowed ? (
+            <ErpOrderRegister actor={register.data!.actorId} />
+          ) : requestsView ? (
+            <ForecastPanel
+              key={[
+                companyFilter,
+                params.get("lane"),
+                params.get("request"),
+              ].join(":")}
+              lane={params.get("lane") ?? undefined}
+              requestId={params.get("request") ?? undefined}
+              actor={register.data!.actorId}
+              create={register.data!.permissions.create}
+              records={records}
+              company={companyFilter}
+              open={open}
+            />
+          ) : (
+            <>
+              <div className="my-3 flex flex-wrap items-center gap-3 text-sm">
+                <label>
+                  {t(
+                    "ตรวจ LINE ตามวันที่รับออเดอร์ ถึง",
+                    "LINE orders received through",
+                  )}{" "}
+                  <input
+                    className="rounded border p-2"
+                    type="date"
+                    value={cutoff}
+                    onChange={(e) => {
+                      const next = new URLSearchParams(params);
+                      if (e.target.value)
+                        next.set("lineThrough", e.target.value);
+                      else next.delete("lineThrough");
+                      setPage(1);
+                      setParams(next);
+                    }}
+                  />
+                </label>
+                {cutoff && (
+                  <button
+                    className="ff-outline"
+                    onClick={() => {
+                      const next = new URLSearchParams(params);
+                      next.delete("lineThrough");
+                      setParams(next);
+                      setPage(1);
+                    }}
+                  >
+                    {t("ล้างวันตัดรอบ", "Clear cutoff")}
+                  </button>
+                )}
+                <select
+                  className="max-w-full rounded border bg-background p-2"
+                  aria-label="Customer snapshot"
+                  value={companyFilter ?? ""}
+                  onChange={(e) => {
+                    const next = new URLSearchParams(params);
+                    if (e.target.value) next.set("companyId", e.target.value);
+                    else next.delete("companyId");
+                    setPage(1);
+                    setParams(next);
+                  }}
                 >
-                  <span className="ff-metric-icon">
-                    <Icon aria-hidden="true" />
-                  </span>
-                  <span>
-                    {views[key]}
-                    <strong>{count(key)}</strong>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="ff-related"
-                  data-metric={related}
-                  aria-pressed={view === related}
-                  onClick={() => setView(view === related ? "all" : related)}
-                >
-                  <span>{views[related]}</span>
-                  <strong>{count(related)}</strong>
-                  <ChevronRight aria-hidden="true" />
-                </button>
+                  <option value="">
+                    {t("ลูกค้าทั้งหมด", "All customers")}
+                  </option>
+                  {ids.map((id) => (
+                    <option key={id} value={id}>
+                      {customer(id)}
+                    </option>
+                  ))}
+                </select>
               </div>
-            ))}
-          </div>
-          <section className="ff-panel ff-list" aria-labelledby="ff-list-title">
-            <div className="ff-toolbar">
-              <div className="ff-list-title">
-                <div className="ff-result-summary">
-                  <h2 id="ff-list-title" ref={listHeading} tabIndex={-1}>
-                    {t("รายการออเดอร์", "Orders")}{" "}
-                    <span aria-live="polite">
-                      {isFiltered
-                        ? t(
-                            `${filtered.length} จาก ${scoped.length}`,
-                            `${filtered.length} of ${scoped.length}`,
-                          )
-                        : filtered.length}
-                    </span>
-                  </h2>
-                  {isFiltered && (
+              {companyFilter && (
+                <details className="my-3 rounded-lg border p-4">
+                  <summary className="cursor-pointer font-semibold">
+                    Confirm Order · {customer(companyFilter)} · {scoped.length}
+                  </summary>
+                  {records
+                    .filter(
+                      (r) =>
+                        r.data.companyId === companyFilter &&
+                        (!cutoff ||
+                          (/^LINE-/i.test(r.data.orderNo) &&
+                            r.data.orderDate <= cutoff)),
+                    )
+                    .map(({ id, data: d }) => (
+                      <div key={id} className="border-t py-2 text-sm">
+                        <button
+                          className="font-semibold underline"
+                          onClick={() => open(id)}
+                        >
+                          {d.orderDate} · {d.orderNo}
+                        </button>{" "}
+                        · SO: {d.customerOrder?.salesOrderNo || "—"} · PO:{" "}
+                        {d.customerOrder?.customerPoNumber || "—"} · Delivery:{" "}
+                        {d.customerOrder?.deliveryRequest || "—"} · ETA:{" "}
+                        {d.etaDate || "—"}
+                        {d.lines.map((l) => (
+                          <p key={l.id}>
+                            {l.partNumber} · {l.orderedQty} {l.unit} ·{" "}
+                            {t("ส่งแล้ว", "Shipped")}{" "}
+                            {d.shipments
+                              .filter((s) => s.lineId === l.id)
+                              .reduce((n, s) => n + s.quantity, 0)
+                              .toLocaleString("en-US", {
+                                maximumFractionDigits: 3,
+                              })}
+                          </p>
+                        ))}
+                      </div>
+                    ))}
+                </details>
+              )}
+              <div className="ff-metrics">
+                {metrics.map(([key, Icon, related]) => (
+                  <div className="ff-panel ff-metric-card" key={key}>
                     <button
                       type="button"
-                      className="ff-clear"
-                      onClick={() => {
-                        setSearch("");
-                        setView("all");
-                        listHeading.current?.focus({ preventScroll: true });
-                      }}
+                      className="ff-metric"
+                      data-metric={key}
+                      aria-pressed={view === key}
+                      onClick={() => setView(view === key ? "all" : key)}
                     >
-                      <X aria-hidden="true" />
-                      {t("ล้างตัวกรอง", "Clear filters")}
+                      <span className="ff-metric-icon">
+                        <Icon aria-hidden="true" />
+                      </span>
+                      <span>
+                        {views[key]}
+                        <strong>{count(key)}</strong>
+                      </span>
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      className="ff-related"
+                      data-metric={related}
+                      aria-pressed={view === related}
+                      onClick={() =>
+                        setView(view === related ? "all" : related)
+                      }
+                    >
+                      <span>{views[related]}</span>
+                      <strong>{count(related)}</strong>
+                      <ChevronRight aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <section
+                className="ff-panel ff-list"
+                aria-labelledby="ff-list-title"
+              >
+                <div className="ff-toolbar">
+                  <div className="ff-list-title">
+                    <div className="ff-result-summary">
+                      <h2 id="ff-list-title" ref={listHeading} tabIndex={-1}>
+                        {t("รายการออเดอร์จริง", "Operational orders")}{" "}
+                        <span aria-live="polite">
+                          {isFiltered
+                            ? t(
+                                `${filtered.length} จาก ${scoped.length}`,
+                                `${filtered.length} of ${scoped.length}`,
+                              )
+                            : filtered.length}
+                        </span>
+                      </h2>
+                      {isFiltered && (
+                        <button
+                          type="button"
+                          className="ff-clear"
+                          onClick={() => {
+                            setSearch("");
+                            setView("all");
+                            listHeading.current?.focus({ preventScroll: true });
+                          }}
+                        >
+                          <X aria-hidden="true" />
+                          {t("ล้างตัวกรอง", "Clear filters")}
+                        </button>
+                      )}
+                    </div>
+                    <Dialog
+                      key={params.get("panel") ?? "list"}
+                      defaultOpen={params.get("panel") === "summary"}
+                    >
+                      <DialogTrigger
+                        className="ff-outline"
+                        aria-label={stockLabel}
+                      >
+                        <Boxes aria-hidden="true" />
+                        {mobile ? t("สรุปสต็อก", "Stock by part") : stockLabel}
+                      </DialogTrigger>
+                      <DialogContent className="max-h-[88dvh] overflow-y-auto p-4 sm:max-w-4xl sm:p-6">
+                        <DialogTitle className="pr-9 text-xl font-semibold">
+                          {stockLabel}
+                        </DialogTitle>
+                        <StockByPart
+                          orders={filtered.map(({ record }) => record)}
+                          customer={customer}
+                          onOpen={open}
+                        />
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                  <div className="ff-filters">
+                    <div className="ff-search">
+                      <Search aria-hidden="true" />
+                      <input
+                        type="search"
+                        aria-label={t("ค้นหางาน", "Search orders")}
+                        value={search}
+                        placeholder={t(
+                          "ลูกค้า สินค้า เลข SO หรือเลขคำร้อง",
+                          "Customer, part, SO or request",
+                        )}
+                        onChange={(e) => {
+                          setSearch(e.target.value);
+                          setPage(1);
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <select
+                        aria-label={t("กรองตามสถานะ", "Filter status")}
+                        data-active={view !== "all"}
+                        value={view}
+                        onChange={(e) =>
+                          setView(e.target.value as RegisterView)
+                        }
+                      >
+                        {(Object.keys(views) as RegisterView[]).map((v) => (
+                          <option key={v} value={v}>
+                            {views[v]}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown aria-hidden="true" />
+                    </div>
+                    <div>
+                      <select
+                        aria-label={t("เรียงลำดับ", "Sort orders")}
+                        value={sort}
+                        onChange={(e) => {
+                          setSort(e.target.value as OrderSort);
+                          setPage(1);
+                        }}
+                      >
+                        <option value="newest">
+                          {t("ออเดอร์ใหม่สุดก่อน", "Newest first")}
+                        </option>
+                        <option value="oldest">
+                          {t("ออเดอร์เก่าสุดก่อน", "Oldest first")}
+                        </option>
+                        <option value="due">
+                          {t("กำหนดส่งใกล้สุด", "Earliest due date")}
+                        </option>
+                        <option value="updated">
+                          {t("อัปเดตล่าสุดก่อน", "Recently updated")}
+                        </option>
+                      </select>
+                      <ChevronDown aria-hidden="true" />
+                    </div>
+                  </div>
                 </div>
-                <Dialog>
-                  <DialogTrigger className="ff-outline" aria-label={stockLabel}>
-                    <Boxes aria-hidden="true" />
-                    {mobile ? t("สรุปสต็อก", "Stock by part") : stockLabel}
-                  </DialogTrigger>
-                  <DialogContent className="max-h-[88dvh] overflow-y-auto p-4 sm:max-w-4xl sm:p-6">
-                    <DialogTitle className="pr-9 text-xl font-semibold">
-                      {stockLabel}
-                    </DialogTitle>
-                    <StockByPart
-                      orders={filtered.map(({ record }) => record)}
+                <TestOrderTrace rows={testRows} query={q} />
+                {!filtered.length ? (
+                  testRows.length ? null : (
+                    <div className="space-y-2 px-5 py-8" role="status">
+                      <h2 className="font-semibold">
+                        {scoped.length
+                          ? t("ไม่พบงานที่ตรงกับตัวกรอง", "No matching orders")
+                          : t(
+                              "ยังไม่มี Order ในทะเบียนนี้",
+                              "No orders in this register",
+                            )}
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        {scoped.length
+                          ? t(
+                              "ลองค้นหาด้วยเลขที่เอกสารหรือเปลี่ยนตัวกรอง",
+                              "Try another reference or change the status filter.",
+                            )
+                          : t(
+                              "เมื่อบันทึก Order แรก จะแสดงยอดสั่งซื้อและสต็อกที่ตรวจยืนยันสำหรับงานนั้น",
+                              "The first saved order will show its ordered quantities and confirmed stock observations.",
+                            )}
+                      </p>
+                    </div>
+                  )
+                ) : (
+                  <>
+                    <OrderTable
+                      rows={filtered.slice(offset, offset + pageSize)}
                       customer={customer}
                       onOpen={open}
                     />
-                  </DialogContent>
-                </Dialog>
-              </div>
-              <div className="ff-filters">
-                <div className="ff-search">
-                  <Search aria-hidden="true" />
-                  <input
-                    type="search"
-                    aria-label={t("ค้นหางาน", "Search orders")}
-                    value={search}
-                    placeholder={t(
-                      "ลูกค้า สินค้า หรือเลขเอกสาร",
-                      "Customer, part or order",
-                    )}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setPage(1);
-                    }}
-                  />
-                </div>
-                <div>
-                  <select
-                    aria-label={t("กรองตามสถานะ", "Filter status")}
-                    data-active={view !== "all"}
-                    value={view}
-                    onChange={(e) => setView(e.target.value as RegisterView)}
-                  >
-                    {(Object.keys(views) as RegisterView[]).map((v) => (
-                      <option key={v} value={v}>
-                        {views[v]}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown aria-hidden="true" />
-                </div>
-                <div>
-                  <select
-                    aria-label={t("เรียงลำดับ", "Sort orders")}
-                    value={sort}
-                    onChange={(e) => {
-                      setSort(e.target.value as OrderSort);
-                      setPage(1);
-                    }}
-                  >
-                    <option value="newest">
-                      {t("ออเดอร์ใหม่สุดก่อน", "Newest first")}
-                    </option>
-                    <option value="oldest">
-                      {t("ออเดอร์เก่าสุดก่อน", "Oldest first")}
-                    </option>
-                    <option value="due">
-                      {t("กำหนดส่งใกล้สุด", "Earliest due date")}
-                    </option>
-                    <option value="updated">
-                      {t("อัปเดตล่าสุดก่อน", "Recently updated")}
-                    </option>
-                  </select>
-                  <ChevronDown aria-hidden="true" />
-                </div>
-              </div>
-            </div>
-            {!filtered.length ? (
-              <div className="space-y-2 px-5 py-8" role="status">
-                <h2 className="font-semibold">
-                  {scoped.length
-                    ? t("ไม่พบงานที่ตรงกับตัวกรอง", "No matching orders")
-                    : t(
-                        "ยังไม่มี Order ในทะเบียนนี้",
-                        "No orders in this register",
-                      )}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {scoped.length
-                    ? t(
-                        "ลองค้นหาด้วยเลขที่เอกสารหรือเปลี่ยนตัวกรอง",
-                        "Try another reference or change the status filter.",
-                      )
-                    : t(
-                        "เมื่อบันทึก Order แรก จะแสดงยอดสั่งซื้อและสต็อกที่ตรวจยืนยันสำหรับงานนั้น",
-                        "The first saved order will show its ordered quantities and confirmed stock observations.",
-                      )}
-                </p>
-              </div>
-            ) : (
-              <>
-                <OrderTable
-                  rows={filtered.slice(offset, offset + pageSize)}
-                  customer={customer}
-                  onOpen={open}
-                />
-                <RegisterPagination
-                  page={visiblePage}
-                  pages={pages}
-                  total={filtered.length}
-                  start={offset + 1}
-                  end={Math.min(offset + pageSize, filtered.length)}
-                  onPage={(n) => {
-                    setPage(n);
-                    const title = listHeading.current;
-                    if (title && title.getBoundingClientRect().top < 68) {
-                      title.focus({ preventScroll: true });
-                      window.scrollTo({
-                        top:
-                          window.scrollY +
-                          title.getBoundingClientRect().top -
-                          88,
-                      });
-                    }
-                  }}
-                />
-              </>
-            )}
-          </section>
+                    <RegisterPagination
+                      page={visiblePage}
+                      pages={pages}
+                      total={filtered.length}
+                      start={offset + 1}
+                      end={Math.min(offset + pageSize, filtered.length)}
+                      onPage={(n) => {
+                        setPage(n);
+                        const title = listHeading.current;
+                        if (title && title.getBoundingClientRect().top < 68) {
+                          title.focus({ preventScroll: true });
+                          window.scrollTo({
+                            top:
+                              window.scrollY +
+                              title.getBoundingClientRect().top -
+                              88,
+                          });
+                        }
+                      }}
+                    />
+                  </>
+                )}
+              </section>
+            </>
+          )}
         </div>
       )}
     </div>

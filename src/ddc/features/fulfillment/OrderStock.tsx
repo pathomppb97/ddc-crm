@@ -1,3 +1,4 @@
+import { inventoryCode } from "./inventoryCode";
 import { useId, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { lineItemUnit } from "@/ddc/domain/dashboardSalesTrend";
@@ -7,6 +8,11 @@ import type {
 } from "@/ddc/domain/fulfillment";
 import type { FulfillmentRecord } from "./client";
 import { dateText, Metric, useText } from "./presentation";
+import { useCanAccess } from "ra-core";
+import {
+  useErpCatalogDemand,
+  type ErpCatalogDemand,
+} from "../useErpCatalogDemand";
 
 type Summary = ReturnType<typeof summarizeFulfillment>;
 type Amounts = {
@@ -17,7 +23,18 @@ type Amounts = {
   toShipQty: number;
 };
 
-function totalsByUnit(lines: FulfillmentLine[], summary: Summary) {
+/** D365 on-hand for a line, matched by item code; null when unknown or unlinked. */
+function erpOnHand(demand: ErpCatalogDemand, line: FulfillmentLine) {
+  if (demand.status !== "ready") return null;
+  const stock = demand.byItem.get(inventoryCode(line.partNumber))?.stock;
+  return stock == null ? null : Number(stock);
+}
+
+function totalsByUnit(
+  lines: FulfillmentLine[],
+  summary: Summary,
+  onHand: (number | null)[],
+) {
   const groups = new Map<string, number[]>();
   lines.forEach((line, index) => {
     const unit = lineItemUnit(line);
@@ -26,17 +43,13 @@ function totalsByUnit(lines: FulfillmentLine[], summary: Summary) {
     groups.set(unit, indices);
   });
   return Array.from(groups, ([unit, indices]) => {
-    // Counts from different dates or repeated parts do not represent one stock balance.
-    const asOf = lines[indices[0]].stockAsOf;
+    // Repeated items would count the same D365 balance twice.
     const uniqueParts = new Set(
-      indices.map((i) => lines[i].partNumber.toLowerCase()),
+      indices.map((i) => inventoryCode(lines[i].partNumber).toLowerCase()),
     );
     const canTotalStock =
-      asOf &&
       uniqueParts.size === indices.length &&
-      indices.every(
-        (i) => lines[i].stockAsOf === asOf && lines[i].onHandQty !== null,
-      );
+      indices.every((i) => onHand[i] !== null);
     const sum = (amount: (index: number) => number) =>
       indices.reduce((total, i) => total + Math.round(amount(i) * 1000), 0) /
       1000;
@@ -44,7 +57,7 @@ function totalsByUnit(lines: FulfillmentLine[], summary: Summary) {
       unit,
       count: indices.length,
       orderedQty: sum((i) => lines[i].orderedQty),
-      onHandQty: canTotalStock ? sum((i) => lines[i].onHandQty!) : null,
+      onHandQty: canTotalStock ? sum((i) => onHand[i]!) : null,
       shippedQty: sum((i) => summary.lines[i].shippedQty),
       receivedQty: sum((i) => summary.lines[i].receivedQty),
       toShipQty: sum((i) => summary.lines[i].toShipQty),
@@ -77,7 +90,21 @@ export function OrderStock({
   const id = useId();
   const { lines } = record.data;
   const [expanded, setExpanded] = useState<string | null>(null);
-  const totals = totalsByUnit(lines, summary);
+  const { canAccess: canReadErp } = useCanAccess({
+    resource: "erp_integration",
+    action: "list",
+  });
+  const demand = useErpCatalogDemand(
+    !!canReadErp,
+    lines.map((l) => inventoryCode(l.partNumber)),
+  );
+  const onHand = lines.map((line) => erpOnHand(demand, line));
+  const unlinked = lines.filter(
+    (line) =>
+      demand.status === "ready" &&
+      !demand.byItem.has(inventoryCode(line.partNumber)),
+  ).length;
+  const totals = totalsByUnit(lines, summary, onHand);
   const mixed = totals.length > 1;
   const displayUnit = (unit: string) =>
     unit === "blade"
@@ -146,6 +173,9 @@ export function OrderStock({
         {lines.map((line, i) => {
           const totals = summary.lines[i];
           const open = expanded === line.id;
+          const code = inventoryCode(line.partNumber);
+          const balance =
+            demand.status === "ready" ? demand.byItem.get(code) : undefined;
           const controls = id + "-" + i;
           return (
             <tbody key={line.id}>
@@ -158,6 +188,11 @@ export function OrderStock({
                     onClick={() => setExpanded(open ? null : line.id)}
                   >
                     <PartName name={line.partNumber} />
+                    {code && code !== line.partNumber && (
+                      <small className="ml-2 text-muted-foreground">
+                        {code}
+                      </small>
+                    )}
                     {mixed && (
                       <span className="ff-stock-unit">
                         {" "}
@@ -166,7 +201,7 @@ export function OrderStock({
                     )}
                   </button>
                 </th>
-                {cells({ ...line, ...totals })}
+                {cells({ ...line, ...totals, onHandQty: onHand[i] })}
                 <td aria-hidden="true">
                   <ChevronRight />
                 </td>
@@ -180,17 +215,38 @@ export function OrderStock({
                         value={displayUnit(lineItemUnit(line))}
                       />
                       <Metric
-                        label={t("สต็อก ณ วันที่", "Stock as of")}
-                        value={dateText(line.stockAsOf, t)}
+                        label={t("รหัสสินค้า D365", "D365 item")}
+                        value={
+                          demand.status === "ready" &&
+                          demand.byItem.has(inventoryCode(line.partNumber))
+                            ? inventoryCode(line.partNumber)
+                            : t("ยังไม่ผูกรหัส", "Not linked")
+                        }
+                      />
+                      <Metric
+                        label={t("คงคลัง FG", "FG on hand")}
+                        value={qty(
+                          balance?.fg == null ? null : Number(balance.fg),
+                        )}
+                      />
+                      <Metric
+                        label={t("พร้อมใช้ FG", "FG available")}
+                        value={qty(
+                          balance?.fgAvailable == null
+                            ? null
+                            : Number(balance.fgAvailable),
+                        )}
                       />
                       <Metric
                         label={t(
-                          "คลัง / ตำแหน่งเก็บ",
-                          "Warehouse / stock location",
+                          "พร้อมใช้ทุกคลัง",
+                          "Available across warehouses",
                         )}
-                        value={
-                          line.stockLocation || t("ยังไม่ระบุ", "Not recorded")
-                        }
+                        value={qty(
+                          balance?.available == null
+                            ? null
+                            : Number(balance.available),
+                        )}
                       />
                       <Metric
                         label={t("จำนวนขอซื้อใน PR", "PR requested quantity")}
@@ -239,17 +295,44 @@ export function OrderStock({
       </table>
       <footer>
         <span>
-          {lines.every((line) => line.onHandQty === null)
-            ? t("— ยังไม่มีข้อมูลสต็อก", "— Stock not yet recorded")
-            : totals.some((total) => total.onHandQty === null)
-              ? t(
-                  "— ไม่รวมยอดที่ข้อมูลไม่ครบ ตรวจต่างวัน หรือพาร์ทซ้ำ",
-                  "— Incomplete counts, different dates or repeated parts prevent a stock total",
-                )
-              : t(
-                  "ยอดคงคลังตามวันที่ตรวจแต่ละพาร์ท",
-                  "Stock as counted on each part’s recorded date",
-                )}
+          {demand.status === "ready" && demand.snapshot && (
+            <strong className="text-amber-800">
+              {t("ข้อมูลสำรอง ไม่ใช่ Live · ", "Snapshot, not live · ")}
+              {demand.sourceError === "erp_access_denied" ? "D365 403 · " : ""}
+            </strong>
+          )}
+          {demand.status === "disabled"
+            ? t(
+                "— คงคลังมาจาก D365 บัญชีนี้ยังไม่มีสิทธิ์อ่าน",
+                "— On hand comes from D365; this account cannot read it",
+              )
+            : demand.status === "loading"
+              ? t("กำลังอ่านคงคลังจาก D365…", "Reading D365 on hand…")
+              : demand.status === "error"
+                ? t(
+                    "อ่านคงคลังจาก D365 ไม่สำเร็จ: ",
+                    "D365 on hand unavailable: ",
+                  ) + demand.message
+                : (unlinked > 0
+                    ? t(
+                        `— ${unlinked} รายการยังไม่ผูกรหัสสินค้า D365 · `,
+                        `— ${unlinked} line(s) not linked to a D365 item · `,
+                      )
+                    : "") +
+                  (demand.readAt
+                    ? t(
+                        "คงคลังรวมทุกคลัง D365 · กดสินค้าเพื่อดู FG · อ่านเมื่อ ",
+                        "D365 on hand, all warehouses · select item for FG · read ",
+                      )
+                    : "") +
+                  (demand.readAt
+                    ? new Date(demand.readAt).toLocaleString(
+                        t("th-TH", "en-GB"),
+                        {
+                          timeZone: "Asia/Bangkok",
+                        },
+                      )
+                    : "")}
         </span>
         <span>
           {t("อัปเดตโดย", "Updated by")} {record.updatedBy} ·{" "}

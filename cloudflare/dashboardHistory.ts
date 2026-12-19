@@ -13,6 +13,7 @@ import {
   salesEvidenceCoverage,
   type SalesEvidenceRow,
 } from "../src/ddc/domain/salesEvidence.ts";
+import { masterKind } from "../src/ddc/domain/orderProductGroup.ts";
 import { buildFamilyLookup } from "../src/ddc/domain/productFamily.ts";
 import type {
   DashboardLineItem,
@@ -25,6 +26,29 @@ function intersect(...scopes: (Scope | undefined)[]): Scope | undefined {
   return scopes.includes("own") ? "own" : "all";
 }
 
+// Apply the business close only to reviewed SO lines, never to live jobs.
+const closedLines = new Set([
+  "SSO2611578|2026-10-31|1DD17626|1043|9",
+  "SSO2614611|2026-11-28|1DD05012|1044|120",
+  "SSO2614612|2026-11-28|1DD17630|1016|20",
+  "SSO2614612|2026-11-28|1DD17617|1016|120",
+  "SSO2615610|2026-11-24|1DD17625|1045|4",
+  "SSO2615610|2026-11-24|1DD17629|1045|10",
+  "SSO2618558|2026-11-25|1DD17008|1011|10",
+  "SSO2618558|2026-11-25|1DD17009|1011|10",
+  "SSO2616847|2026-11-24|1DD05023|1002|1000",
+]);
+function isClosed(row: SalesEvidenceRow) {
+  return (
+    row.kind === "open_order" &&
+    salesEvidenceAsOf === "2026-11-26" &&
+    closedLines.has(
+      [row.orderNo, row.date, row.partNumber, row.companyId, row.openQty].join(
+        "|",
+      ),
+    )
+  );
+}
 const normalizedKey = (value: string) =>
   value.normalize("NFKC").trim().toUpperCase();
 
@@ -43,6 +67,12 @@ async function readLineOrders(
          json_extract(o.body,'$.orderDate') AS orderDate,
          json_extract(o.body,'$.stage') AS stage,
          (SELECT json_group_array(json_object(
+           'day',json_extract(s.value,'$.shippedDate'),
+           'lineId',json_extract(s.value,'$.lineId'),
+           'qty',json_extract(s.value,'$.quantity')
+         )) FROM json_each(o.body,'$.shipments') s
+         WHERE json_extract(s.value,'$.quantity')>0 AND json_extract(s.value,'$.shippedDate') IS NOT NULL) AS dispatchJson,
+         (SELECT json_group_array(json_object(
            'id',json_extract(l.value,'$.id'),
            'partNumber',json_extract(l.value,'$.partNumber'),
            'unit',json_extract(l.value,'$.unit'),
@@ -54,20 +84,26 @@ async function readLineOrders(
     )
     .bind(allOrderOwners ? 1 : 0, accountId)
     .all<
-      Omit<DashboardLineOrder, "lines" | "customerName"> & { items: string }
+      Omit<DashboardLineOrder, "lines" | "customerName"> & {
+        items: string;
+        dispatchJson: string;
+      }
     >();
-  return results.flatMap(({ items, ...order }) => {
+  return results.flatMap(({ items, dispatchJson, ...order }) => {
     const customer = customers.get(order.companyId);
     if (
       !customer ||
       (!allCustomers && Number(customer.owner) !== 1_000_000 + accountId)
     )
       return [];
+    const dispatches: DashboardLineOrder["dispatches"] =
+      JSON.parse(dispatchJson);
     const lines: Omit<DashboardLineItem, "productFamilyId">[] =
       JSON.parse(items);
     return [
       {
         ...order,
+        ...(dispatches?.length ? { dispatches } : {}),
         customerName: customer.name,
         lines: lines.map((line) => ({ ...line, productFamilyId: null })),
       },
@@ -137,13 +173,14 @@ export async function handleDashboardHistory(
       ? company
       : undefined;
   };
-  const visible = salesEvidenceRows.filter((row) => {
+  const authorized = salesEvidenceRows.filter((row) => {
     const scope = row.kind === "open_order" ? orders : invoices;
     return (
       scope === "all" ||
       (scope === "own" && Number(match(row)?.owner) === 1_000_000 + account.id)
     );
   });
+  const visible = authorized.filter((row) => !isClosed(row));
   const visibleOrders = new Set(
     visible.filter((row) => row.kind === "open_order").map((r) => r.orderNo),
   );
@@ -186,7 +223,7 @@ export async function handleDashboardHistory(
       db
         .prepare(
           `SELECT CAST(json_extract(j.value,'$.id') AS TEXT) AS id,
-          json_extract(j.value,'$.part_number') AS part, json_extract(j.value,'$.node_id') AS node
+          json_extract(j.value,'$.part_number') AS part, json_extract(j.value,'$.name') AS name, json_extract(j.value,'$.node_id') AS node
         FROM crm_collections c,json_each(c.body) j WHERE c.name='products'
         AND (?=1 OR CAST(json_extract(j.value,'$.id') AS TEXT) IN (SELECT value FROM json_each(?)))
         AND (?=1 OR json_extract(j.value,'$.sales_id')=?)`,
@@ -194,19 +231,26 @@ export async function handleDashboardHistory(
         .bind(lineOrders?.length ? 1 : 0, onlyVisible, ownerFilter, owner),
       db
         .prepare(
-          `SELECT json_extract(j.value,'$.id') AS id,json_extract(j.value,'$.level') AS level,
+          `SELECT json_extract(j.value,'$.id') AS id,json_extract(j.value,'$.level') AS level,json_extract(j.value,'$.code') AS code,
           json_extract(j.value,'$.parent_id') AS parent_id
         FROM crm_collections c,json_each(c.body) j WHERE c.name='product_hierarchy_nodes'
         AND (?=1 OR json_extract(j.value,'$.sales_id')=?)`,
         )
         .bind(ownerFilter, owner),
     ]);
+    const codes = new Map(
+      nodes.results.map((node) => [String(node.id), node.code]),
+    );
+    const kinds = new Map<string, ReturnType<typeof masterKind>>();
     const familyOf = buildFamilyLookup(nodes.results);
     for (const product of catalog.results) {
       const family = familyOf(product.node);
       if (typeof product.part !== "string" || !product.part.trim()) continue;
       const key = normalizedKey(product.part);
       // Free text and duplicate catalog codes cannot identify a family reliably.
+      const kind = masterKind(codes.get(String(family)), product.name);
+      if (kinds.has(key)) kinds.set(key, "unknown");
+      else kinds.set(key, kind);
       familyByPart.set(
         key,
         family === null || familyByPart.has(key) ? null : String(family),
@@ -220,6 +264,8 @@ export async function handleDashboardHistory(
     }
     for (const order of lineOrders ?? []) {
       for (const line of order.lines) {
+        const kind = kinds.get(normalizedKey(line.partNumber));
+        if (kind && kind !== "unknown") line.masterKind = kind;
         line.productFamilyId =
           familyByPart.get(normalizedKey(line.partNumber)) ?? null;
       }
@@ -233,6 +279,29 @@ export async function handleDashboardHistory(
       orders: orders ? salesEvidenceCoverage.orders : null,
     },
     access: { orders: orders ?? null, invoices: invoices ?? null, canCreate },
+    closedOrders: authorized
+      .filter(isClosed)
+      .map(
+        ({
+          orderNo,
+          date,
+          customerName,
+          partNumber,
+          openQty,
+          unit,
+          sourceRow,
+          id,
+        }) => ({
+          orderNo,
+          date,
+          customerName,
+          partNumber,
+          openQty,
+          unit,
+          sourceRow,
+          id,
+        }),
+      ),
     summary: summarizeSalesEvidence(visible),
     catalog:
       orders === "all" &&

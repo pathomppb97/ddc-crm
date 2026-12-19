@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { useDdcLocale } from "../../ui/labels";
 import { partMedia, PartThumbnail } from "../PartImages";
 import { demandByUnit, matchesPart } from "./fieldOverview";
+import { useErpCatalogDemand } from "../useErpCatalogDemand";
+import { ErpDemandLine, ErpDemandStatus } from "./ErpDemandLine";
 import "./field-workspace.css";
 
 const mediaPriority = { cad: 0, illustration: 1, photo: 2, missing: 3 };
@@ -25,6 +27,11 @@ export const PartCatalogPage = () => {
     resource: "activities",
     action: "create",
   });
+  const { canAccess: canReadErp = false } = useCanAccess({
+    resource: "erp_integration",
+    action: "list",
+  });
+  const erpDemand = useErpCatalogDemand(canReadErp);
   const reset = () => {
     setQuery("");
     setFamilyFilter("all");
@@ -124,6 +131,7 @@ export const PartCatalogPage = () => {
               ? "STEP คือภาพเรนเดอร์จากไฟล์แบบ ส่วน DRAFT คือภาพจำลองประกอบการขาย โปรดตรวจสอบแบบก่อนยืนยันสเปก"
               : "STEP renders come from CAD files. DRAFT renders are illustrative. Check the drawing before confirming specifications."}
           </p>
+          <ErpDemandStatus demand={erpDemand} th={th} />
         </div>
         <Button
           size="default"
@@ -336,6 +344,12 @@ export const PartCatalogPage = () => {
                         ? prod.name_en
                         : prod.name}
                     </Link>
+                    <ErpDemandLine
+                      demand={erpDemand}
+                      partNumber={String(prod.part_number)}
+                      crmName={String(prod.name ?? "")}
+                      th={th}
+                    />
                     {demand && (
                       <div className="mt-1 text-xs font-medium text-primary tabular-nums">
                         {th ? "ยอดที่ต้องการ " : "Field demand "}
