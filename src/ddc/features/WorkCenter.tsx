@@ -21,7 +21,11 @@ import { useText, dateText } from "./fulfillment/presentation";
 import { useOpenTasks, useRows, useBangkokDate } from "./useFollowUps";
 import type { Plan } from "../domain/fulfillment";
 import type { Queue } from "./fulfillment/ForecastPanel";
-import { planStage } from "./planStage";
+import {
+  isCustomerFollowUp,
+  requestGroups,
+  stageLabels,
+} from "./workCenterItems";
 import "./workCenter.css";
 const number = (x: number) => String(x + 1).padStart(2, "0");
 const people = ["ผู้บริหาร", "ฝ่ายขาย", "แอดมินขาย", "ผู้ดูแลระบบ"];
@@ -242,44 +246,42 @@ function InboxPage() {
   const managing = ["sales_manager", "super_admin", "system_admin"].includes(
     role,
   );
-  for (const p of board.data?.plans ?? []) {
-    const queue = board.data!.queue;
-    const stage = planStage(p.id, queue);
-    if (stage === "issued") continue;
-    const req = queue.requests.find((a) => a.forecast_id === p.id);
+  const groups = board.data
+    ? requestGroups(board.data.plans, board.data.queue)
+    : [];
+  for (const g of groups) {
+    if (g.stage === "issued") continue;
+    const queue = board.data!.queue,
+      head = g.plans[0],
+      req = g.request;
     const mine =
-      stage === "pending"
-        ? queue.manager
-        : stage === "confirm"
-          ? queue.admin
-          : queue.manager;
+      g.stage === "confirm" || g.stage === "returned"
+        ? queue.admin
+        : queue.manager;
+    const missing = g.plans.some((p) => !p.data.item || !p.data.companyId);
     const status =
-      stage === "verify"
-        ? t("ตรวจผล ERP", "Check ERP")
-        : stage === "pending"
-          ? t("รออนุมัติ", "Pending approval")
-          : req?.status === "rejected"
-            ? t("ส่งกลับแก้ไข", "Returned")
-            : !p.data.item || !p.data.companyId
-              ? t("รอรหัส", "Missing ID")
-              : t("รอยืนยันยอด", "To confirm");
+      g.stage === "confirm" && missing
+        ? t("รอรหัส", "Missing ID")
+        : t(...stageLabels[g.stage]);
+    const live = req && g.stage !== "returned";
     entries.push({
-      id: p.id,
+      id: g.key,
       kind: "request",
-      title: p.data.customer,
-      detail:
-        "REQ-" +
-        p.id.slice(0, 8).toUpperCase() +
-        " · " +
-        p.data.description +
-        " · " +
-        (req?.status !== "rejected" && req ? req.body.qty : p.data.qty) +
-        " " +
-        p.data.unit,
-      due: req?.status === "rejected" ? "" : (req?.body.receiptDate ?? ""),
+      title: head.data.customer,
+      detail: [
+        "REQ-" + g.key.slice(0, 8).toUpperCase(),
+        g.plans.length > 1
+          ? head.data.description + " +" + (g.plans.length - 1)
+          : head.data.description +
+            " · " +
+            (live ? req.body.qty : head.data.qty) +
+            " " +
+            head.data.unit,
+      ].join(" · "),
+      due: live ? req.body.receiptDate : "",
       priority: mine ? 0 : 4,
       status,
-      url: "/fulfillment?request=" + p.id,
+      url: "/fulfillment?tab=requests&request=" + encodeURIComponent(g.key),
     });
   }
   for (const r of register.data?.records ?? []) {
@@ -321,6 +323,7 @@ function InboxPage() {
       String(r.sales_id) === String(identity?.id) ||
       String(r.sales_id) === String(1000000 + Number(identity?.id));
     if (!managing && r.sales_id != null && !mine) continue;
+    if (!isCustomerFollowUp(r)) continue;
     const due = r.due_date || "",
       late = !!due && due < today;
     entries.push({
