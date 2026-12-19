@@ -1,10 +1,10 @@
-import type { TestOrder } from "./client";
 import { useText } from "./presentation";
+import { groupTestOrders, type TraceRow } from "./testOrderGroups";
 export function TestOrderTrace({
   rows,
   query,
 }: {
-  rows: TestOrder[];
+  rows: TraceRow[];
   query: string;
 }) {
   const t = useText();
@@ -13,6 +13,7 @@ export function TestOrderTrace({
     new Date(value).toLocaleString(t("th-TH", "en-GB"), {
       timeZone: "Asia/Bangkok",
     });
+  const groups = groupTestOrders(rows);
   return (
     <section
       aria-label="D365 Test"
@@ -20,7 +21,7 @@ export function TestOrderTrace({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>
-          D365 TEST · {rows.length} {t("ใบ", "orders")}
+          D365 TEST · {groups.length} {t("ใบ", "orders")}
         </strong>
         <span>
           {t(
@@ -29,14 +30,14 @@ export function TestOrderTrace({
           )}
         </span>
       </div>
-      {rows.map((r) => (
+      {groups.map(({ head: r, lines, forecast, actual }) => (
         <details
           key={r.so + query}
           open={!!query}
           className="mt-2 rounded-md border border-amber-200 bg-white px-3 py-2"
         >
           <summary className="cursor-pointer">
-            <strong>{r.so}</strong> · {r.item} · {r.qty} {r.unit} ·{" "}
+            <strong>{r.so}</strong> · {lines.length} {t("รายการ", "lines")} ·{" "}
             {t("วันรับตาม ERP", "ERP receipt date")} {r.receipt} · {r.status}
           </summary>
           <div className="mt-3 space-y-1 break-words border-t pt-2">
@@ -55,9 +56,17 @@ export function TestOrderTrace({
             <p>
               Customer Requisition: <strong>{r.reference}</strong>
             </p>
+            <ul aria-label={t("รายการใน SO", "SO lines")}>
+              {lines.map((l, i) => (
+                <li key={l.item + i}>
+                  {l.item} x{l.qty} {l.unit}
+                  {l.forecast != null && " (Forecast " + l.forecast + ")"}
+                </li>
+              ))}
+            </ul>
             <p>
-              Forecast: {r.forecast ?? r.sourceForecast ?? "—"} · Actual:{" "}
-              {r.actual ?? "—"} · SO: {r.qty} {r.unit} · Line: {r.lineStatus}
+              Forecast: {forecast ?? "—"} · Actual: {actual} · Line:{" "}
+              {r.lineStatus}
             </p>
             {r.forecastId && (
               <p>
