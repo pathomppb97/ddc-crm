@@ -1,0 +1,84 @@
+/* Request-centric SO screen: list rows become cards and line tables stack below 640px. */
+.rq-list {
+  display: grid;
+  gap: 0.5rem;
+}
+.rq-row,
+.rq-head {
+  display: grid;
+  grid-template-columns: 2fr 0.8fr 1fr 1fr 1fr 1.2fr 1.6fr 1.2fr;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+}
+.rq-head {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.rq-row {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--card);
+}
+.rq-k {
+  display: none;
+}
+.rq-list :is(button, a):focus-visible,
+.rq-detail :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--ring, #2563eb);
+  outline-offset: 2px;
+  transition: none;
+}
+.rq-lines {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rq-lines :is(th, td) {
+  border-bottom: 1px solid var(--border);
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+.rq-diff {
+  background: #fff7ed;
+  color: #9a3412;
+  font-weight: 600;
+}
+@media (max-width: 639px) {
+  .rq-head {
+    display: none;
+  }
+  .rq-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rq-customer {
+    grid-column: 1 / -1;
+  }
+  .rq-k {
+    display: inline;
+    color: var(--muted-foreground);
+  }
+  .rq-lines thead {
+    display: none;
+  }
+  .rq-lines tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem;
+  }
+  .rq-lines td {
+    border: 0;
+    padding: 0;
+  }
+  .rq-lines td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--muted-foreground);
+  }
+  .rq-lines td.rq-item {
+    grid-column: 1 / -1;
+  }
+}
