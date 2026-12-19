@@ -34,8 +34,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDdcLocale } from "../ui/labels";
 import { SalesQueue } from "./SalesQueue";
-import { useOpenTasks, useBangkokDate } from "./useFollowUps";
-import { overdueTasks } from "../domain/followUp";
+import { useBangkokDate } from "./useFollowUps";
+import { FollowUpsPanel } from "./visits/FollowUpsPanel";
+import { ActivityAgendaList } from "./visits/ActivityAgendaList";
+import { COVERAGE_LIMIT, rankCoverage } from "./visits/visitsLogic";
 import {
   activityDay,
   calendarDays,
@@ -69,6 +71,7 @@ export const ActivityCalendar = () => {
     setSelectedDay(next);
   };
   const [mineOnly, setMineOnly] = useState(false);
+  const [showAllCoverage, setShowAllCoverage] = useState(false);
   const [coverageTab, setCoverageTab] = useState<"uncovered" | "covered">(
     "uncovered",
   );
@@ -89,13 +92,6 @@ export const ActivityCalendar = () => {
     sort: { field: "start_at", order: "ASC" },
   });
 
-  const { data: openTasks = [], isError: overdueError } = useOpenTasks();
-  const overdue = overdueTasks(
-    openTasks,
-    mineOnly ? identity?.id : undefined,
-    todayKey,
-  );
-  const overdueTotal = overdue.length;
   const sinceLabel = shiftDate(todayKey, -90);
   const {
     data: companies = [],
@@ -159,7 +155,7 @@ export const ActivityCalendar = () => {
       minute: "2-digit",
     });
   const agenda = byDay.get(selectedDay) ?? [];
-  const coverageList = (
+  const coverageMatches = (
     coverageTab === "covered" ? coveredCompanies : uncovered
   ).filter((company) =>
     [company.name, company.customer_code].some((value) =>
@@ -168,6 +164,9 @@ export const ActivityCalendar = () => {
         .includes(customerQuery.trim().toLowerCase()),
     ),
   );
+  // Top-20 ranked by default; a search or "ดูทั้งหมด" shows every match.
+  const coverageAll = showAllCoverage || customerQuery.trim() !== "";
+  const coverageList = rankCoverage(coverageMatches, coverageAll);
   const coverageReady =
     !companiesPending && !coveragePending && !companiesError && !coverageError;
   const names = new Map(
@@ -254,96 +253,107 @@ export const ActivityCalendar = () => {
                 </button>
               </div>
             )}
-            <div className="calendar-month" aria-busy={isPending}>
-              {days.slice(0, 7).map((key) => (
-                <span key={key}>{formatDay(key, { weekday: "short" })}</span>
-              ))}
-              {days.map((key) => {
-                const events = byDay.get(key) ?? [];
-                const label = formatDay(key, { dateStyle: "full" });
-                return (
-                  <div
-                    key={key}
-                    className="calendar-cell"
-                    data-dim={key.slice(0, 7) !== month.slice(0, 7)}
-                    data-selected={key === selectedDay}
-                  >
-                    <button
-                      type="button"
-                      aria-label={
-                        label +
-                        (events.length
-                          ? th
-                            ? ` มี ${events.length} กิจกรรม`
-                            : `, ${events.length} activities`
-                          : "")
-                      }
-                      aria-current={key === todayKey ? "date" : undefined}
-                      aria-pressed={key === selectedDay}
-                      onClick={() => setSelectedDay(key)}
-                    >
-                      <span>{Number(key.slice(-2))}</span>
-                      {events.length > 0 && <strong>{events.length}</strong>}
-                    </button>
-                    {events.slice(0, 2).map((event) => (
-                      <Link
-                        key={event.id}
-                        to={`/activities/${event.id}/show`}
-                        className={
-                          event.status === "completed"
-                            ? "ddc-cal-event-done"
-                            : event.status === "cancelled"
-                              ? "ddc-cal-event-cancelled"
-                              : "ddc-cal-event-open"
-                        }
-                        title={event.subject}
-                      >
-                        {time(event.start_at)} {event.subject}
-                      </Link>
-                    ))}
-                  </div>
-                );
-              })}
+            <div className="md:hidden">
+              <ActivityAgendaList
+                from={startOfDay(days[0])}
+                to={startOfDay(shiftDate(days[41], 1))}
+                salesId={mineOnly && identity ? identity.id : undefined}
+              />
             </div>
-            <section
-              className="calendar-agenda"
-              aria-live="polite"
-              aria-busy={isPending}
-            >
-              <h2>
-                {formatDay(selectedDay, {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
+            <div className="hidden md:block">
+              <div className="calendar-month" aria-busy={isPending}>
+                {days.slice(0, 7).map((key) => (
+                  <span key={key}>{formatDay(key, { weekday: "short" })}</span>
+                ))}
+                {days.map((key) => {
+                  const events = byDay.get(key) ?? [];
+                  const label = formatDay(key, { dateStyle: "full" });
+                  return (
+                    <div
+                      key={key}
+                      className="calendar-cell"
+                      data-dim={key.slice(0, 7) !== month.slice(0, 7)}
+                      data-selected={key === selectedDay}
+                    >
+                      <button
+                        type="button"
+                        aria-label={
+                          label +
+                          (events.length
+                            ? th
+                              ? ` มี ${events.length} กิจกรรม`
+                              : `, ${events.length} activities`
+                            : "")
+                        }
+                        aria-current={key === todayKey ? "date" : undefined}
+                        aria-pressed={key === selectedDay}
+                        onClick={() => setSelectedDay(key)}
+                      >
+                        <span>{Number(key.slice(-2))}</span>
+                        {events.length > 0 && <strong>{events.length}</strong>}
+                      </button>
+                      {events.slice(0, 2).map((event) => (
+                        <Link
+                          key={event.id}
+                          to={`/activities/${event.id}/show`}
+                          className={
+                            event.status === "completed"
+                              ? "ddc-cal-event-done"
+                              : event.status === "cancelled"
+                                ? "ddc-cal-event-cancelled"
+                                : "ddc-cal-event-open"
+                          }
+                          title={event.subject}
+                        >
+                          {time(event.start_at)} {event.subject}
+                        </Link>
+                      ))}
+                    </div>
+                  );
                 })}
-              </h2>
-              {isPending ? (
-                <p>{th ? "กำลังโหลดกิจกรรม…" : "Loading activities…"}</p>
-              ) : (
-                !isError &&
-                !agenda.length && (
-                  <p>
-                    {th
-                      ? "ไม่มีนัดหมายในวันนี้"
-                      : "No activities on this date."}
-                  </p>
-                )
-              )}
-              {agenda.map((event) => (
-                <Link key={event.id} to={`/activities/${event.id}/show`}>
-                  <time dateTime={event.start_at}>{time(event.start_at)}</time>
-                  <span>
-                    {event.subject ||
-                      names.get(String(event.company_id)) ||
-                      (th ? "ดูกิจกรรม" : "View activity")}
-                    {event.subject && event.company_id != null && (
-                      <small>{names.get(String(event.company_id))}</small>
-                    )}
-                  </span>
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                </Link>
-              ))}
-            </section>
+              </div>
+              <section
+                className="calendar-agenda"
+                aria-live="polite"
+                aria-busy={isPending}
+              >
+                <h2>
+                  {formatDay(selectedDay, {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                  })}
+                </h2>
+                {isPending ? (
+                  <p>{th ? "กำลังโหลดกิจกรรม…" : "Loading activities…"}</p>
+                ) : (
+                  !isError &&
+                  !agenda.length && (
+                    <p>
+                      {th
+                        ? "ไม่มีนัดหมายในวันนี้"
+                        : "No activities on this date."}
+                    </p>
+                  )
+                )}
+                {agenda.map((event) => (
+                  <Link key={event.id} to={`/activities/${event.id}/show`}>
+                    <time dateTime={event.start_at}>
+                      {time(event.start_at)}
+                    </time>
+                    <span>
+                      {event.subject ||
+                        names.get(String(event.company_id)) ||
+                        (th ? "ดูกิจกรรม" : "View activity")}
+                      {event.subject && event.company_id != null && (
+                        <small>{names.get(String(event.company_id))}</small>
+                      )}
+                    </span>
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </Link>
+                ))}
+              </section>
+            </div>
           </CardContent>
         </Card>
         <div className="flex flex-col gap-4">
@@ -351,40 +361,7 @@ export const ActivityCalendar = () => {
             <UnassignedFollowUps names={names} />
           )}
           <DesignSlots page="calendar">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">
-                  {translate("ddc.calendar.overdue")}{" "}
-                  {!overdueError && `(${overdueTotal ?? overdue.length})`}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-1 text-sm">
-                  {overdue.map((item) => (
-                    <li key={item.id}>
-                      <Link
-                        to={`/action_items/${item.id}/show`}
-                        className="text-red-700 underline dark:text-red-300"
-                      >
-                        {item.due_date}
-                      </Link>{" "}
-                      {item.description}
-                    </li>
-                  ))}
-                  {overdueError ? (
-                    <li role="alert">
-                      {th
-                        ? "โหลดงานติดตามไม่สำเร็จ"
-                        : "Unable to load follow-ups."}
-                    </li>
-                  ) : overdue.length === 0 ? (
-                    <li className="text-muted-foreground">
-                      {translate("ddc.common.no_records")}
-                    </li>
-                  ) : null}
-                </ul>
-              </CardContent>
-            </Card>
+            <FollowUpsPanel />
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">
@@ -470,6 +447,24 @@ export const ActivityCalendar = () => {
                         </li>
                       ) : null}
                     </ul>
+                    {!customerQuery.trim() &&
+                    coverageMatches.length > COVERAGE_LIMIT ? (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="min-h-11 px-0"
+                        aria-expanded={showAllCoverage}
+                        onClick={() => setShowAllCoverage((v) => !v)}
+                      >
+                        {showAllCoverage
+                          ? th
+                            ? `แสดง ${COVERAGE_LIMIT} อันดับแรก`
+                            : `Show top ${COVERAGE_LIMIT}`
+                          : th
+                            ? `ดูทั้งหมด (${coverageMatches.length})`
+                            : `View all (${coverageMatches.length})`}
+                      </Button>
+                    ) : null}
                   </>
                 )}
               </CardContent>

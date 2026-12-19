@@ -9,6 +9,12 @@ import { render } from "vitest-browser-react";
 import { FieldVisitPage } from "./FieldVisitPage";
 import { visitDraftKey } from "./visitPersistence";
 
+// The "save + open SO request" action only exists where #/fulfillment is routed.
+vi.mock("../../providers/remoteWorkspace", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  remoteWorkspaceEnabled: true,
+}));
+
 const key = visitDraftKey(41);
 const otherKey = visitDraftKey(42);
 const legacy = "ddc_field_visit_draft_v1";
@@ -138,4 +144,34 @@ it("keeps a failed draft and saves a sales rep's GPS on the visit without modify
   await vi.waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
   expect(update).not.toHaveBeenCalled();
   expect(localStorage.getItem(key)).toBeNull();
+});
+
+it("saves the visit, then opens a new SO request for the same customer", async () => {
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      companyId: "24",
+      summary: "Wants a quote",
+      followUpDate: "2026-12-27",
+    }),
+  );
+  const { mount, create, commit, allowFollowUp } = visit();
+  allowFollowUp();
+  const screen = await mount();
+  await expect
+    .element(screen.getByLabelText("Visit notes"))
+    .toHaveValue("Wants a quote");
+  await screen
+    .getByRole("button", { name: "Save + open SO request", exact: true })
+    .click();
+  await vi.waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
+  expect(create).toHaveBeenCalledWith("activities", {
+    data: expect.objectContaining({ company_id: 24 }),
+  });
+  await vi.waitFor(() =>
+    expect(window.location.hash).toBe(
+      "#/fulfillment?tab=requests&new=1&company=24",
+    ),
+  );
+  window.location.hash = "";
 });
