@@ -419,7 +419,9 @@ export async function handleFulfillmentApi(
           requestedBy: r.updated_by,
           channel: (r as OrderRow & { channel?: string }).channel ?? "legacy",
           createdAt: (r as OrderRow & { created_at?: string }).created_at,
-          canEdit: can("update", r.owner_id) && account.id === r.owner_id,
+          canEdit:
+            account.id === r.owner_id &&
+            (account.role_key === "sales_admin" || can("update", r.owner_id)),
         })),
       });
     }
@@ -434,8 +436,14 @@ export async function handleFulfillmentApi(
       .prepare("SELECT * FROM crm_forecasts WHERE id=?")
       .bind(body.id)
       .first<OrderRow>();
+    // Sales Admin may key in a forecast on behalf of a customer (e.g. a LINE order).
+    const adminOwn =
+      account.role_key === "sales_admin" &&
+      (old?.owner_id ?? account.id) === account.id;
     if (
-      !can(old ? "update" : "create", old?.owner_id ?? account.id) ||
+      !(
+        adminOwn || can(old ? "update" : "create", old?.owner_id ?? account.id)
+      ) ||
       !can("read", old?.owner_id ?? account.id)
     )
       return forbidden();

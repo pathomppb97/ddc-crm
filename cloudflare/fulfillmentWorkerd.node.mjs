@@ -835,3 +835,192 @@ test("Sales Admin groups forecasts of one customer into one multi-line D365 Test
   assert.equal(trace.actual, 4500);
   assert.equal(trace.lines.length, 2);
 });
+
+const mockD365 = () => {
+  const state = { header: undefined, lines: [], posts: [] };
+  state.fetch = async (req) => {
+    const u = new URL(req.url);
+    if (u.hostname === "login.microsoftonline.com")
+      return Response.json({ access_token: "fixture" });
+    assert.equal(u.hostname, "ddc-test.sandbox.operations.dynamics.com");
+    const entity = u.pathname.split("/").pop();
+    if (req.method === "POST") {
+      state.posts.push(entity);
+      const data = await req.json();
+      if (entity === "SalesOrderHeadersV2")
+        state.header = { ...data, SalesOrderNumber: "SSO-ZERO" };
+      else state.lines.push(data);
+      return Response.json(state.header, { status: 201 });
+    }
+    const item = /ItemNumber eq '([^']+)'/.exec(
+      u.searchParams.get("$filter") ?? "",
+    )?.[1];
+    const values = {
+      ReleasedProductsV2: [{ ItemNumber: item, SalesUnitSymbol: "EA" }],
+      CustomersV3: [
+        { CustomerAccount: "C1", OnHoldStatus: "No", InvoiceAccount: "C1" },
+      ],
+      CustomerPostalAddresses: [
+        { AddressLocationId: "L1", AddressStreet: "Farm" },
+      ],
+      SalesOrderLines: state.lines,
+    };
+    return Response.json({
+      value: values[entity] ?? [state.header].filter(Boolean),
+    });
+  };
+  return state;
+};
+
+test("Actual 0 lines need a reason, stay in CRM and are not sent to D365", async (t) => {
+  const d365 = mockD365();
+  const { request } = await fixture(
+    t,
+    { SO_TEST_CLIENT_ID: "fixture", SO_TEST_CLIENT_SECRET: "fixture" },
+    d365.fetch,
+  );
+  const path = base + "/so-requests";
+  const make = async (who, item, qty, batch) => {
+    const id = randomUUID();
+    await request(
+      who,
+      "POST",
+      base + "/forecasts",
+      {
+        id,
+        expectedRevision: 0,
+        data: {
+          season: "2027",
+          customer: "Test customer",
+          companyId: "21",
+          item,
+          description: "Part " + item,
+          unit: "EA",
+          qty,
+          invoice: "",
+          delivery: "",
+          ...(batch && { batch }),
+        },
+      },
+      200,
+    );
+    return id;
+  };
+  const batch = randomUUID();
+  const a = await make("engineer", "P1", 300, batch);
+  const b = await make("engineer", "P2", 200, batch);
+  const plans = (
+    await request("engineer", "GET", base + "/forecasts", null, 200)
+  ).plans;
+  assert.deepEqual(
+    plans.map((p) => p.data.batch),
+    [batch, batch],
+  );
+  const body = {
+    id: randomUUID(),
+    forecastId: a,
+    revision: 1,
+    qty: 250,
+    receiptDate: "2099-01-15",
+    confirmation: "Phone",
+    delivery: "Farm",
+    account: "C1",
+    location: "L1",
+    invoiceAccount: "C1",
+    site: "S",
+    warehouse: "W",
+    extra: [
+      { forecastId: b, revision: 1, qty: 0, reason: "Customer cancelled" },
+    ],
+  };
+  await request(
+    "salesAdmin",
+    "POST",
+    path,
+    { ...body, extra: [{ forecastId: b, revision: 1, qty: 0 }] },
+    400,
+  );
+  await request(
+    "salesAdmin",
+    "POST",
+    path,
+    { ...body, qty: 0, lineReason: "x" },
+    400,
+  );
+  await request("salesAdmin", "POST", path, body, 201);
+  const [row] = (await request("manager", "GET", path, null, 200)).requests;
+  assert.deepEqual(
+    row.body.lines.map((l) => [l.item, l.qty, l.reason]),
+    [
+      ["P1", 250, undefined],
+      ["P2", 0, "Customer cancelled"],
+    ],
+  );
+  await request(
+    "manager",
+    "POST",
+    path,
+    { id: body.id, action: "approve", reason: "" },
+    200,
+  );
+  assert.deepEqual(d365.posts, ["SalesOrderHeadersV2", "SalesOrderLines"]);
+  assert.deepEqual(
+    d365.lines.map((l) => [l.ItemNumber, l.OrderedSalesQuantity]),
+    [["P1", 250]],
+  );
+  const [trace] = (await request("seller", "GET", base, null, 200)).testOrders;
+  assert.equal(trace.actual, 250);
+  assert.equal(trace.forecast, 500);
+});
+
+test("Sales Admin can key in a forecast but another Sales Admin must confirm it", async (t) => {
+  const d365 = mockD365();
+  const { request } = await fixture(
+    t,
+    { SO_TEST_CLIENT_ID: "fixture", SO_TEST_CLIENT_SECRET: "fixture" },
+    d365.fetch,
+  );
+  const id = randomUUID();
+  await request(
+    "salesAdmin",
+    "POST",
+    base + "/forecasts",
+    {
+      id,
+      expectedRevision: 0,
+      data: {
+        season: "2027",
+        customer: "Test customer",
+        companyId: "21",
+        item: "P1",
+        description: "LINE order",
+        unit: "EA",
+        qty: 5,
+        invoice: "",
+        delivery: "",
+      },
+    },
+    200,
+  );
+  const [plan] = (
+    await request("salesAdmin", "GET", base + "/forecasts", null, 200)
+  ).plans;
+  assert.equal(plan.channel, "web");
+  assert.equal(plan.canEdit, true);
+  const body = {
+    id: randomUUID(),
+    forecastId: id,
+    revision: 1,
+    qty: 5,
+    receiptDate: "2099-01-15",
+    confirmation: "LINE",
+    delivery: "Farm",
+    account: "C1",
+    location: "L1",
+    invoiceAccount: "C1",
+    site: "S",
+    warehouse: "W",
+  };
+  await request("salesAdmin", "POST", base + "/so-requests", body, 409);
+  await request("salesAdmin2", "POST", base + "/so-requests", body, 201);
+});
