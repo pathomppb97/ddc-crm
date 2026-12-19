@@ -48,10 +48,9 @@ import { DdcLayout } from "@/ddc/layout/DdcLayout";
 import { WorkCenter } from "@/ddc/features/WorkCenter";
 import { DdcDashboard } from "@/ddc/features/DdcDashboard";
 import { FieldVisitPage } from "@/ddc/features/field/FieldVisitPage";
-import { VisitTimelinePage } from "@/ddc/features/field/VisitTimelinePage";
 import { PartCatalogPage } from "@/ddc/features/field/PartCatalogPage";
 import { WorkspacePageView } from "@/ddc/pages/WorkspacePageView";
-import { ActivityCalendar } from "@/ddc/features/ActivityCalendar";
+import { VisitsHub } from "@/ddc/features/visits/VisitsHub";
 import { ErpAdminPage } from "@/ddc/features/ErpAdminPage";
 import { PermissionsPage } from "@/ddc/features/PermissionsPage";
 import { LanAccountsPage } from "@/ddc/features/LanAccountsPage";
@@ -282,14 +281,17 @@ const DesktopAdmin = (
           <Route path="/lan-account" element={<LanAccountsPage />} />
         )}
         <Route path={FieldVisitPage.path} element={<FieldVisitPage />} />
-        <Route path={VisitTimelinePage.path} element={<VisitTimelinePage />} />
+        <Route
+          path="/timeline"
+          element={<VisitsHub defaultView="timeline" />}
+        />
         <Route path={PartCatalogPage.path} element={<PartCatalogPage />} />
         <Route path="/pages/:slug" element={<WorkspacePageView />} />
         <Route path={ProfilePage.path} element={<ProfilePage />} />
         <Route path={SettingsPage.path} element={<SettingsPage />} />
         <Route path={ImportPage.path} element={<ImportPage />} />
         <Route path={ChangelogPage.path} element={<ChangelogPage />} />
-        <Route path={ActivityCalendar.path} element={<ActivityCalendar />} />
+        <Route path={VisitsHub.path} element={<VisitsHub />} />
         <Route path={ErpAdminPage.path + "/*"} element={<ErpAdminPage />} />
         <Route path={PermissionsPage.path} element={<PermissionsPage />} />
       </CustomRoutes>

@@ -41,6 +41,7 @@ import {
   UserPlus,
   Users,
   X,
+  FilePlus2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -67,6 +68,8 @@ import {
 } from "../../domain/fieldSales";
 import { useDdcLocale } from "../../ui/labels";
 import { partMedia, PartThumbnail } from "../PartImages";
+import { soRequestPath } from "../visits/visitsLogic";
+import { remoteWorkspaceEnabled } from "../../providers/remoteWorkspace";
 import { uploadMediaFile } from "../../providers/mediaStorage";
 import {
   CustomerGroupBadge,
@@ -956,7 +959,7 @@ const FieldVisitForm = ({
     setPartSearch("");
   };
 
-  const handleSaveVisit = async () => {
+  const handleSaveVisit = async (openSoRequest = false) => {
     if (saveInProgress.current || photoBusy || gpsBusy || checkingPin) return;
     if (!selectedCompany && !draft.creatingNewCustomer) {
       document.getElementById("visit-customer-search")?.focus();
@@ -1329,7 +1332,11 @@ const FieldVisitForm = ({
       }
       setDraft(emptyDraft());
       notify(translate("ddc.field.saved_visit"), { type: "success" });
-      navigate(`/companies/${companyId}/show`);
+      navigate(
+        openSoRequest
+          ? soRequestPath(companyId)
+          : `/companies/${companyId}/show`,
+      );
     } catch (error) {
       const message =
         error instanceof Error
@@ -3340,7 +3347,7 @@ const FieldVisitForm = ({
             size="lg"
             className="h-12 w-full text-base font-bold"
             disabled={saving || photoBusy || gpsBusy || checkingPin}
-            onClick={handleSaveVisit}
+            onClick={() => handleSaveVisit()}
           >
             <Save className="size-5" />
             {saving
@@ -3351,6 +3358,21 @@ const FieldVisitForm = ({
                 ? "บันทึกการเข้าพบ"
                 : "Save visit"}
           </Button>
+          {remoteWorkspaceEnabled && (
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              className="h-12 w-full text-base font-bold"
+              disabled={saving || photoBusy || gpsBusy || checkingPin}
+              onClick={() => handleSaveVisit(true)}
+            >
+              <FilePlus2 className="size-5" />
+              {locale === "th"
+                ? "บันทึก + เปิดคำขอ SO"
+                : "Save + open SO request"}
+            </Button>
+          )}
         </CardContent>
       </Card>
 
