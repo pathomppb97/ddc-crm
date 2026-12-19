@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  CanAccess,
   useDataProvider,
   useGetList,
   useListContext,
@@ -8,7 +7,7 @@ import {
   useRefresh,
   useTranslate,
 } from "ra-core";
-import { FileDown, FileSpreadsheet, Upload } from "lucide-react";
+import { FileDown, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,6 +23,7 @@ import {
   type ImportResource,
 } from "../domain/importValidation";
 import { getResourceDef } from "../resources/registry";
+import type { ResourceDef } from "../resources/schema";
 import { useLabel } from "../ui/labels";
 import { downloadCsv, downloadXlsx, readSpreadsheet } from "./spreadsheet";
 import { errorMessage } from "./useDdcDataProvider";
@@ -41,7 +41,7 @@ interface Preview {
   unknownColumns: string[];
 }
 
-const ImportDialog = ({
+export const ImportDialog = ({
   resource,
   onClose,
 }: {
@@ -233,42 +233,17 @@ const ImportDialog = ({
   );
 };
 
-export const makeImportExportActions = (resource: ImportResource) => {
-  const ImportExportActions = () => {
-    const translate = useTranslate();
-    const [open, setOpen] = useState(false);
-    return (
-      <>
-        <CanAccess resource={resource} action="import">
-          <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-            <Upload className="size-4" />
-            {translate("ddc.import.button")}
-          </Button>
-        </CanAccess>
-        <CanAccess resource={resource} action="export">
-          <ExcelExportButton />
-        </CanAccess>
-        {open ? (
-          <ImportDialog resource={resource} onClose={() => setOpen(false)} />
-        ) : null}
-      </>
-    );
-  };
-  return ImportExportActions;
-};
-
 /** Exports the rows matching the current list filters to an Excel workbook. */
-export const ExcelExportButton = () => {
+export const useExcelExport = (resourceDef?: ResourceDef) => {
   const { resource, filterValues, sort, total } = useListContext();
   const dataProvider = useDataProvider();
-  const translate = useTranslate();
   const notify = useNotify();
   const label = useLabel();
   const [busy, setBusy] = useState(false);
-  const def = getResourceDef(resource);
-  if (!def) return null;
+  const def = resourceDef ?? getResourceDef(resource);
 
   const exportRows = async () => {
+    if (!def) return;
     setBusy(true);
     try {
       const { data } = await dataProvider.getList(resource, {
@@ -289,10 +264,5 @@ export const ExcelExportButton = () => {
     }
   };
 
-  return (
-    <Button variant="outline" size="sm" disabled={busy} onClick={exportRows}>
-      <FileSpreadsheet className="size-4" />
-      {translate("ddc.import.export_excel")}
-    </Button>
-  );
+  return { available: Boolean(def), busy, exportRows };
 };

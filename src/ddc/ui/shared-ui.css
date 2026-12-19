@@ -1,0 +1,248 @@
+/* Shared DDC page building blocks: PageHeader, FilterBar, ResponsiveList,
+   KpiTile and the empty / error / no-access states. Mobile first (390px). */
+
+.ddc-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 0 16px;
+  min-width: 0;
+}
+.ddc-page-header__text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.ddc-page-header__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: clamp(22px, 2.1vw, 32px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.ddc-page-header__count {
+  padding: 2px 12px;
+  border-radius: 99px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-soft-ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ddc-page-header__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.ddc-page-header__fresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ddc-page-header__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.ddc-page-header__actions :is(a, button) {
+  min-height: 44px;
+}
+
+.ddc-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  min-width: 0;
+}
+.ddc-filter-bar__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ddc-filter-bar__row > :not(.ddc-filter-bar__search) {
+  flex: none;
+}
+.ddc-filter-bar__search {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ddc-filter-bar__search input {
+  width: 100%;
+  background: var(--card);
+}
+.ddc-filter-bar__search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.ddc-filter-bar__clear {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
+  border-radius: var(--radius-input);
+  color: var(--muted-foreground);
+}
+.ddc-filter-bar__chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+.ddc-filter-bar__chips .ddc-chip {
+  min-height: 44px;
+}
+.ddc-filter-bar [data-active="true"].min-h-11 {
+  border-color: var(--color-brand);
+  color: var(--color-brand-soft-ink);
+}
+
+.ddc-date-range {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ddc-date-range__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ddc-date-range__field {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.ddc-date-range__field small {
+  color: var(--muted-foreground);
+}
+.ddc-date-range__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ddc-responsive-list ul.ddc-record-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ddc-record-cards__title {
+  padding: 14px 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.ddc-responsive-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.ddc-responsive-table th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+}
+.ddc-responsive-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.ddc-responsive-table [data-align="end"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.ddc-kpi {
+  min-height: 44px;
+}
+.ddc-kpi__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ddc-kpi__figure {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.ddc-kpi__unit,
+.ddc-kpi__hint {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.ddc-state .ddc-state__text {
+  max-width: 46ch;
+  margin: 0;
+  line-height: 1.6;
+}
+.ddc-state .ddc-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.ddc-state[data-state="error"] > svg {
+  color: var(--destructive);
+}
+
+/* Visible keyboard focus on the custom controls (buttons use the shared ring). */
+:is(
+  .ddc-chip,
+  .ddc-filter-bar__clear,
+  .ddc-kpi,
+  .ddc-record-cards a
+):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .ddc-page-header {
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .ddc-filter-bar__row {
+    flex-wrap: wrap;
+  }
+  .ddc-filter-bar__search {
+    flex-basis: 100%;
+  }
+}
+
+.ddc-filter-bar__more button {
+  min-height: 44px;
+}
+.ddc-filter-bar form {
+  margin: 0;
+}

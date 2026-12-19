@@ -1,4 +1,4 @@
-import { Link, useLocation, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useCanAccess, useGetIdentity } from "ra-core";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -26,6 +26,8 @@ import {
   requestGroups,
   stageLabels,
 } from "./workCenterItems";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "../ui/PageHeader";
 import "./workCenter.css";
 const number = (x: number) => String(x + 1).padStart(2, "0");
 const people = ["ผู้บริหาร", "ฝ่ายขาย", "แอดมินขาย", "ผู้ดูแลระบบ"];
@@ -201,6 +203,7 @@ function InboxPage() {
   const { identity } = useGetIdentity(),
     role = String(identity?.roleKey ?? "");
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const enabled = useFulfillmentAccess() && !!identity;
   const canTasks = !!useCanAccess({ resource: "action_items", action: "list" })
     .canAccess;
@@ -372,6 +375,11 @@ function InboxPage() {
   const loading =
     (enabled && (register.isPending || board.isPending)) ||
     (canTasks && tasks.isPending);
+  const fetchedAt = Math.max(
+    enabled ? register.dataUpdatedAt : 0,
+    enabled ? board.dataUpdatedAt : 0,
+    canTasks ? tasks.dataUpdatedAt : 0,
+  );
   const failed = [
     enabled && register.isError && labels.order,
     enabled && board.isError && labels.request,
@@ -379,29 +387,35 @@ function InboxPage() {
   ].filter(Boolean);
   return (
     <div className="work-center">
-      <header>
-        <div>
-          <h1>{t("ศูนย์งาน", "Work center")}</h1>
-          <p>
-            {new Date(today + "T12:00:00+07:00").toLocaleDateString(
-              t("th-TH", "en-GB"),
-              { dateStyle: "full", timeZone: "Asia/Bangkok" },
-            )}
-          </p>
-        </div>
-        <div className="wc-tools">
-          <Link className="wc-guide" to="/work?step=01.01">
-            <BookOpen size={17} />
-            {t("คู่มือขั้นตอนงาน", "Workflow guide")}
-          </Link>
-          {register.data?.permissions.create && role !== "sales_manager" && (
-            <Link className="wc-main" to="/fulfillment?lane=forecast">
-              <Plus size={17} />
-              {t("สร้างคำร้อง SO", "New SO request")}
-            </Link>
-          )}
-        </div>
-      </header>
+      <PageHeader
+        title={t("ศูนย์งาน", "Work center")}
+        count={loading ? null : entries.length}
+        description={new Date(today + "T12:00:00+07:00").toLocaleDateString(
+          t("th-TH", "en-GB"),
+          { dateStyle: "full", timeZone: "Asia/Bangkok" },
+        )}
+        freshness={{ at: fetchedAt || null, source: "CRM" }}
+        primary={
+          register.data?.permissions.create && role !== "sales_manager" ? (
+            <Button
+              nativeButton={false}
+              className="min-h-11"
+              render={<Link to="/fulfillment?lane=forecast" />}
+            >
+              <Plus aria-hidden="true" />
+              {t("สร้างคำขอ SO", "New SO request")}
+            </Button>
+          ) : null
+        }
+        overflow={[
+          {
+            key: "guide",
+            label: t("คู่มือขั้นตอนงาน", "Workflow guide"),
+            icon: BookOpen,
+            onSelect: () => navigate("/work?step=01.01"),
+          },
+        ]}
+      />
       <section className="wc-inbox">
         <div className="wc-tabs">
           {(["all", ...kinds] as const).map((k) => (

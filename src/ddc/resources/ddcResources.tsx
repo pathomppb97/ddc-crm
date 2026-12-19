@@ -9,7 +9,6 @@ import {
   QuotationItemFormAssistant,
   RfqItemFormAssistant,
 } from "../features/QuotationItemAssistant";
-import { makeImportExportActions } from "../features/SpreadsheetImport";
 import {
   makeGenericResource,
   type ResourceExtensions,
@@ -23,16 +22,16 @@ import { CustomerGroupFilterBar } from "../features/field/CustomerGroupFilterBar
 const EXTENSIONS: Record<string, ResourceExtensions> = {
   companies: {
     formExtras: CustomerDuplicateWarning,
-    listActions: makeImportExportActions("companies"),
+    importResource: "companies",
     listAside: <CustomerGroupFilterBar />,
     showPanel: Customer360Panel,
   },
   leads: {
     showPanel: LeadConvertPanel,
-    listActions: makeImportExportActions("leads"),
+    importResource: "leads",
   },
   products: {
-    listActions: makeImportExportActions("products"),
+    importResource: "products",
     formExtras: PartImagesForm,
     showPanel: PartImagesPanel,
   },
