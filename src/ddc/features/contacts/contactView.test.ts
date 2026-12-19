@@ -57,6 +57,27 @@ describe("DDC contact view helpers", () => {
     expect(contactPhones({ phone_jsonb: null }, th)).toEqual([]);
   });
 
+  it("splits several numbers in one entry and drops extensions", () => {
+    expect(telHref("02-123-4567 ต่อ 12")).toBe("tel:021234567");
+    expect(telHref("02 123 4567 ext. 9")).toBe("tel:021234567");
+    expect(
+      contactPhones(
+        {
+          phone_jsonb: [
+            { number: "081-234-5678 / 089-765-4321", type: "Mobile" },
+            { number: "081-234-5678, 02-000-0000 หรือ 02-111-1111" },
+          ],
+        },
+        th,
+      ).map((phone) => phone.href),
+    ).toEqual([
+      "tel:0812345678",
+      "tel:0897654321",
+      "tel:020000000",
+      "tel:021111111",
+    ]);
+  });
+
   it("keeps only valid e-mail addresses as mailto links", () => {
     expect(
       contactEmails(

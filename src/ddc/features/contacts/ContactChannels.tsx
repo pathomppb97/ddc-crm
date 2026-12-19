@@ -57,19 +57,21 @@ export function ContactChannels({
       {line ? (
         <Button
           variant="outline"
-          className="min-h-11 gap-2"
+          className="min-h-11 max-w-full gap-2"
           nativeButton={false}
           render={<a href={line} target="_blank" rel="noopener noreferrer" />}
         >
           <MessageCircle aria-hidden="true" />
-          LINE {String(contact.line_id).trim()}
+          <span className="truncate">
+            LINE {String(contact.line_id).trim()}
+          </span>
         </Button>
       ) : null}
       {emails.map((email) => (
         <Button
           key={email.href}
           variant="outline"
-          className="min-h-11 min-w-0 gap-2"
+          className="min-h-11 max-w-full min-w-0 gap-2"
           nativeButton={false}
           render={<a href={email.href} />}
         >

@@ -56,7 +56,10 @@ export function contactRole(contact: ContactLike): string {
  * null for values that cannot be a phone number (fewer than 6 digits).
  */
 export function telHref(number: unknown): string | null {
-  const raw = String(number ?? "").trim();
+  // An extension ("ต่อ 12", "ext. 12", "#12") is not part of the dialled number.
+  const raw = String(number ?? "")
+    .split(/ต่อ|\bext\.?|#/i)[0]
+    .trim();
   if (!raw) return null;
   const digits = raw.replace(/\D/g, "");
   if (digits.length < 6 || digits.length > 15) return null;
@@ -88,22 +91,32 @@ export function channelType(type: unknown, t: Translate): string {
   return key ? String(type) : t("โทรศัพท์", "Phone");
 }
 
+/**
+ * Splits one phone entry that holds several numbers, as imported Thai data
+ * often does ("081-234-5678 / 089-765-4321", "…, …", "… หรือ …").
+ */
+export function splitPhoneNumbers(value: unknown): string[] {
+  return String(value ?? "")
+    .split(/[/,;\n]|หรือ/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 /** Phone numbers that can be dialled, with Thai type labels. */
 export function contactPhones(
   contact: ContactLike,
   t: Translate,
 ): ContactChannel[] {
+  const seen = new Set<string>();
   return (Array.isArray(contact.phone_jsonb) ? contact.phone_jsonb : [])
-    .map((phone) => {
-      const href = telHref(phone?.number);
-      return href
-        ? {
-            label: String(phone.number).trim(),
-            href,
-            kind: channelType(phone.type, t),
-          }
-        : null;
-    })
+    .flatMap((phone) =>
+      splitPhoneNumbers(phone?.number).map((number) => {
+        const href = telHref(number);
+        if (!href || seen.has(href)) return null;
+        seen.add(href);
+        return { label: number, href, kind: channelType(phone?.type, t) };
+      }),
+    )
     .filter((phone): phone is ContactChannel => phone !== null);
 }
 

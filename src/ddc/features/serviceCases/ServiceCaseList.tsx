@@ -102,7 +102,7 @@ function CaseActions() {
 
 function CaseTabs() {
   const t = useText();
-  const { filterValues, setFilters } = useListContext();
+  const { filterValues, displayedFilters, setFilters } = useListContext();
   const { status, ...others } = filterValues ?? {};
   const active = tabForFilter(status);
   // Counts follow the other filters but ignore the status tab itself.
@@ -129,7 +129,8 @@ function CaseTabs() {
           onClick={() =>
             setFilters(
               tab.statuses ? { ...others, status: tab.statuses } : others,
-              {},
+              // Keep the other filter inputs on screen while switching tabs.
+              displayedFilters ?? {},
             )
           }
         >
