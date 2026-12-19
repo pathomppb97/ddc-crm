@@ -74,6 +74,7 @@ export async function fixture(t, bindings = {}, outboundService) {
     restricted: "marketing",
     salesAdmin: "sales_admin",
     engineer: "sales_engineer",
+    salesAdmin2: "sales_admin",
   }).entries()) {
     const id = index + 1;
     tokens[name] = randomBytes(32).toString("hex");

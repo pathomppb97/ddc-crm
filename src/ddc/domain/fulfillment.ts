@@ -74,6 +74,8 @@ export const forecastSchema = z.object({
   qty: quantity.refine((v) => v > 0),
   invoice: z.string().trim().max(160),
   delivery: z.string().trim().max(240),
+  /** Shared by all forecasts submitted together in one Sales form. */
+  batch: z.string().uuid().optional(),
 });
 export type Forecast = z.output<typeof forecastSchema>;
 export type Plan = {

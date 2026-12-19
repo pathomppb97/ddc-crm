@@ -34,7 +34,7 @@ const key = z
 const MAX_LINES = 20;
 const actualQty = z
   .number()
-  .positive()
+  .nonnegative()
   .max(999999999)
   .refine((v) => v === Number(v.toFixed(3)));
 const confirmation = z
@@ -44,6 +44,7 @@ const confirmation = z
     forecastId: z.string().uuid(),
     revision: z.number().int().positive(),
     qty: actualQty,
+    lineReason: z.string().trim().max(240).optional(),
     delivery: z.string().trim().min(1).max(240),
     receiptDate: z
       .string()
@@ -67,6 +68,7 @@ const confirmation = z
             forecastId: z.string().uuid(),
             revision: z.number().int().positive(),
             qty: actualQty,
+            reason: z.string().trim().max(240).optional(),
           })
           .strict(),
       )
@@ -82,6 +84,7 @@ type Line = {
   description?: string;
   forecast?: number;
   qty: number;
+  reason?: string;
 };
 type Details = Omit<z.infer<typeof confirmation>, "extra"> & {
   item: string;
@@ -90,8 +93,12 @@ type Details = Omit<z.infer<typeof confirmation>, "extra"> & {
   requestedBy: string;
   lines?: Line[];
 };
+/** Lines sent to D365: Actual 0 lines (customer changed the order) are kept in CRM only. */
 const linesOf = (p: Details): Line[] =>
-  p.lines?.length ? p.lines : [{ item: p.item, unit: p.unit, qty: p.qty }];
+  (p.lines?.length
+    ? p.lines
+    : [{ item: p.item, unit: p.unit, qty: p.qty }]
+  ).filter((l) => Number(l.qty) > 0);
 const lineKey = (l: { item: unknown; qty: unknown; unit: unknown }) =>
   [l.item, Number(l.qty), l.unit].join("|");
 const ACTIVE = "('pending','sending','verify')";
@@ -363,12 +370,12 @@ async function sync(db: D1Database, row: Row, config: TestConfig) {
                 status: h.SalesOrderStatus,
                 lineStatus: l.SalesOrderLineStatus,
                 actual: wanted.reduce((sum, x) => sum + x.qty, 0),
-                ...(wanted.length > 1 && {
-                  forecast: wanted.reduce(
+                ...((p.lines?.length ?? 0) > 1 && {
+                  forecast: p.lines!.reduce(
                     (sum, x) => sum + (x.forecast ?? 0),
                     0,
                   ),
-                  lines: wanted,
+                  lines: p.lines,
                 }),
               }),
             ),
@@ -542,7 +549,17 @@ export async function handleRequests(
   const parsed = confirmation.safeParse(body);
   if (!parsed.success)
     return fail(400, "Check Actual, receipt date, confirmation and D365 codes");
-  const { id, forecastId, revision, extra, ...confirmed } = parsed.data;
+  const { id, forecastId, revision, extra, lineReason, ...confirmed } =
+    parsed.data;
+  const entries = [{ qty: parsed.data.qty, reason: lineReason }, ...extra];
+  if (
+    !entries.some((e) => e.qty > 0) ||
+    entries.some((e) => e.qty === 0 && !e.reason)
+  )
+    return fail(
+      400,
+      "Give a reason for every Actual 0 line; one line must be above 0",
+    );
   const row = await db
     .prepare("SELECT * FROM crm_forecasts WHERE id=? AND revision=?")
     .bind(forecastId, revision)
@@ -559,6 +576,7 @@ export async function handleRequests(
       description: plan.description,
       forecast: plan.qty,
       qty: parsed.data.qty,
+      ...(lineReason && { reason: lineReason }),
     },
   ];
   for (const e of extra) {
@@ -590,6 +608,7 @@ export async function handleRequests(
       description: f.description,
       forecast: f.qty,
       qty: e.qty,
+      ...(e.reason && { reason: e.reason }),
     });
   }
   const ids = lines.map((l) => l.forecastId!);
@@ -616,7 +635,11 @@ export async function handleRequests(
     return fail(503, "D365 Test not configured");
   let verified;
   try {
-    verified = await preflight(config, parsed.data.account, lines);
+    verified = await preflight(
+      config,
+      parsed.data.account,
+      lines.filter((l) => l.qty > 0),
+    );
   } catch {
     return fail(502, "D365 Test unavailable");
   }
