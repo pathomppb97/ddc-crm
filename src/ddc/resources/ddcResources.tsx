@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import { Resource } from "ra-core";
 import { CustomerDuplicateWarning } from "../features/DuplicateWarning";
 import { LeadConvertPanel } from "../features/LeadConvertPanel";
@@ -16,9 +17,18 @@ import {
 } from "../ui/GenericResource";
 import { UI_RESOURCE_DEFS } from "./registry";
 import { isResourceEnabled } from "../featureFlags";
-import { PartImagesForm, PartImagesPanel } from "../features/PartImages";
+import { PartImagesForm } from "../features/PartImages";
 import { Customer360Panel } from "../features/field/Customer360Panel";
 import { CustomerGroupFilterBar } from "../features/field/CustomerGroupFilterBar";
+import {
+  ProductMasterList,
+  ProductShowPanel,
+} from "../features/masterData/ProductMasterList";
+import { ServiceCaseList } from "../features/serviceCases/ServiceCaseList";
+import {
+  ServiceCaseSoField,
+  ServiceCaseSoPanel,
+} from "../features/serviceCases/ServiceCaseSo";
 
 const EXTENSIONS: Record<string, ResourceExtensions> = {
   companies: {
@@ -34,7 +44,11 @@ const EXTENSIONS: Record<string, ResourceExtensions> = {
   products: {
     listActions: makeImportExportActions("products"),
     formExtras: PartImagesForm,
-    showPanel: PartImagesPanel,
+    showPanel: ProductShowPanel,
+  },
+  service_cases: {
+    formExtras: ServiceCaseSoField,
+    showPanel: ServiceCaseSoPanel,
   },
   rfq_items: {
     formExtras: RfqItemFormAssistant,
@@ -50,15 +64,25 @@ const EXTENSIONS: Record<string, ResourceExtensions> = {
   },
 };
 
+/** DDC-designed list screens replacing the generated table. */
+const LIST_OVERRIDES: Record<string, ComponentType> = {
+  products: ProductMasterList,
+  service_cases: ServiceCaseList,
+};
+
 /** Resources whose screens are generated from their definitions. */
 export const ddcResourceElements = () =>
-  UI_RESOURCE_DEFS.map((def) => (
-    <Resource
-      key={def.name}
-      name={def.name}
-      {...makeGenericResource(def, EXTENSIONS[def.name])}
-    />
-  ));
+  UI_RESOURCE_DEFS.map((def) => {
+    const generated = makeGenericResource(def, EXTENSIONS[def.name]);
+    return (
+      <Resource
+        key={def.name}
+        name={def.name}
+        {...generated}
+        list={generated.list && (LIST_OVERRIDES[def.name] ?? generated.list)}
+      />
+    );
+  });
 
 /** Supporting tables used through references only. */
 export const ddcSupportResources = [

@@ -56,6 +56,8 @@ import { PermissionsPage } from "@/ddc/features/PermissionsPage";
 import { LanAccountsPage } from "@/ddc/features/LanAccountsPage";
 import { lanAccountsEnabled } from "@/ddc/providers/lanAuth";
 import { remoteWorkspaceEnabled } from "@/ddc/providers/remoteWorkspace";
+import { DdcContactList } from "@/ddc/features/contacts/DdcContactList";
+import { DdcContactShow } from "@/ddc/features/contacts/DdcContactShow";
 import {
   ddcResourceElements,
   ddcSupportResources,
@@ -296,7 +298,12 @@ const DesktopAdmin = (
         <Route path={PermissionsPage.path} element={<PermissionsPage />} />
       </CustomRoutes>
       <Resource name="deals" {...deals} />
-      <Resource name="contacts" {...contacts} />
+      <Resource
+        name="contacts"
+        {...contacts}
+        list={DdcContactList}
+        show={DdcContactShow}
+      />
       {ddcResourceElements()}
       {ddcSupportResources}
       <Resource name="contact_notes" />
