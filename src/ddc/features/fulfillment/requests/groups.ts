@@ -23,6 +23,8 @@ export type RequestGroup = {
   companyId: string;
   customer: string;
   requester: string;
+  /** Customer requested date (YYYY-MM-DD) entered by Sales, if any. */
+  requestedDate?: string;
   forecastTotal: number;
   actualTotal: number | null;
 };
@@ -95,6 +97,7 @@ function makeGroup(
     companyId: first.data.companyId,
     customer: first.data.customer,
     requester: first.requestedBy ?? "",
+    requestedDate: plans.find((p) => p.data.requestedDate)?.data.requestedDate,
     forecastTotal: plans.reduce((s, p) => s + p.data.qty, 0),
     actualTotal: request
       ? lines.reduce((s, l) => s + (l.actual ?? 0), 0)

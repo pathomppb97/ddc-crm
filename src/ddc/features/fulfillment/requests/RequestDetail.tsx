@@ -1,10 +1,12 @@
-import { useText, type Translate } from "../presentation";
+import { ArrowLeft, Check } from "lucide-react";
+import { dateText, useText, type Translate } from "../presentation";
 import { ActualForm } from "./ActualForm";
 import { CoCheckPanel } from "./CoCheckPanel";
 import type { RequestGroup, Role } from "./groups";
 import { StageBadge } from "./RequestList";
 import { bangkok, fmt } from "./stage";
 import type { Queue } from "./types";
+import { ActionButton } from "./ui";
 
 type Props = {
   group: RequestGroup;
@@ -55,7 +57,7 @@ function Stepper({ group, t }: { group: RequestGroup; t: Translate }) {
           key={name}
           aria-current={i === reached ? "step" : undefined}
           className={
-            "rounded-md border px-3 py-1.5 " +
+            "flex min-h-11 items-start gap-1.5 rounded-md border px-3 py-1.5 " +
             (i < reached
               ? "border-emerald-300 bg-emerald-50"
               : i === reached
@@ -63,9 +65,16 @@ function Stepper({ group, t }: { group: RequestGroup; t: Translate }) {
                 : "text-muted-foreground")
           }
         >
-          {i + 1}. {name}
-          {who ? " · " + who : ""}
-          {when ? <span className="block text-xs">{when}</span> : null}
+          {i < reached ? (
+            <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          ) : (
+            <span aria-hidden="true">{i + 1}.</span>
+          )}
+          <span>
+            {name}
+            {who ? " · " + who : ""}
+            {when ? <span className="block text-xs">{when}</span> : null}
+          </span>
         </li>
       ))}
     </ol>
@@ -89,9 +98,10 @@ export function RequestDetail({
     (group.stage === "awaiting" || group.stage === "returned");
   return (
     <article className="rq-detail space-y-4 text-sm">
-      <button type="button" className="ff-outline" onClick={back}>
-        ← {t("กลับรายการ", "Back to list")}
-      </button>
+      <ActionButton onClick={back}>
+        <ArrowLeft aria-hidden="true" />
+        {t("กลับรายการ", "Back to list")}
+      </ActionButton>
       <header className="space-y-2">
         <h2 className="text-lg font-semibold">{group.customer}</h2>
         <p className="flex flex-wrap items-center gap-2">
@@ -178,7 +188,9 @@ export function RequestDetail({
             <dt className="text-muted-foreground">
               {t("วันนัดรับที่ยืนยัน", "Confirmed receipt date")}
             </dt>
-            <dd>{r.body.receiptDate || "—"}</dd>
+            <dd>
+              {r.body.receiptDate ? dateText(r.body.receiptDate, t) : "—"}
+            </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">
@@ -205,11 +217,23 @@ export function RequestDetail({
           )}
         </dl>
       )}
-      {!r && group.plans[0].data.delivery && (
-        <p>
-          {t("ที่ขอจัดส่ง / หมายเหตุ", "Requested delivery / note")}:{" "}
-          {group.plans[0].data.delivery}
-        </p>
+      {(group.requestedDate || group.plans[0].data.delivery) && (
+        <dl className="grid gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-2">
+          <div>
+            <dt className="text-muted-foreground">
+              {t("วันที่ลูกค้าต้องการรับ", "Customer requested date")}
+            </dt>
+            <dd>
+              {group.requestedDate ? dateText(group.requestedDate, t) : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">
+              {t("หมายเหตุจาก Sales", "Sales note")}
+            </dt>
+            <dd>{group.plans[0].data.delivery || "—"}</dd>
+          </div>
+        </dl>
       )}
       {!queue ? (
         <p>{t("กำลังตรวจสอบคำร้อง / ยังไม่พร้อม", "Requests unavailable")}</p>

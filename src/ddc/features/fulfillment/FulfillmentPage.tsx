@@ -46,6 +46,7 @@ import { OrderDetail, type DetailTab } from "./OrderDetail";
 import { OrderEditor } from "./OrderEditor";
 import { ErpOrderRegister } from "./ErpOrderRegister";
 import { ForecastPanel } from "./ForecastPanel";
+import { requestRoute } from "./requests/route";
 import { StockByPart } from "./StockByPart";
 import { dateText, errorText, statusText, useText } from "./presentation";
 
@@ -185,11 +186,9 @@ export function FulfillmentPage() {
     "super_admin",
     "system_admin",
   ].includes(String(identity?.roleKey));
-  const requestsView =
-    params.get("tab") === "requests" ||
-    params.has("lane") ||
-    params.has("request");
-  const requestCompany = params.get("company") ?? companyFilter;
+  const requestLink = requestRoute(params);
+  const requestsView = requestLink.view;
+  const requestCompany = requestLink.company;
   function navigateRequests(change: {
     request?: string | null;
     creating?: boolean;
@@ -518,13 +517,13 @@ export function FulfillmentPage() {
             </>
           ) : requestsView ? (
             <ForecastPanel
-              key={requestCompany ?? ""}
+              key={(requestCompany ?? "") + "|" + (requestLink.item ?? "")}
               actor={register.data!.actorId}
               create={register.data!.permissions.create}
               company={requestCompany}
-              requestKey={params.get("request")}
-              creating={params.get("new") === "1"}
-              item={params.get("item")}
+              requestKey={requestLink.requestKey}
+              creating={requestLink.creating}
+              item={requestLink.item}
               navigate={navigateRequests}
             />
           ) : (

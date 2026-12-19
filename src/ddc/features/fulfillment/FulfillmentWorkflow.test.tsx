@@ -368,3 +368,37 @@ it("opens ERP Test evidence by SO or reference and excludes unmatched customer f
   await expect.element(view.getByText(/Forecast: 5/)).toBeVisible();
   await expect.element(view.getByText(/SSO2690041/)).not.toBeInTheDocument();
 });
+
+it("defaults the Sales Admin receipt date to the customer requested date", async () => {
+  const dated = (id: string, item: string) => {
+    const p = plan(id, item, 10);
+    return { ...p, data: { ...p.data, requestedDate: "2099-01-15" } };
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      String(path).includes("so-requests")
+        ? Response.json({
+            admin: true,
+            manager: false,
+            enabled: true,
+            requests: [],
+          })
+        : Response.json({
+            plans: [dated("f1", "PART-1"), dated("f2", "PART-2")],
+          }),
+    ),
+  );
+  const view = await panel("batch-1");
+  await expect
+    .element(view.getByLabelText("Confirmed receipt date"))
+    .toHaveValue("2099-01-15");
+  await expect
+    .element(view.getByText("Customer requested 15 Jan 2099"))
+    .toBeVisible();
+  await expect
+    .element(
+      view.getByRole("button", { name: "Send to Sales Manager for co-check" }),
+    )
+    .toBeDisabled();
+});
