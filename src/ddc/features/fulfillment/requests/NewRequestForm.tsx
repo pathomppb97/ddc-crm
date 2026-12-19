@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGetList } from "ra-core";
 import { Send, X } from "lucide-react";
+import { bangkokToday } from "../../../domain/fulfillment";
 import { fulfillmentRequest } from "../client";
 import { dateText, useText } from "../presentation";
 import { LineItemsEditor } from "./LineItemsEditor";
@@ -200,6 +201,7 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
               id="rq-requested-date"
               type="date"
               className={fieldClass}
+              min={bangkokToday()}
               aria-invalid={dateError ? true : undefined}
               value={requestedDate}
               onChange={(e) => setRequestedDate(e.target.value)}

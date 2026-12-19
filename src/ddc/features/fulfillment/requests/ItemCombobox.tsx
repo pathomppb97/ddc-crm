@@ -72,7 +72,7 @@ export function ItemCombobox({
         role="combobox"
         aria-label={label}
         aria-expanded={shown}
-        aria-controls={listId}
+        aria-controls={shown ? listId : undefined}
         aria-autocomplete="list"
         aria-activedescendant={shown ? `${listId}-${active}` : undefined}
         aria-invalid={invalid || undefined}
