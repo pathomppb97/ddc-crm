@@ -239,6 +239,11 @@ export const DdcDashboard = () => {
     resource: "company_product_interests",
     action: "list",
   });
+  // Forecast vs Actual reads SO requests: only roles that can read orders.
+  const { canAccess: canReadOrders } = useCanAccess({
+    resource: "sales_orders",
+    action: "list",
+  });
 
   const rawFrom = params.get("from") || startOfYear();
   const rawTo = params.get("to") || today();
@@ -754,7 +759,9 @@ export const DdcDashboard = () => {
         </div>
       </header>
 
-      {remoteWorkspaceEnabled && identity && <ForecastActualPanel />}
+      {remoteWorkspaceEnabled && identity && canReadOrders && (
+        <ForecastActualPanel />
+      )}
       {remoteWorkspaceEnabled &&
         identity &&
         evidence.data &&

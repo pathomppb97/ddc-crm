@@ -61,7 +61,8 @@ async function seed(db) {
   await forecast("F1", 1, "seller", "A", 10, "21");
   await forecast("F2", 1, "seller", "B", 5, "21");
   await forecast("F3", 2, "other", "A", 4, "22");
-  await forecast("F4", 1, "seller", "C", 6, "21");
+  // A manager edited F4 last: the seller label must still be its owner.
+  await forecast("F4", 1, "manager", "C", 6, "21");
   await forecast("F5", 1, "seller", "D", 3, "21");
   await forecast("F6", 1, "seller", "E", 7, "21");
   await forecast("FD", 51, "demo.sales", "A", 100, "21");
@@ -133,6 +134,13 @@ async function seed(db) {
     receiptDate: "2026-11-30",
     companyId: "21",
   });
+  // A corrupt stored body must not break the report for everyone.
+  await db
+    .prepare(
+      "INSERT INTO crm_so_requests(id,forecast_id,owner_id,requested_by,created_at,body,status) VALUES(?,?,8,'salesAdmin','2026-12-07T01:00:00Z','{not json','issued')",
+    )
+    .bind(randomUUID(), f.F6)
+    .run();
   await insert(
     "FD",
     "pending",

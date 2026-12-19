@@ -24,9 +24,9 @@ export function ForecastActualZero({
         )}
       </summary>
       <ul className="flex flex-col divide-y border-t">
-        {lines.map((line) => (
+        {lines.map((line, index) => (
           <li
-            key={line.requestId + line.item}
+            key={`${line.requestId}-${index}`}
             className="flex flex-col gap-1 px-3 py-2 text-sm"
           >
             <span className="flex flex-wrap items-center justify-between gap-2">

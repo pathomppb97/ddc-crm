@@ -29,6 +29,8 @@ type RequestRow = {
 type ForecastRow = {
   id: string;
   owner_id: number;
+  /** Username of the forecast owner (the seller), when the account exists. */
+  owner_name: string | null;
   updated_by: string;
   body: string;
 };
@@ -46,12 +48,14 @@ const text = (value: unknown) =>
   typeof value === "string" ? value : value == null ? "" : String(value);
 const num = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
-const parse = (body: string): Record<string, unknown> => {
+const parse = (body: string): Record<string, unknown> | null => {
   try {
     const value = JSON.parse(body);
-    return value && typeof value === "object" ? value : {};
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? value
+      : null;
   } catch {
-    return {};
+    return null;
   }
 };
 const invalid = (message: string) =>
@@ -73,6 +77,8 @@ export function linesOf(
     const status = requestStatus(row.status);
     if (!status) continue;
     const body = parse(row.body);
+    // An unreadable body carries no lines; never count it as Actual 0.
+    if (!body) continue;
     const stored: StoredLine[] =
       Array.isArray(body.lines) && body.lines.length
         ? (body.lines as StoredLine[])
@@ -89,8 +95,10 @@ export function linesOf(
     stored.forEach((line, index) => {
       const forecastId = text(line.forecastId) || null;
       const source = forecasts.get(forecastId ?? row.forecast_id);
-      const plan = source ? parse(source.body) : {};
-      const seller = source?.updated_by ?? text(body.requestedBy);
+      const plan = (source && parse(source.body)) || {};
+      // The seller is the forecast owner; updated_by may be a manager's edit.
+      const seller =
+        source?.owner_name || source?.updated_by || text(body.requestedBy);
       lines.push({
         requestId: row.id,
         lineNo: index + 1,
@@ -111,7 +119,9 @@ export function linesOf(
         reason: text(line.reason),
         environment: body.environment === "production" ? "production" : "test",
         demo:
-          seller.startsWith(DEMO) || text(row.requested_by).startsWith(DEMO),
+          seller.startsWith(DEMO) ||
+          text(source?.updated_by).startsWith(DEMO) ||
+          text(row.requested_by).startsWith(DEMO),
       });
     });
   }
@@ -155,11 +165,13 @@ export async function handleForecastActual(
     .all<RequestRow>();
   const { results: plans } = await db
     .prepare(
-      `SELECT f.id,f.owner_id,f.updated_by,f.body FROM crm_forecasts f
+      `SELECT f.id,f.owner_id,a.username AS owner_name,f.updated_by,f.body
+       FROM crm_forecasts f LEFT JOIN crm_accounts a ON a.id=f.owner_id
        WHERE (?1=1 OR f.owner_id=?2) AND f.id IN (
          SELECT r.forecast_id FROM crm_so_requests r
          UNION SELECT json_extract(l.value,'$.forecastId')
-         FROM crm_so_requests r, json_each(r.body,'$.lines') l)`,
+         FROM crm_so_requests r, json_each(
+           CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END,'$.lines') l)`,
     )
     .bind(Number(all), account.id)
     .all<ForecastRow>();
