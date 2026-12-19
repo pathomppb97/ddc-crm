@@ -62,6 +62,9 @@ import {
   useDashboardEvidence,
 } from "../providers/useDashboardEvidence";
 import { useDashboardHistory } from "../providers/useDashboardHistory";
+import { ForecastActualPanel } from "./forecastActual/ForecastActualPanel";
+import { DashboardSourceTag } from "./DashboardSourceTag";
+import { dateText } from "./fulfillment/presentation";
 
 const FILTER_KEYS = [
   "from",
@@ -148,10 +151,13 @@ const KpiTile = ({
   onClick,
   alert = false,
   icon: Icon,
+  source,
 }: {
   label: string;
   value: string;
   hint?: ReactNode;
+  /** Freshness label: where the figure comes from and when. */
+  source?: ReactNode;
   to?: string;
   onClick?: () => void;
   alert?: boolean;
@@ -178,6 +184,7 @@ const KpiTile = ({
           &nbsp;
         </span>
       )}
+      {source}
     </>
   );
   return to ? (
@@ -747,6 +754,7 @@ export const DdcDashboard = () => {
         </div>
       </header>
 
+      {remoteWorkspaceEnabled && identity && <ForecastActualPanel />}
       {remoteWorkspaceEnabled &&
         identity &&
         evidence.data &&
@@ -813,6 +821,13 @@ export const DdcDashboard = () => {
                         `${count(lineTotals.lineItemCount ?? 0)} items · CRM order dates`,
                       )
                 }
+                source={
+                  <DashboardSourceTag
+                    kind="snapshot"
+                    asOf={historyModel?.asOf}
+                    t={t}
+                  />
+                }
                 onClick={() => {
                   setSelectedDemand("line");
                   showSales("line");
@@ -848,6 +863,13 @@ export const DdcDashboard = () => {
                         ? " · " + billWindow
                         : "")
                 }
+                source={
+                  <DashboardSourceTag
+                    kind="snapshot"
+                    asOf={historyModel?.asOf}
+                    t={t}
+                  />
+                }
                 onClick={() => showSales("invoices")}
               />
             )}
@@ -860,6 +882,7 @@ export const DdcDashboard = () => {
                   `ทะเบียนลูกค้าปัจจุบัน · สถานะ Active ${count(kpis.activeCustomers)}`,
                   `Current register · ${count(kpis.activeCustomers)} active`,
                 )}
+                source={<DashboardSourceTag kind="crm" t={t} />}
                 to={listLink(
                   "companies",
                   kpis.customers === data?.companies.length
@@ -877,6 +900,7 @@ export const DdcDashboard = () => {
                   "กิจกรรมเข้าเยี่ยมและประชุมที่เสร็จแล้วในช่วงวันที่",
                   "Completed visits and meetings within the selected dates",
                 )}
+                source={<DashboardSourceTag kind="crm" t={t} />}
                 to={listLink("activities", recordFilter(kpis.records.visits))}
               />
             )}
@@ -913,6 +937,13 @@ export const DdcDashboard = () => {
                           `${count(historyModel.totals.openLineCount ?? 0)} รายการ ตามกำหนดส่ง · ข้อมูล ณ ${historyModel.asOf}`,
                           `${count(historyModel.totals.openLineCount ?? 0)} lines by scheduled ship date · as of ${historyModel.asOf}`,
                         )}
+                        source={
+                          <DashboardSourceTag
+                            kind="snapshot"
+                            asOf={historyModel.asOf}
+                            t={t}
+                          />
+                        }
                         onClick={() => showSales("orders")}
                       />
                     )}
@@ -932,6 +963,13 @@ export const DdcDashboard = () => {
                           "เฉพาะบรรทัดที่มีราคาขายย้อนหลัง · ตามกำหนดส่ง",
                           "Historically priced lines · by scheduled ship date",
                         )}
+                        source={
+                          <DashboardSourceTag
+                            kind="snapshot"
+                            asOf={historyModel.asOf}
+                            t={t}
+                          />
+                        }
                         onClick={() => showSales("verified")}
                       />
                     )}
@@ -951,6 +989,13 @@ export const DdcDashboard = () => {
                           "เฉพาะบรรทัดที่ใช้ราคาประมาณ · ตามกำหนดส่ง",
                           "Estimated-price lines · by scheduled ship date",
                         )}
+                        source={
+                          <DashboardSourceTag
+                            kind="snapshot"
+                            asOf={historyModel.asOf}
+                            t={t}
+                          />
+                        }
                         onClick={() => showSales("estimated")}
                       />
                     )}
@@ -967,6 +1012,7 @@ export const DdcDashboard = () => {
                         `${demand.visitParts?.length} รายการ จาก ${demand.visitCount} การเยี่ยม · ตามวันที่เยี่ยม`,
                         `${demand.visitParts?.length} lines from ${demand.visitCount} visits · by visit date`,
                       )}
+                      source={<DashboardSourceTag kind="crm" t={t} />}
                       onClick={() => showDemand("visits")}
                     />
                   )}
@@ -981,6 +1027,7 @@ export const DdcDashboard = () => {
                         `จากลูกค้า ${count(demand.surveyCustomers)} ราย · แบบสำรวจไม่มีวันที่`,
                         `${count(demand.surveyCustomers)} customers · undated survey records`,
                       )}
+                      source={<DashboardSourceTag kind="crm" t={t} />}
                       onClick={() => showDemand("survey")}
                     />
                   )}
@@ -1162,7 +1209,7 @@ export const DdcDashboard = () => {
           {remoteWorkspaceEnabled && historyModel && (
             <p className="sales-source-note">
               {t("ไฟล์ย้อนหลัง ณ", "Historical files as of")}{" "}
-              {historyModel.asOf} ·{" "}
+              {dateText(historyModel.asOf, t)} ·{" "}
               {t(
                 "ยอดขายตามวันที่เอกสาร และ SO ตามกำหนดส่งในไฟล์",
                 "Invoicing uses document dates and open SOs use scheduled ship dates",
@@ -1237,6 +1284,13 @@ export const DdcDashboard = () => {
                     : t("ยอดสั่งซื้อรายเดือน", "Monthly orders")
                   : t("แนวโน้มยอดขายรายเดือน", "Monthly sales trend")}
               </CardTitle>
+              {remoteWorkspaceEnabled && historyModel && (
+                <DashboardSourceTag
+                  kind="snapshot"
+                  asOf={historyModel.asOf}
+                  t={t}
+                />
+              )}
             </CardHeader>
             <CardContent className="min-w-0 space-y-4">
               {remoteWorkspaceEnabled &&
@@ -1349,7 +1403,11 @@ export const DdcDashboard = () => {
               )}
             </CardContent>
           </Card>
-          <div id="dashboard-product-demand" tabIndex={-1} className="min-w-0">
+          <div
+            id="dashboard-product-demand"
+            tabIndex={-1}
+            className="flex min-w-0 flex-col gap-1"
+          >
             <DashboardProductDemand
               model={demand}
               lineOrders={lineTotals?.lineOrders}
@@ -1369,6 +1427,13 @@ export const DdcDashboard = () => {
                   : []
               }
             />
+            {remoteWorkspaceEnabled && evidence.data && (
+              <DashboardSourceTag
+                kind="evidence"
+                asOf={evidence.data.generatedAt}
+                t={t}
+              />
+            )}
           </div>
         </div>
       </DesignSlots>
