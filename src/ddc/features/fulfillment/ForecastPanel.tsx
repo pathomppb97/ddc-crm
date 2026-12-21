@@ -5,8 +5,8 @@ import { fulfillmentRequest } from "./client";
 import { useText } from "./presentation";
 import { buildGroups, roleOf } from "./requests/groups";
 import { NewRequestForm } from "./requests/NewRequestForm";
-import { RequestDetail } from "./requests/RequestDetail";
-import { RequestList } from "./requests/RequestList";
+import type { RequestGroup } from "./requests/groups";
+import { RequestQueue } from "./requests/RequestQueue";
 import type { Queue } from "./requests/types";
 import { ActionButton } from "./requests/ui";
 import "./requests/requests.css";
@@ -103,33 +103,27 @@ export function ForecastPanel({
         (g) => g.key === requestKey || g.plans.some((p) => p.id === requestKey),
       )
     : undefined;
-  if (selected)
-    return (
-      <section className="my-4">
-        <RequestDetail
-          group={selected}
-          role={role}
-          queue={queue}
-          back={() => navigate({ request: null })}
-          reload={reload}
-          suggested={String(
-            customers.data?.find((c) => String(c.id) === selected.companyId)
-              ?.custom_fields?.d365_master?.customer_account ?? "",
-          )}
-        />
-      </section>
-    );
+  const companyOf = (g: RequestGroup) =>
+    customers.data?.find((c) => String(c.id) === g.companyId);
   return (
     <section className="my-4">
-      {requestKey && (
-        <p role="status">{t("ไม่พบคำขอนี้", "Request not found")}</p>
-      )}
-      <RequestList
+      <RequestQueue
         groups={groups}
         role={role}
+        queue={queue}
         canCreate={canCreate}
+        selected={selected}
+        missing={!!requestKey && !selected}
+        updatedAt={Math.max(forecasts.dataUpdatedAt, requests.dataUpdatedAt)}
+        suggested={(g) =>
+          String(
+            companyOf(g)?.custom_fields?.d365_master?.customer_account ?? "",
+          )
+        }
+        phone={(g) => String(companyOf(g)?.phone_number ?? "")}
         select={(key) => navigate({ request: key })}
         create={() => navigate({ creating: true })}
+        reload={reload}
       />
     </section>
   );
