@@ -145,6 +145,17 @@
 }
 
 @media (max-width: 767px) {
+  .ff-shell {
+    --ff-bar-height: 60px;
+  }
+  /* Keep the last rows clear of the floating "+ คำขอ SO" button */
+  .ff-shell:has(.ddc-mobile-fab-float) #main-content {
+    padding-bottom: calc(156px + env(safe-area-inset-bottom));
+  }
+  /* Screens with their own sticky action bar own the bottom edge */
+  .ff-shell:has(.rq-actionbar, .ddc-save-bar) .ddc-mobile-fab-float {
+    display: none;
+  }
   .ff-shell .ddc-workbar {
     min-height: 60px;
     padding: 8px 12px;
