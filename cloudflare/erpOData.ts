@@ -279,6 +279,8 @@ export interface ODataQuery {
   skip: number;
   /** CDR entities expose the company as SysDataAreaId instead of dataAreaId. */
   companyField?: string;
+  /** Opt in for reads that must reconcile every page with the server count. */
+  onCount?: (count: number) => void;
 }
 
 /** One read-only GET against F&O, scoped to company ddc across companies. */
@@ -293,6 +295,7 @@ export async function odataGet(
   // which silently returns zero rows when that default is not ddc.
   url.searchParams.set("cross-company", "true");
   url.searchParams.set("$filter", q.filter);
+  if (q.onCount) url.searchParams.set("$count", "true");
   url.searchParams.set("$select", q.fields.join(","));
   if (q.order) url.searchParams.set("$orderby", q.order.join(","));
   url.searchParams.set("$top", String(q.top));
@@ -356,6 +359,7 @@ export async function odataGet(
         "ERP returned an unexpected redirect.",
       );
     if (
+      (q.onCount && response.status >= 500) ||
       response.status === 429 ||
       response.status === 503 ||
       response.status === 504
@@ -379,6 +383,20 @@ export async function odataGet(
     (!body.value.length && body["@odata.nextLink"])
   )
     return invalidResponse();
+  if (q.onCount) {
+    const count = body["@odata.count"];
+    if (
+      typeof count !== "number" &&
+      !(typeof count === "string" && /^\d+$/.test(count))
+    )
+      return invalidResponse();
+    if (
+      !Number.isSafeInteger(Number(count)) ||
+      Number(count) < q.skip + body.value.length
+    )
+      return invalidResponse();
+    q.onCount(Number(count));
+  }
   const companyField = q.companyField ?? "dataAreaId";
   return body.value.map((row) => {
     if (

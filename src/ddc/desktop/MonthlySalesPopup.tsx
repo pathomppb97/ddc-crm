@@ -13,7 +13,10 @@ import type {
   TrendDocument,
 } from "../domain/dashboardSalesTrend";
 import { DashboardLineTrend } from "../features/DashboardLineTrend";
-import { DashboardSourceTag } from "../features/DashboardSourceTag";
+import {
+  DashboardSourceTag,
+  SalesLineReference,
+} from "../features/DashboardSourceTag";
 import {
   dateText,
   useText,
@@ -72,11 +75,13 @@ function byDocument(rows: TrendDocument[]) {
     { key: string; first: TrendDocument; lines: TrendDocument[]; cents: number }
   >();
   for (const row of rows) {
-    const key = JSON.stringify([
-      row.kind,
-      row.kind === "open_order" ? row.orderNo : row.documentNo,
-      row.customerCode,
-    ]);
+    const key =
+      row.documentKey ??
+      JSON.stringify([
+        row.kind,
+        row.kind === "open_order" ? row.orderNo : row.documentNo,
+        row.customerCode,
+      ]);
     const doc = docs.get(key) ?? { key, first: row, lines: [], cents: 0 };
     doc.lines.push(row);
     doc.cents += Math.round(row.valueExVat * 100);
@@ -229,8 +234,8 @@ function SourceDocuments({
                         {money(row.valueExVat)}
                       </span>
                       <small>
-                        {dateText(row.date, t)} · {row.sourceId} · CSV{" "}
-                        {t("แถว", "row")} {row.sourceRow}
+                        {dateText(row.date, t)} ·{" "}
+                        <SalesLineReference row={row} t={t} />
                       </small>
                     </div>
                   ))}
@@ -363,12 +368,22 @@ export function MonthlySalesPopup({
   const bill = measure === "invoices";
   const source = bill ? "invoices" : "orders";
   const coverage = model.coverage[source];
+  const billing =
+    (bill || measure === "line") && model.access.invoices
+      ? model.billing
+      : undefined;
   const reason = (p: Period) =>
-    !coverage
-      ? t("ไม่ทราบช่วงเอกสาร", "Unknown date range")
-      : p.to < coverage.from || p.from > coverage.to
-        ? t("ไม่มีข้อมูลในไฟล์", "Outside source dates")
-        : t("ยืนยันตัวกรองไม่ได้", "Unresolved filters");
+    billing?.status === "unavailable"
+      ? t("อ่าน D365 ไม่สำเร็จ", "D365 unavailable")
+      : billing?.status === "unlinked"
+        ? t("ยังไม่ผูก D365", "No D365 link")
+        : !coverage
+          ? t("ไม่ทราบช่วงเอกสาร", "Unknown date range")
+          : p.to < coverage.from || p.from > coverage.to
+            ? billing
+              ? t("นอกช่วง D365", "Outside D365 dates")
+              : t("ไม่มีข้อมูลในไฟล์", "Outside source dates")
+            : t("ยืนยันตัวกรองไม่ได้", "Unresolved filters");
   const recent = [...months].reverse();
   const current =
     months.find((m) => m.from === selected) ??
@@ -511,12 +526,32 @@ export function MonthlySalesPopup({
         </>
       )}
       <footer>
-        <DashboardSourceTag kind="snapshot" asOf={model.asOf} t={t} />
+        {billing ? (
+          <DashboardSourceTag
+            kind="d365"
+            asOf={billing.status === "live" ? billing.fetchedAt : null}
+            t={t}
+          />
+        ) : measure === "line" ? (
+          <DashboardSourceTag kind="crm" t={t} />
+        ) : (
+          <DashboardSourceTag kind="snapshot" asOf={model.asOf} t={t} />
+        )}
+        {billing && (
+          <span>
+            {t(
+              "เฉพาะบัญชีลูกค้าที่ผูก D365 ใน CRM",
+              "Only CRM accounts linked to D365",
+            )}
+          </span>
+        )}
         {measure !== "line" && (
           <>
             <span>
               {bill
-                ? t("วันที่ใบแจ้งหนี้และใบลดหนี้", "Invoice and credit dates")
+                ? billing
+                  ? t("ช่วงที่อ่านจาก D365", "D365 coverage")
+                  : t("วันที่ใบแจ้งหนี้และใบลดหนี้", "Invoice and credit dates")
                 : t("กำหนดส่งตามไฟล์ SO", "SO scheduled ship dates")}{" "}
               ·{" "}
               {coverage

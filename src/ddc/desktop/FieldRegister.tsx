@@ -17,6 +17,7 @@ import {
   Map as MapIcon,
   MapPin,
   Plus,
+  RefreshCcw,
   SlidersHorizontal,
   Table2,
   User,
@@ -38,8 +39,7 @@ import {
   customerInitials,
   salesName,
 } from "../features/field/customer360/c360View";
-import { useDashboardHistory } from "../providers/useDashboardHistory";
-import { remoteWorkspaceEnabled } from "../providers/remoteWorkspace";
+import { useCustomerBilling } from "../features/field/customer360/useCustomerBilling";
 import type { ResourceDef } from "../resources/schema";
 import { FieldMachine } from "./FieldMachine";
 import { FieldSamples } from "./FieldSamples";
@@ -162,27 +162,13 @@ function Companies({ tools }: { tools: ReactNode }) {
       ["sales_rep", "sales_engineer"].includes(s.role_key) && canOwnFollowUp(s),
   );
   const { data: activities = [] } = useRows("activities");
-  const { data: history } = useDashboardHistory(remoteWorkspaceEnabled);
+  const billing = useCustomerBilling();
   const selectedProvince = provinceName(filterValues.province);
   const provinces = [
     ...new Set<string>(all.map((row) => row.province).filter(Boolean)),
   ].sort((a, b) => a.localeCompare(b, locale));
   const change = (key: string, value: string) =>
     setFilters(withFilter(filterValues, key, value), displayedFilters);
-  const invoices = new Map<string, number>();
-  for (const row of history?.rows ?? []) {
-    if (
-      !row.linkedCompanyId ||
-      row.kind === "open_order" ||
-      !Number.isFinite(row.valueExVat)
-    )
-      continue;
-    const key = String(row.linkedCompanyId);
-    invoices.set(
-      key,
-      (invoices.get(key) ?? 0) + Math.round(row.valueExVat * 100),
-    );
-  }
   const latest = new Map<string, string>();
   for (const activity of activities) {
     const key = String(activity.company_id);
@@ -362,6 +348,27 @@ function Companies({ tools }: { tools: ReactNode }) {
         </div>
       )}
       <section className="fd-directory ag-card" data-visit={!!canVisit}>
+        {billing.state !== "disabled" && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span role="status">
+              {t("ยอดออกบิลสุทธิก่อน VAT", "Net billed before VAT")} ·{" "}
+              {billing.notice}
+            </span>
+            {billing.canRefresh && (
+              <button
+                type="button"
+                className="fd-detail-action disabled:opacity-60"
+                disabled={billing.busy}
+                onClick={billing.refresh}
+              >
+                <RefreshCcw aria-hidden="true" size={15} />
+                {billing.busy
+                  ? t("กำลังอ่าน…", "Refreshing…")
+                  : t("อ่านยอด D365 ใหม่", "Refresh billing")}
+              </button>
+            )}
+          </div>
+        )}
         <div className={cards ? "fd-cards" : "fd-rows"}>
           {!cards && (
             <div className="fd-row fd-head">
@@ -384,7 +391,7 @@ function Companies({ tools }: { tools: ReactNode }) {
                 String(item.id) === String(row.sales_id),
             );
             const last = latest.get(String(row.id)) || row.last_activity_at;
-            const amount = invoices.get(String(row.id));
+            const bill = billing.bills.get(String(row.id));
             const name = customerHeading(row.name, locale);
             const label = [name, row.customer_code || "#" + row.id].join(" · ");
             return (
@@ -439,7 +446,10 @@ function Companies({ tools }: { tools: ReactNode }) {
                   )}
                 </span>
                 <strong>
-                  {amount == null ? "—" : formatMoney(amount / 100, locale)}
+                  {bill ? formatMoney(bill.cents / 100, locale) : "—"}
+                  {bill?.shared && (
+                    <small>{t("ใช้รหัสร่วม", "Shared account")}</small>
+                  )}
                 </strong>
                 <span>
                   <Calendar />
@@ -492,16 +502,6 @@ function Companies({ tools }: { tools: ReactNode }) {
             );
           })}
         </div>
-        {history?.coverage.invoices && (
-          <small className="fd-note">
-            {t(
-              "ยอดออกบิลสุทธิก่อน VAT ตามข้อมูลที่เข้าถึงได้",
-              "Net billed ex VAT within your access",
-            )}{" "}
-            · {dateText(history.coverage.invoices.from, t)} –{" "}
-            {dateText(history.coverage.invoices.to, t)}
-          </small>
-        )}
         <ListPagination
           className="fd-pagination"
           rowsPerPageOptions={[5, 7, 10, 25, 50]}

@@ -9,25 +9,10 @@ import {
   Tractor,
   UsersRound,
 } from "lucide-react";
-import { useDashboardHistory } from "../providers/useDashboardHistory";
-import { remoteWorkspaceEnabled } from "../providers/remoteWorkspace";
+import { useCustomerBilling } from "../features/field/customer360/useCustomerBilling";
 import { dateText, useText } from "../features/fulfillment/presentation";
 import { formatMoney, useDdcLocale } from "../ui/labels";
-import { summarizeSalesPeriod } from "../domain/salesEvidenceTotals";
 import "./FieldCustomer.css";
-
-function useBilling(companyId: string | number) {
-  const query = useDashboardHistory(remoteWorkspaceEnabled);
-  const rows =
-    query.data?.rows.filter(
-      (row) =>
-        String(row.linkedCompanyId) === String(companyId) &&
-        row.kind !== "open_order" &&
-        Number.isFinite(row.valueExVat),
-    ) ?? [];
-  const coverage = query.data?.coverage.invoices;
-  return { rows, coverage };
-}
 
 export function CustomerMetrics({
   companyId,
@@ -46,10 +31,7 @@ export function CustomerMetrics({
 }) {
   const locale = useDdcLocale();
   const t = useText();
-  const { rows, coverage } = useBilling(companyId);
-  const total = rows.length
-    ? summarizeSalesPeriod(rows).netInvoicedExVat
-    : null;
+  const { bill, notice, state, refresh, busy } = useCustomerBilling(companyId);
   return (
     <div className="fd-customer-metrics">
       <section>
@@ -59,12 +41,24 @@ export function CustomerMetrics({
         </h3>
         <div className="ag-hero">
           <strong>
-            {total == null ? "—" : "฿" + formatMoney(total, locale)}
+            {bill ? "฿" + formatMoney(bill.cents / 100, locale) : "—"}
           </strong>
-          {coverage && (
+          <small role="status">{notice}</small>
+          {bill && (
             <small>
-              {dateText(coverage.from, t)} – {dateText(coverage.to, t)}
+              {t("ก่อน VAT", "Before VAT")}
+              {bill.shared && t(" · ใช้รหัสร่วม", " · Shared account")}
             </small>
+          )}
+          {state === "unavailable" && (
+            <button
+              type="button"
+              className="underline"
+              disabled={busy}
+              onClick={refresh}
+            >
+              {t("ลองอีกครั้ง", "Retry")}
+            </button>
           )}
         </div>
         {onPurchases && (
@@ -122,7 +116,8 @@ export function CustomerOverview({
 }) {
   const locale = useDdcLocale();
   const t = useText();
-  const { rows, coverage } = useBilling(companyId);
+  const { bill, notice } = useCustomerBilling(companyId);
+  const labels = new Map<string, string>();
   const products = new Map<string, number>();
   const partIds = new Map<string, RaRecord["id"] | null>();
   for (const item of catalog) {
@@ -130,8 +125,10 @@ export function CustomerOverview({
     const code = String(item.part_number);
     partIds.set(code, partIds.has(code) ? null : item.id);
   }
-  for (const row of rows) {
-    const part = row.partNumber || row.itemName;
+  for (const row of bill?.rows ?? []) {
+    const part =
+      row.partNumber || row.itemName || t("ไม่ระบุสินค้า", "Unspecified item");
+    if (row.itemName && row.itemName !== part) labels.set(part, row.itemName);
     products.set(
       part,
       (products.get(part) ?? 0) + Math.round(row.valueExVat * 100),
@@ -150,12 +147,10 @@ export function CustomerOverview({
         </h2>
         {ranked.length ? (
           <>
-            {coverage && (
-              <p className="fd-note">
-                {dateText(coverage.from, t)} – {dateText(coverage.to, t)} ·{" "}
-                {t("ก่อน VAT", "ex VAT")}
-              </p>
-            )}
+            <p className="fd-note">
+              {notice} · {t("ก่อน VAT", "Before VAT")}
+              {bill?.shared && t(" · ใช้รหัสร่วม", " · Shared account")}
+            </p>
             {ranked.map(([name, cents]) => (
               <div key={name} className="fd-account-bar">
                 <b>
@@ -166,6 +161,7 @@ export function CustomerOverview({
                   ) : (
                     name
                   )}
+                  {labels.has(name) && <small>{labels.get(name)}</small>}
                 </b>
                 <div>
                   <span

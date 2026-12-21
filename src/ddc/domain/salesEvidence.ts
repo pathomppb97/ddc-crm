@@ -20,7 +20,10 @@ export interface SalesEvidenceRow {
   valuation: "invoiced" | "verified_price" | "estimated_price";
   priceBasis: string;
   period: string;
-  sourceId: "INT-01" | "INT-02" | "INT-03";
+  sourceId: "INT-01" | "INT-02" | "INT-03" | "D365";
+  documentKey?: string;
+  linkedCompanyIds?: string[];
+  lineBeforeAdjustment?: number;
   sourceFile: string;
   sourceRow: number;
   workbookRow: number | null;

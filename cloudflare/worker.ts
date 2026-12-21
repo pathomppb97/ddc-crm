@@ -2082,6 +2082,45 @@ export default {
         status.proof = prior.proof;
       }
 
+      // Check the same posted-document reads as the CRM, separately from
+      // the hourly bridge probes. Only aggregate health goes into crm_meta.
+      status.billing = prior?.billing;
+      if (
+        status.checked !== started &&
+        (!prior?.billing?.checked ||
+          Date.now() - Date.parse(prior.billing.checked) >= 3600000)
+      ) {
+        try {
+          const { readBilling } = await import("./billing.ts");
+          const accounts = await salesAccounts(env.DB, "all");
+          const proof = await readBilling(
+            [...accounts.keys()].map((account) => ({
+              id: account,
+              account,
+              name: "",
+              owner: null,
+            })),
+            null,
+            async () => token,
+            AbortSignal.timeout(40000),
+          );
+          status.billing = {
+            checked: started,
+            status: proof.billing.status,
+            accounts: accounts.size,
+            ...(proof.billing.status === "live"
+              ? {
+                  lines: proof.rows.length,
+                  documents: new Set(proof.rows.map((row) => row.documentKey))
+                    .size,
+                  through: proof.coverage?.to,
+                }
+              : {}),
+          };
+        } catch {
+          status.billing = { checked: started, status: "unavailable" };
+        }
+      }
       const keys = await env.DB.prepare(
         "SELECT item FROM crm_inventory_cache ORDER BY item LIMIT 100",
       ).all<{ item: string }>();
@@ -2198,7 +2237,17 @@ export default {
         return await handleDashboardEvidence(request, env.DB, account);
       }
       if (url.pathname === "/api/crm/dashboard-history") {
-        return await handleDashboardHistory(request, env.DB, account);
+        return await handleDashboardHistory(
+          request,
+          env.DB,
+          account,
+          Object.is(env.ERP_READ_ENABLED, true) && erpServiceConfigured(env)
+            ? async (rejected?: string) => {
+                if (rejected) invalidateErpServiceToken(env, rejected);
+                return getErpServiceToken(env, ctx);
+              }
+            : undefined,
+        );
       }
 
       if (

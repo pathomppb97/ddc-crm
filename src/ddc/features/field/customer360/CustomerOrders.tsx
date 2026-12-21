@@ -1,15 +1,12 @@
 import { useState } from "react";
 import { useGetIdentity } from "ra-core";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCcw, ChevronRight } from "lucide-react";
+import { RefreshCcw, ChevronRight, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ERP_READ_ENABLED } from "../../../featureFlags";
 import { summarizeSalesPeriod } from "../../../domain/salesEvidenceTotals";
-import { remoteWorkspaceEnabled } from "../../../providers/remoteWorkspace";
-import {
-  useDashboardHistory,
-  type DashboardHistoryRow,
-} from "../../../providers/useDashboardHistory";
+import { useCustomerBilling } from "./useCustomerBilling";
+import type { DashboardHistoryRow } from "../../../providers/useDashboardHistory";
 import { formatMoney, useDdcLocale } from "../../../ui/labels";
 import { erpRequest } from "../../erpReadClient";
 import { dateText, useText } from "../../fulfillment/presentation";
@@ -263,76 +260,253 @@ export function CustomerOrders({
   );
 }
 
+type DocFilter = "all" | "invoice" | "credit_note";
+
+function CustomerBillList({ rows }: { rows: DashboardHistoryRow[] }) {
+  const locale = useDdcLocale();
+  const t = useText();
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<DocFilter>("all");
+  const [limit, setLimit] = useState(10);
+  const groups = new Map<string, DashboardHistoryRow[]>();
+  for (const row of rows) {
+    const key = row.kind + "-" + (row.documentKey ?? row.documentNo);
+    const lines = groups.get(key) ?? [];
+    lines.push(row);
+    groups.set(key, lines);
+  }
+  const term = search.trim().toLocaleLowerCase();
+  const matches = [...groups]
+    .filter(
+      ([, lines]) =>
+        (filter === "all" || lines[0].kind === filter) &&
+        (!term ||
+          lines.some((row) =>
+            [
+              row.documentNo,
+              row.orderNo,
+              row.itemName,
+              row.partNumber,
+              row.date,
+            ].some((value) => value?.toLocaleLowerCase().includes(term)),
+          )),
+    )
+    .sort(
+      ([, a], [, b]) =>
+        b[0].date.localeCompare(a[0].date) ||
+        b[0].documentNo.localeCompare(a[0].documentNo),
+    );
+  const totals = summarizeSalesPeriod(rows);
+  const types = [
+    ["all", t("ทั้งหมด", "All"), groups.size],
+    ["invoice", t("ใบแจ้งหนี้", "Invoices"), totals.invoiceCount],
+    ["credit_note", t("ใบลดหนี้", "Credit notes"), totals.creditNoteCount],
+  ] as const;
+  const hint = t(
+    "ค้นหาเลขที่เอกสาร SO หรือสินค้า",
+    "Find document, SO or product",
+  );
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label={t("ประเภทเอกสาร", "Document type")}
+          className="flex flex-wrap gap-1 rounded-xl bg-muted p-1"
+        >
+          {types.map(([key, label, count]) => (
+            <button
+              key={key}
+              type="button"
+              className="min-h-9 cursor-pointer rounded-lg px-3 text-sm font-medium hover:bg-card aria-pressed:bg-emerald-800 aria-pressed:text-white"
+              aria-pressed={filter === key}
+              onClick={() => {
+                setFilter(key);
+                setLimit(10);
+              }}
+            >
+              {label} ({count})
+            </button>
+          ))}
+        </div>
+        <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border px-3 text-sm focus-within:ring-2 sm:w-80">
+          <Search size={17} aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            className="min-w-0 flex-1"
+            placeholder={hint}
+            aria-label={hint}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setLimit(10);
+            }}
+          />
+        </label>
+      </div>
+      {!matches.length && (
+        <p className="text-sm" role="status">
+          {t(
+            "ไม่พบเอกสารที่ตรงกับคำค้นและตัวกรอง",
+            "No documents match the current search and filter.",
+          )}
+        </p>
+      )}
+      <div className="divide-y">
+        {matches.slice(0, limit).map(([key, lines]) => {
+          const first = lines[0];
+          const credit = first.kind === "credit_note";
+          const total = summarizeSalesPeriod(lines).netInvoicedExVat;
+          const orders = [
+            ...new Set(lines.map((row) => row.orderNo).filter(Boolean)),
+          ].join(", ");
+          return (
+            <details key={key} className="group py-1 text-sm">
+              <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-3 rounded-lg p-2 hover:bg-accent">
+                <ChevronRight
+                  className="shrink-0 group-open:rotate-90"
+                  size={16}
+                  aria-hidden="true"
+                />
+                <span
+                  className={
+                    credit
+                      ? "font-semibold text-destructive"
+                      : "font-semibold text-emerald-800 dark:text-emerald-300"
+                  }
+                >
+                  {credit
+                    ? t("ใบลดหนี้", "Credit note")
+                    : t("ใบแจ้งหนี้", "Invoice")}
+                </span>
+                <strong className="wrap-anywhere">{first.documentNo}</strong>
+                <time dateTime={first.date}>{dateText(first.date, t)}</time>
+                {orders && (
+                  <span className="wrap-anywhere text-muted-foreground">
+                    {orders}
+                  </span>
+                )}
+                <strong
+                  className={
+                    "ml-auto tabular-nums" +
+                    (total < 0 ? " text-destructive" : "")
+                  }
+                >
+                  ฿{formatMoney(total, locale)}
+                </strong>
+              </summary>
+              <ul className="divide-y rounded-md bg-muted px-4">
+                {lines.map((l) => (
+                  <li
+                    key={l.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <span className="min-w-0 flex-1 basis-48 wrap-anywhere">
+                      <strong>{l.partNumber || "—"}</strong>
+                      {l.itemName &&
+                        l.itemName !== l.partNumber &&
+                        " · " + l.itemName}
+                    </span>
+                    <span>
+                      {l.quantity.toLocaleString(
+                        locale === "th" ? "th-TH" : "en-US",
+                        { maximumFractionDigits: 6 },
+                      )}{" "}
+                      {l.unit}
+                    </span>
+                    <span className="min-w-28 text-right tabular-nums">
+                      ฿{formatMoney(l.valueExVat, locale)}
+                      {l.lineBeforeAdjustment != null && (
+                        <small className="block text-muted-foreground">
+                          {t(
+                            "ก่อนเฉลี่ยส่วนลดท้ายบิล",
+                            "Before document discount allocation",
+                          )}{" "}
+                          ฿{formatMoney(l.lineBeforeAdjustment, locale)}
+                        </small>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })}
+      </div>
+      {matches.length > limit && (
+        <button
+          className={button}
+          type="button"
+          onClick={() => setLimit((n) => n + 10)}
+        >
+          {t("ดูเอกสารเพิ่มเติม", "Show more documents")} (
+          {matches.length - limit})
+        </button>
+      )}
+    </>
+  );
+}
+
 export function BillingDocuments({ companyId }: Company) {
   const t = useText(),
     locale = useDdcLocale();
-  const history = useDashboardHistory(remoteWorkspaceEnabled);
-  const rows =
-    history.data?.rows.filter(
-      (row) =>
-        String(row.linkedCompanyId) === String(companyId) &&
-        row.kind !== "open_order" &&
-        Number.isFinite(row.valueExVat),
-    ) ?? [];
-  const period = history.data?.coverage.invoices;
-  const groups = new Map<string, DashboardHistoryRow[]>();
-  for (const row of rows) {
-    const key = row.kind + "-" + row.documentNo;
-    const group = groups.get(key) ?? [];
-    group.push(row);
-    groups.set(key, group);
-  }
-  const summary = summarizeSalesPeriod(rows);
-  if (history.isError)
-    return (
-      <button className={button} onClick={() => void history.refetch()}>
-        {t("อ่านประวัติการออกบิลอีกครั้ง", "Retry billing history")}
-      </button>
-    );
-  if (!rows.length) return null;
+  const { state, notice, bill, busy, refresh, canRefresh } =
+    useCustomerBilling(companyId);
+  if (state === "disabled" || state === "denied") return null;
   return (
-    <section className="c360-card space-y-2 p-4" data-customer-bills>
-      <div className="flex flex-wrap justify-between gap-2">
+    <section className="c360-card space-y-3 p-4" data-customer-bills>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="c360-section">
-          {t("เอกสารที่ใช้คำนวณยอดออกบิลสุทธิ", "Documents behind net billing")}
+          {t("ใบแจ้งหนี้และใบลดหนี้ D365", "D365 invoices and credit notes")}
         </h3>
-        <strong>฿{formatMoney(summary.netInvoicedExVat, locale)}</strong>
+        {canRefresh && (
+          <button
+            type="button"
+            disabled={busy}
+            className={button}
+            onClick={refresh}
+          >
+            <RefreshCcw size={16} aria-hidden="true" />
+            {busy
+              ? t("กำลังอ่าน…", "Refreshing…")
+              : t("อ่านยอด D365 ใหม่", "Refresh billing")}
+          </button>
+        )}
       </div>
-      <p className="text-sm text-muted-foreground">
-        {t("ข้อมูลย้อนหลังใน CRM ก่อน VAT", "CRM billing history before VAT")}
-        {period &&
-          " · " +
-            dateText(period.from, t) +
-            " – " +
-            dateText(period.to, t)}{" "}
-        · {t("ใบแจ้งหนี้", "Invoices")} {summary.invoiceCount} ·{" "}
-        {t("ใบลดหนี้", "Credits")} {summary.creditNoteCount}
-      </p>
-      {[...groups]
-        .sort((a, b) => b[1][0].date.localeCompare(a[1][0].date))
-        .map(([key, lines]) => (
-          <details key={key} className="rounded-lg border px-4 py-3 text-sm">
-            <summary className="cursor-pointer">
-              <strong>{lines[0].documentNo}</strong> ·{" "}
-              {dateText(lines[0].date, t)} ·{" "}
-              {[...new Set(lines.map((l) => l.orderNo).filter(Boolean))].join(
-                ", ",
-              )}
-              <strong className="float-right">
-                ฿
-                {formatMoney(
-                  summarizeSalesPeriod(lines).netInvoicedExVat,
-                  locale,
-                )}
-              </strong>
-            </summary>
-            {lines.map((l) => (
-              <p key={l.id} className="mt-2 border-t pt-2">
-                {l.partNumber} · {l.itemName} · {l.quantity} {l.unit} · ฿
-                {formatMoney(l.valueExVat, locale)}
-              </p>
-            ))}
-          </details>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p
+          className="text-sm text-muted-foreground"
+          role={state === "unavailable" ? "alert" : "status"}
+        >
+          {notice}
+        </p>
+        {bill && (
+          <div className="flex flex-wrap items-baseline gap-2 text-sm">
+            {t("ยอดสุทธิทั้งหมดก่อน VAT", "Total before VAT")}
+            <strong className="text-xl tabular-nums">
+              ฿{formatMoney(bill.cents / 100, locale)}
+            </strong>
+          </div>
+        )}
+      </div>
+      {bill?.shared && (
+        <p className="rounded-md bg-muted p-2 text-sm">
+          {t(
+            "ยอดนี้รวมทั้งรหัส D365 ที่ใช้ร่วมกันหลายรายใน CRM กรุณานับยอดเพียงครั้งเดียว",
+            "This total covers one D365 account linked to several CRM records. Count it once.",
+          )}
+        </p>
+      )}
+      {bill &&
+        (bill.rows.length ? (
+          <CustomerBillList key={companyId} rows={bill.rows} />
+        ) : (
+          <p className="text-sm">
+            {t(
+              "ไม่พบใบแจ้งหนี้หรือใบลดหนี้ของรหัสลูกค้านี้",
+              "No D365 invoices or credit notes for this account.",
+            )}
+          </p>
         ))}
     </section>
   );

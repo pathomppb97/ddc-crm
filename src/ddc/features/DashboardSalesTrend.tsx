@@ -9,6 +9,7 @@ import {
   relevant,
   type SalesTrendMeasure,
 } from "./salesTrendMeasure";
+import { SalesLineReference } from "./DashboardSourceTag";
 import { MonthlySalesPopup } from "../desktop/MonthlySalesPopup";
 export type { SalesTrendMeasure } from "./salesTrendMeasure";
 type Period = DashboardSalesTrendModel["totals"];
@@ -86,6 +87,10 @@ export function DashboardSalesTrend({
   const currency = measure === "orders" ? t("Order", "orders") : "THB";
   const window = isInvoice ? model.coverage.invoices : model.coverage.orders;
   const missingLabel = (period: Period) => {
+    if (isInvoice && model.billing?.status === "unavailable")
+      return t("อ่าน D365 ไม่สำเร็จ", "D365 unavailable");
+    if (isInvoice && model.billing?.status === "unlinked")
+      return t("ยังไม่ผูก D365", "No D365 link");
     if (!window) return t("ไม่ทราบช่วงเอกสาร", "Date coverage unknown");
     if (period.to < window.from || period.from > window.to)
       return t("นอกช่วงเอกสาร", "Outside source dates");
@@ -99,7 +104,8 @@ export function DashboardSalesTrend({
   const detail = model.months.find((m) => m.from === selected);
   const documents = detail?.rows.filter((row) => relevant(row, measure)) ?? [];
   const sourceTitle = isInvoice
-    ? t("วันที่ใบแจ้งหนี้ / ใบลดหนี้", "Invoice / credit note dates")
+    ? (model.billing ? "D365 · " : "") +
+      t("วันที่ใบแจ้งหนี้ / ใบลดหนี้", "Invoice / credit note dates")
     : t("กำหนดส่งตาม Open SO ณ", "Scheduled ship dates in SO export as of") +
       " " +
       model.asOf;
@@ -296,7 +302,8 @@ export function DashboardSalesTrend({
                           : t("ออเดอร์ค้าง", "Open order")}
                     </p>
                     <p>
-                      {row.customerName} · {row.partNumber} · {row.date}
+                      {row.customerName} · {row.partNumber} {row.itemName} ·{" "}
+                      {row.date}
                     </p>
                     <p className="tabular-nums">
                       {row.kind === "open_order"
@@ -304,8 +311,8 @@ export function DashboardSalesTrend({
                         : t("จำนวน", "Quantity")}{" "}
                       {n(row.openQty ?? row.quantity)} {row.unit}
                       {" · "}
-                      {amount(row.valueExVat)} THB · {row.sourceId} · CSV{" "}
-                      {t("แถว", "row")} {row.sourceRow}
+                      {amount(row.valueExVat)} THB ·{" "}
+                      <SalesLineReference row={row} t={t} />
                     </p>
                   </li>
                 ))}

@@ -4,6 +4,7 @@ import {
   useDashboardHistory,
   type DashboardHistoryRow,
 } from "../providers/useDashboardHistory";
+import { BillingNotice, DashboardSourceTag } from "./DashboardSourceTag";
 import { DashboardSourceCatalog } from "./DashboardSourceCatalog";
 import { useDdcLocale } from "../ui/labels";
 import { Button } from "@/components/ui/button";
@@ -98,7 +99,9 @@ export function DashboardHistory() {
       </p>
     );
   if (!payload) return null;
-  const { access, summary: s, rows } = payload;
+  const { access, summary: s, rows, billing } = payload;
+  const amountsKnown =
+    billing?.status === "live" && !!payload.coverage.invoices;
   function inSourceMonth(
     month: string,
     range: { from: string; to: string } | null,
@@ -150,18 +153,48 @@ export function DashboardHistory() {
       <header>
         <h2 className="text-lg font-semibold">{heading}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("ชุดข้อมูล Agriculture ณ", "Agriculture snapshot as of")}{" "}
-          {payload.asOf}
-          {" · "}
           {scoped
             ? t("เฉพาะข้อมูลในสิทธิ์ของคุณ", "Your permitted records")
             : t("ตามสิทธิ์อ่านเอกสาร", "Permitted document classes")}
-          {" · "}
-          {t(
-            "วันที่ในรายการ SO คือกำหนดส่งตามไฟล์ สถานะปัจจุบันตรวจในทะเบียนติดตาม",
-            "SO dates are scheduled dispatch dates in the export. Current updates are in Order tracking.",
+          {access.orders && (
+            <>
+              {" "}
+              ·{" "}
+              {t(
+                "SO ค้างส่งตามกำหนดส่งในไฟล์อ้างอิง ณ",
+                "Open SOs by scheduled ship date in the file dated",
+              )}{" "}
+              {payload.asOf}
+            </>
           )}
         </p>
+        {access.invoices && billing?.status === "live" && (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span>
+              {t(
+                "ใบแจ้งหนี้และใบลดหนี้เฉพาะบัญชีลูกค้าที่ผูก D365 ใน CRM",
+                "Invoices and credits for CRM accounts linked to D365",
+              )}
+            </span>
+            <DashboardSourceTag kind="d365" asOf={billing.fetchedAt} t={t} />
+            <Button
+              variant="link"
+              type="button"
+              disabled={history.isFetching}
+              onClick={() => void history.refetch()}
+            >
+              {t("อ่าน D365 ใหม่", "Refresh D365")}
+            </Button>
+          </div>
+        )}
+        {access.invoices && (
+          <BillingNotice
+            t={t}
+            billing={billing}
+            busy={history.isFetching}
+            onRetry={() => void history.refetch()}
+          />
+        )}
       </header>
       {closed.length > 0 && (
         <details className="rounded-md border p-3">
@@ -254,8 +287,12 @@ export function DashboardHistory() {
               "ยอดสุทธิจากใบแจ้งหนี้และใบลดหนี้",
               "Net invoiced sales after credits",
             )}
-            value={baht(s.netInvoicedExVat)}
-            detail={`${n(s.invoiceCount)} ${t("ใบแจ้งหนี้", "invoices")} · ${n(s.creditNoteCount)} ${t("ใบลดหนี้", "credit notes")} · ${n(s.invoiceLineCount + s.creditLineCount)} ${t("บรรทัด ก่อน VAT", "lines, ex VAT")}`}
+            value={amountsKnown ? baht(s.netInvoicedExVat) : "—"}
+            detail={
+              !amountsKnown
+                ? t("ยังยืนยันยอด D365 ไม่ได้", "D365 amount unavailable")
+                : `${n(s.invoiceCount)} ${t("ใบแจ้งหนี้", "invoices")} · ${n(s.creditNoteCount)} ${t("ใบลดหนี้", "credit notes")} · ${n(s.invoiceLineCount + s.creditLineCount)} ${t("บรรทัด ก่อน VAT", "lines, ex VAT")}`
+            }
           />
         )}
       </dl>
@@ -273,14 +310,16 @@ export function DashboardHistory() {
           )}
         </p>
       )}
-      {scoped && rows.length === 0 && (
-        <p className="text-sm">
-          {t(
-            "ยังไม่มีเอกสารที่เชื่อมกับลูกค้าในสิทธิ์ของคุณ หากคาดว่ามีรายการ ให้หัวหน้าฝ่ายขายตรวจผู้รับผิดชอบในทะเบียนลูกค้า",
-            "No source documents match customers within your access. If you expect records, ask the sales lead to check the owner on the customer master.",
-          )}
-        </p>
-      )}
+      {scoped &&
+        rows.length === 0 &&
+        (!billing || billing.status === "live") && (
+          <p className="text-sm">
+            {t(
+              "ยังไม่มีเอกสารที่เชื่อมกับลูกค้าในสิทธิ์ของคุณ หากคาดว่ามีรายการ ให้หัวหน้าฝ่ายขายตรวจผู้รับผิดชอบในทะเบียนลูกค้า",
+              "No source documents match customers within your access. If you expect records, ask the sales lead to check the owner on the customer master.",
+            )}
+          </p>
+        )}
       <details className="rounded-md border p-3">
         <summary className="cursor-pointer font-medium">
           {t(
@@ -355,7 +394,8 @@ export function DashboardHistory() {
                   )}
                   {access.invoices && (
                     <td>
-                      {inSourceMonth(p.month, payload.coverage.invoices)
+                      {amountsKnown &&
+                      inSourceMonth(p.month, payload.coverage.invoices)
                         ? n(p.netInvoicedExVat)
                         : "—"}
                     </td>
@@ -521,7 +561,21 @@ export function DashboardHistory() {
                             )
                           : t("ยอดสุทธิก่อน VAT", "Net ex VAT")}
                     </div>
-                    {sourceClass === "all" ? (
+                    {!isOrder ? (
+                      <span>
+                        D365 · {t("บรรทัด", "line")} {r.sourceRow}
+                        {r.lineBeforeAdjustment != null && (
+                          <>
+                            {" "}
+                            ·{" "}
+                            {t(
+                              "หลังเฉลี่ยส่วนลดหรือปรับยอดท้ายบิล",
+                              "Includes allocated document adjustments",
+                            )}
+                          </>
+                        )}
+                      </span>
+                    ) : sourceClass === "all" ? (
                       <a
                         className="text-primary underline"
                         href={sourceLink(r)}

@@ -11,11 +11,19 @@ type Source = "orders" | "invoices";
 type Scope = "all" | "own" | null;
 type Window = { from: string; to: string };
 type Coverage = "full" | "partial" | "none" | "denied";
+export type DashboardBilling = {
+  status: "live" | "unavailable" | "unlinked";
+  fetchedAt: string | null;
+  linkedCompanyIds?: string[];
+  sharedCompanyIds?: string[];
+};
 export type TrendDocument = SalesEvidenceRow & {
+  linkedCompanyIds?: string[];
   linkedCompanyId: string | null;
   productFamilyId?: string | null;
 };
 interface TrendInput {
+  billing?: DashboardBilling;
   asOf: string;
   rows: readonly TrendDocument[];
   lineOrders?: readonly DashboardLineOrder[] | null;
@@ -119,9 +127,29 @@ export function buildDashboardSalesTrend(
   filters: KpiFilters,
   eligibleCompanyIds?: Iterable<string | number>,
 ) {
+  const accountFilter = accountFilterKeys.some(
+    (key) => filters[key] != null && filters[key] !== "",
+  );
+  const accounts =
+    eligibleCompanyIds === undefined
+      ? null
+      : new Set([...eligibleCompanyIds].map(String));
+  const sourceBilling = payload.access.invoices ? payload.billing : undefined;
+  const billing: DashboardBilling | undefined =
+    sourceBilling?.status === "live" &&
+    accountFilter &&
+    accounts &&
+    sourceBilling.linkedCompanyIds &&
+    !sourceBilling.linkedCompanyIds.some((id) => accounts.has(id))
+      ? { ...sourceBilling, status: "unlinked" }
+      : sourceBilling;
   const coverage = {
     orders: sourceRange(payload, "orders"),
-    invoices: sourceRange(payload, "invoices"),
+    invoices: billing
+      ? billing.status === "live"
+        ? (payload.coverage?.invoices ?? null)
+        : null
+      : sourceRange(payload, "invoices"),
   };
   const register =
     payload.access.orders && payload.lineOrders
@@ -148,17 +176,10 @@ export function buildDashboardSalesTrend(
     end = validDay(filters.to) ? filters.to! : last;
   const from = min(start, end),
     to = max(start, end);
-  const accountFilter = accountFilterKeys.some(
-    (key) => filters[key] != null && filters[key] !== "",
-  );
   const familyFilter =
     filters.productFamilyId == null || filters.productFamilyId === ""
       ? null
       : String(filters.productFamilyId);
-  const accounts =
-    eligibleCompanyIds === undefined
-      ? null
-      : new Set([...eligibleCompanyIds].map(String));
   const matched: DashboardLineOrder[] = [];
   const unresolvedDates: string[] = [];
   for (const order of register?.values() ?? []) {
@@ -191,11 +212,18 @@ export function buildDashboardSalesTrend(
       !overlaps(row.date, row.date, coverage[source])
     )
       continue;
+    // A shared D365 account contributes once, even if multiple CRM records match.
+    if (source === "invoices" && billing && row.sourceId !== "D365") continue;
+    const linked = row.linkedCompanyIds?.length
+      ? row.linkedCompanyIds
+      : row.linkedCompanyId
+        ? [row.linkedCompanyId]
+        : [];
     if (
       accountFilter &&
-      row.linkedCompanyId &&
+      linked.length &&
       accounts &&
-      !accounts.has(row.linkedCompanyId)
+      !linked.some((id) => accounts.has(id))
     )
       continue;
     if (
@@ -205,7 +233,7 @@ export function buildDashboardSalesTrend(
     )
       continue;
     if (
-      (accountFilter && (!row.linkedCompanyId || !accounts)) ||
+      (accountFilter && (!linked.length || !accounts)) ||
       (familyFilter && row.productFamilyId == null)
     )
       unknown.push(row);
@@ -303,6 +331,7 @@ export function buildDashboardSalesTrend(
   }
   return {
     asOf: payload.asOf,
+    billing,
     access: payload.access,
     coverage,
     accountFilter,
@@ -327,6 +356,38 @@ export function dashboardSalesExport(
     period: string;
     coverage: string;
   }[] = [];
+  if (model.billing) {
+    output.push({
+      metric: th
+        ? "ใบแจ้งหนี้และใบลดหนี้ · D365 Production"
+        : "Invoices and credits · D365 Production",
+      value: model.billing.fetchedAt ?? "",
+      unit: "DDC",
+      period: model.coverage.invoices
+        ? model.coverage.invoices.from + " – " + model.coverage.invoices.to
+        : "",
+      coverage: model.billing.status,
+    });
+    output.push({
+      metric: th ? "ขอบเขตยอดออกบิล D365" : "D365 billing scope",
+      value: th
+        ? "เฉพาะบัญชีลูกค้าที่ผูก D365 ใน CRM"
+        : "Only CRM accounts linked to D365",
+      unit: "",
+      period: "",
+      coverage: model.billing.status,
+    });
+    if (model.totals.rows.some((row) => row.lineBeforeAdjustment != null))
+      output.push({
+        metric: th ? "ยอดสุทธิ D365" : "D365 net amount",
+        value: th
+          ? "หลังเฉลี่ยส่วนลดหรือปรับยอดท้ายบิล"
+          : "Includes allocated document adjustments",
+        unit: "",
+        period: model.totals.from + " – " + model.totals.to,
+        coverage: model.billing.status,
+      });
+  }
   for (const period of [model.totals, ...model.months]) {
     const range =
       (period === model.totals ? (th ? "รวม " : "Total ") : "") +

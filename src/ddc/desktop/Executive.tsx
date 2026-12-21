@@ -19,6 +19,7 @@ import {
   Users,
   ChartNoAxesColumn,
   SlidersHorizontal,
+  RefreshCw,
 } from "lucide-react";
 import type {
   DashboardSalesTrendModel,
@@ -26,7 +27,7 @@ import type {
 } from "../domain/dashboardSalesTrend";
 import type { DashboardEvidenceResponse } from "../domain/dashboardEvidenceTypes";
 import type { FilteredProductDemand } from "../domain/dashboardProductDemand";
-import { useText } from "../features/fulfillment/presentation";
+import { dateText, useText } from "../features/fulfillment/presentation";
 import { useBangkokDate } from "../features/useFollowUps";
 import "./executive.css";
 
@@ -41,6 +42,8 @@ type Props = {
   overdue?: number;
   taskCount?: number;
   onExport?: () => void;
+  refreshing?: boolean;
+  refreshBilling?: () => void;
   filters: ReactNode;
   warnings?: ReactNode;
   reportsPath: string;
@@ -100,7 +103,9 @@ function BillingChart({
   model,
   show,
   analysis,
-}: {
+  refreshing,
+  refreshBilling,
+}: Pick<Props, "refreshing" | "refreshBilling"> & {
   model: Props["model"];
   show: (month?: string) => void;
   analysis: boolean;
@@ -145,6 +150,25 @@ function BillingChart({
             ? t("ยอดออกบิลรายไตรมาส", "Quarterly billing")
             : t("ยอดออกบิลรายเดือน", "Monthly billing")}
         </h2>
+        {refreshBilling && (
+          <button
+            type="button"
+            className="ex-open"
+            disabled={refreshing}
+            onClick={refreshBilling}
+            title={t("อ่านยอดออกบิลจาก D365 ใหม่", "Refresh billing from D365")}
+            aria-label={t(
+              "อ่านยอดออกบิลจาก D365 ใหม่",
+              "Refresh billing from D365",
+            )}
+          >
+            <RefreshCw
+              aria-hidden="true"
+              className={refreshing ? "animate-spin" : undefined}
+            />
+            D365
+          </button>
+        )}
         {!analysis && (
           <button type="button" className="ex-open" onClick={() => show()}>
             {t("ดูยอดรายเดือน", "View breakdown")}
@@ -157,6 +181,16 @@ function BillingChart({
           </button>
         )}
       </div>
+      {model?.billing?.status === "live" && (
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "เฉพาะบัญชีลูกค้าที่ผูก D365 ใน CRM",
+            "Only CRM accounts linked to D365",
+          )}
+          {model.access.invoices === "own" &&
+            " · " + t("เฉพาะลูกค้าที่รับผิดชอบ", "Assigned customers only")}
+        </p>
+      )}
       {items.length ? (
         <div className="ex-plot">
           <div className="ex-y">
@@ -295,6 +329,8 @@ export function Executive({
   overdue,
   taskCount,
   onExport,
+  refreshBilling,
+  refreshing,
   onPeriod,
   filters,
   warnings,
@@ -308,6 +344,7 @@ export function Executive({
   const analysis = useLocation().pathname === "/analytics";
   const year = Number((params.get("from") || today).slice(0, 4)),
     current = Number(today.slice(0, 4));
+  const firstBillingYear = Number(model?.coverage.invoices?.from.slice(0, 4));
   const years = [
     ...new Set([
       year,
@@ -317,6 +354,15 @@ export function Executive({
       current - 2,
       current - 3,
       2026,
+      ...Array.from(
+        {
+          length:
+            firstBillingYear >= 1900 && firstBillingYear < current
+              ? current - firstBillingYear
+              : 0,
+        },
+        (_, i) => current - i - 1,
+      ),
     ]),
   ]
     .filter(Number.isFinite)
@@ -354,6 +400,11 @@ export function Executive({
   const filterLabel = t("ตัวกรอง", "Filters");
   const dates = model?.coverage.invoices;
   const read = t("ข้อมูลถึง", "Through");
+  const billing = model?.billing;
+  const refreshTime =
+    billing?.status === "live" && billing.fetchedAt
+      ? "D365 · " + dateText(billing.fetchedAt, t, true)
+      : undefined;
   const families = Object.entries(totals?.invoiceQtyByUnit ?? {});
   const tiles = analysis
     ? [
@@ -497,11 +548,19 @@ export function Executive({
           </span>
           <strong>{money(billed)}</strong>
           <small>
-            {dates && billed != null
-              ? read +
-                " " +
-                (totals && totals.to < dates.to ? totals.to : dates.to)
-              : t("ยังไม่มีข้อมูลที่ยืนยันได้", "No verified data")}
+            {refreshing && !model
+              ? t("กำลังอ่านข้อมูล…", "Loading…")
+              : billing?.status === "unlinked"
+                ? t("ยังไม่มีลูกค้าที่เชื่อม D365", "No linked D365 customers")
+                : billing?.status === "unavailable"
+                  ? t("อ่านข้อมูล D365 ไม่สำเร็จ", "D365 unavailable")
+                  : refreshTime && billed != null
+                    ? refreshTime
+                    : dates && billed != null
+                      ? read +
+                        " " +
+                        (totals && totals.to < dates.to ? totals.to : dates.to)
+                      : t("ยังไม่มีข้อมูลที่ยืนยันได้", "No verified data")}
             {billed != null && (
               <span className="ex-inspect">{t("ดูบิล", "View bills")} ›</span>
             )}
@@ -549,7 +608,13 @@ export function Executive({
         })}
       </div>
       <div className="ex-figures">
-        <BillingChart model={model} show={showInvoices} analysis={analysis} />
+        <BillingChart
+          model={model}
+          show={showInvoices}
+          analysis={analysis}
+          refreshBilling={refreshBilling}
+          refreshing={refreshing}
+        />
         {analysis ? (
           <section className="ag-card ex-buyers">
             <h2 className="ag-caption">
@@ -691,14 +756,17 @@ export function Executive({
           >
             <DialogTitle>{ranking.name}</DialogTitle>
             <p className="text-sm">
+              {refreshTime && <>{refreshTime} · </>}
               {from} – {to} · {t("ยอดสุทธิก่อน VAT", "Net before VAT")}{" "}
               <strong>
-                {money(
-                  documents.reduce(
-                    (v, x) => v + Math.round(x.valueExVat * 100),
-                    0,
-                  ) / 100,
-                )}
+                {billed == null
+                  ? "—"
+                  : money(
+                      documents.reduce(
+                        (v, x) => v + Math.round(x.valueExVat * 100),
+                        0,
+                      ) / 100,
+                    )}
               </strong>
             </p>
             <table className="ag-sheet ex-evidence">
@@ -723,7 +791,14 @@ export function Executive({
                   .map((row) => (
                     <tr key={row.id}>
                       <td>{row.date}</td>
-                      <td>{row.documentNo}</td>
+                      <td>
+                        {row.documentNo}
+                        {row.kind === "credit_note" && (
+                          <small className="block text-destructive">
+                            {t("ใบลดหนี้", "Credit note")}
+                          </small>
+                        )}
+                      </td>
                       <td>{row.orderNo || "—"}</td>
                       <td>
                         {ranking.by === "customerName"
@@ -733,7 +808,17 @@ export function Executive({
                       <td>
                         {row.quantity} {row.unit}
                       </td>
-                      <td>{money(row.valueExVat)}</td>
+                      <td>
+                        {money(row.valueExVat)}
+                        {row.lineBeforeAdjustment != null && (
+                          <small className="block text-muted-foreground">
+                            {t(
+                              "หลังเฉลี่ยส่วนลดหรือปรับยอดท้ายบิล",
+                              "Includes allocated document adjustments",
+                            )}
+                          </small>
+                        )}
+                      </td>
                     </tr>
                   ))}
               </tbody>

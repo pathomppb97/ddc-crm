@@ -190,3 +190,52 @@ it("keeps a single scale for partial months and separates zero, unavailable and 
     .element(screen.getByText(/ไม่สามารถสรุปยอด|No total is available/))
     .toBeVisible();
 });
+
+it("shows the D365 reading time and posted lines without attributing them to an export", async () => {
+  const model = buildDashboardSalesTrend(
+    {
+      asOf: salesEvidenceAsOf,
+      billing: { status: "live", fetchedAt: "2026-12-21T09:10:00Z" },
+      access: { orders: null, invoices: "own" },
+      coverage: {
+        orders: null,
+        invoices: { from: "2026-12-01", to: "2026-12-21" },
+      },
+      rows: [
+        {
+          ...salesEvidenceRows[0],
+          kind: "invoice",
+          linkedCompanyId: "1",
+          sourceId: "D365",
+          sourceRow: 15,
+          documentKey: "DOC-1",
+          lineBeforeAdjustment: 500,
+          orderNo: "SSO123",
+          documentNo: "INV-POSTED",
+          date: "2026-12-20",
+          valueExVat: 489.05,
+        },
+      ],
+    },
+    { from: "2026-12-01", to: "2026-12-21" },
+  );
+  const view = await render(
+    <CoreAdminContext>
+      <DashboardSalesTrend popup model={model} />
+    </CoreAdminContext>,
+  );
+  expect(
+    view.container.querySelector('[data-testid="dashboard-source-tag"]')
+      ?.textContent,
+  ).toMatch(/D365 Production.*16:10/);
+  await view.getByText("INV-POSTED").click();
+  await expect
+    .element(view.getByText(/SSO123.*(line|บรรทัด) 15/))
+    .toBeVisible();
+  expect(view.container.textContent).toMatch(
+    /Includes allocated document adjustments|หลังเฉลี่ยส่วนลด/,
+  );
+  expect(view.container.textContent).not.toMatch(
+    /CSV|Historical files|ไฟล์ย้อนหลัง/,
+  );
+});

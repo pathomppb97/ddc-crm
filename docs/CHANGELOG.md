@@ -1,5 +1,9 @@
 # DDC Agriculture CRM — Enterprise Changelog
 
+## 2026-12-21 — D365 billing
+
+Dashboard, Analytics, customer lists and Customer 360 now read [posted invoices and credit notes](ddc/ERP-INTEGRATION.md#posted-invoices-and-credit-notes) from D365 Production. Field sales can read assigned accounts with existing sales access. The CRM displays the read time or an explicit unavailable state. Legacy open-order valuations retain their own source.
+
 ## 2026-12-21 — Dashboard popups
 
 The desktop dashboard now opens a monthly billing breakdown with searchable source documents, a product survey with selectable categories, and a follow-up list with overdue and assignment filters. Task editing stays in the dialog. See [dashboard details](ddc/brand-spec.md#desktop-dashboard-details).

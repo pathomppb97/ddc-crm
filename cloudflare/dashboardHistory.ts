@@ -1,3 +1,4 @@
+import { readBilling, type BillingToken } from "./billing.ts";
 import { isFieldSales } from "./salesScope.ts";
 import {
   dashboardScope,
@@ -116,6 +117,7 @@ export async function handleDashboardHistory(
   request: Request,
   db: D1Database,
   account: DashboardAccount | null,
+  authorizeBilling?: BillingToken,
 ) {
   if (!account) return jsonResponse(401, { error: "Sign in required" });
   if (request.method !== "GET")
@@ -133,7 +135,18 @@ export async function handleDashboardHistory(
       : read("customers");
   const orderScope = read("sales_orders");
   const orders = intersect(reportScope, customers, orderScope);
-  const invoices = intersect(reportScope, customers, read("erp_documents"));
+  // Field sales can read billing for their own customers without a general ERP grant.
+  const fieldBilling =
+    isFieldSales(account.role_key) &&
+    !restricted.has("erp_documents") &&
+    orderScope
+      ? "own"
+      : undefined;
+  const invoices = intersect(
+    reportScope,
+    customers,
+    read("erp_documents") ?? fieldBilling,
+  );
   if (!orders && !invoices)
     return jsonResponse(403, { error: "Source report access required" });
   const canCreate =
@@ -153,7 +166,10 @@ export async function handleDashboardHistory(
             json_extract(j.value,'$.name') AS name,
             json_extract(j.value,'$.sales_id') AS owner,
             json_extract(j.value,'$.customer_code') AS code,
-            json_extract(j.value,'$.custom_fields.erp_customer_code') AS erpCode
+            json_extract(j.value,'$.custom_fields.erp_customer_code') AS erpCode,
+            CASE WHEN json_extract(j.value,'$.custom_fields.d365_master.company')='ddc'
+             AND json_extract(j.value,'$.custom_fields.d365_master.environment')='production'
+            THEN json_extract(j.value,'$.custom_fields.d365_master.customer_account') END AS account
        FROM crm_collections c, json_each(c.body) j WHERE c.name='companies'`,
     )
     .all<{
@@ -162,6 +178,7 @@ export async function handleDashboardHistory(
       owner: number | null;
       code: string | null;
       erpCode: string | null;
+      account: string | null;
     }>();
   const master = new Map(results.map((row) => [row.id, row]));
   const sameText = (a: string | null, b: string) =>
@@ -178,13 +195,25 @@ export async function handleDashboardHistory(
       : undefined;
   };
   const authorized = salesEvidenceRows.filter((row) => {
-    const scope = row.kind === "open_order" ? orders : invoices;
+    if (row.kind !== "open_order") return false;
+    const scope = orders;
     return (
       scope === "all" ||
       (scope === "own" && Number(match(row)?.owner) === 1_000_000 + account.id)
     );
   });
-  const visible = authorized.filter((row) => !isClosed(row));
+  const billing = invoices
+    ? await readBilling(
+        results,
+        invoices === "own" ? 1_000_000 + account.id : null,
+        authorizeBilling,
+        request.signal,
+      )
+    : null;
+  const visible = [
+    ...authorized.filter((row) => !isClosed(row)),
+    ...(billing?.rows ?? []),
+  ];
   const visibleOrders = new Set(
     visible.filter((row) => row.kind === "open_order").map((r) => r.orderNo),
   );
@@ -232,7 +261,12 @@ export async function handleDashboardHistory(
         AND (?=1 OR CAST(json_extract(j.value,'$.id') AS TEXT) IN (SELECT value FROM json_each(?)))
         AND (?=1 OR json_extract(j.value,'$.sales_id')=?)`,
         )
-        .bind(lineOrders?.length ? 1 : 0, onlyVisible, ownerFilter, owner),
+        .bind(
+          lineOrders?.length || billing?.rows.length ? 1 : 0,
+          onlyVisible,
+          ownerFilter,
+          owner,
+        ),
       db
         .prepare(
           `SELECT json_extract(j.value,'$.id') AS id,json_extract(j.value,'$.level') AS level,json_extract(j.value,'$.code') AS code,
@@ -277,9 +311,10 @@ export async function handleDashboardHistory(
   }
   return jsonResponse(200, {
     asOf: salesEvidenceAsOf,
+    billing: billing?.billing,
     lineOrders,
     coverage: {
-      invoices: invoices ? salesEvidenceCoverage.invoices : null,
+      invoices: billing?.coverage ?? null,
       orders: orders ? salesEvidenceCoverage.orders : null,
     },
     access: { orders: orders ?? null, invoices: invoices ?? null, canCreate },
@@ -319,6 +354,14 @@ export async function handleDashboardHistory(
         ? salesEvidenceCatalog
         : null,
     rows: visible.map((row) => {
+      if (row.sourceId === "D365")
+        return {
+          ...row,
+          linkedCompanyId: row.companyId,
+          productFamilyId:
+            familyByPart.get(normalizedKey(row.partNumber)) ?? null,
+          trackingId: null,
+        };
       const company = match(row);
       const job = byOrder.get(normalizedKey(row.orderNo));
       const product = familyByProduct.get(String(row.productId));

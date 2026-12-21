@@ -72,7 +72,7 @@ import { useDashboardHistory } from "../providers/useDashboardHistory";
 import { ManagerHome } from "./managerHome/ManagerHome";
 import { RealDataSnapshot } from "./managerHome/RealDataSnapshot";
 import "./managerHome/managerHome.css";
-import { DashboardSourceTag } from "./DashboardSourceTag";
+import { BillingNotice, DashboardSourceTag } from "./DashboardSourceTag";
 import { dateText } from "./fulfillment/presentation";
 
 const FILTER_KEYS = [
@@ -348,13 +348,23 @@ export const DashboardView = ({
   );
   const historyModel = useMemo(
     () =>
-      history.data && (data || !(customerFiltersActive || filters.salesId))
+      !history.isError &&
+      history.data &&
+      (data || !(customerFiltersActive || filters.salesId))
         ? buildDashboardSalesTrend(history.data, filters, historyCompanyIds)
         : null,
-    [history.data, filters, historyCompanyIds, data, customerFiltersActive],
+    [
+      history.data,
+      history.isError,
+      filters,
+      historyCompanyIds,
+      data,
+      customerFiltersActive,
+    ],
   );
   const lineTotals =
     historyModel?.totals.lineOrders != null ? historyModel.totals : null;
+  const billing = historyModel?.billing;
   const billingDates = historyModel?.coverage.invoices;
   const billWindow = billingDates
     ? t("ช่วงเอกสารบิล", "Billing records") +
@@ -605,6 +615,11 @@ export const DashboardView = ({
             ].includes(key),
         )
         .filter(([key]) => {
+          if (
+            remoteWorkspaceEnabled &&
+            key === "ddc.dashboard.invoiced_revenue"
+          )
+            return false;
           const metric = key.replace("ddc.dashboard.", "");
           return metric === "overdue"
             ? readableOverdue.some(([resource]) => canRead(resource))
@@ -638,10 +653,11 @@ export const DashboardView = ({
         value: filters.country,
       });
     if (historyModel) {
-      exportRows.push({
-        metric: t("วันที่ข้อมูลเอกสาร", "Document snapshot date"),
-        value: historyModel.asOf,
-      });
+      if (historyModel.access.orders)
+        exportRows.push({
+          metric: t("วันที่ไฟล์อ้างอิง SO ค้างส่ง", "Open SO reference date"),
+          value: historyModel.asOf,
+        });
       if (historyModel.access.invoices)
         exportRows.push({
           metric: t("ช่วงเอกสารบิล", "Billing coverage"),
@@ -802,6 +818,15 @@ export const DashboardView = ({
   );
   const warnings = (
     <>
+      {focus !== "survey" && (
+        <BillingNotice
+          billing={billing}
+          failed={desktop && !reports && history.isError}
+          t={t}
+          busy={history.isFetching}
+          onRetry={() => void history.refetch()}
+        />
+      )}
       {error && (
         <p role="alert" className="ddc-banner-error rounded-lg p-3 text-sm">
           {t(
@@ -822,6 +847,12 @@ export const DashboardView = ({
       <div className="ddc-dashboard sales-dashboard">
         <Executive
           model={historyModel}
+          refreshing={history.isFetching}
+          refreshBilling={
+            billing?.status === "live"
+              ? () => void history.refetch()
+              : undefined
+          }
           demand={demand}
           report={evidence.data}
           customers={kpis && canRead("companies") ? kpis.customers : undefined}
@@ -1108,13 +1139,7 @@ export const DashboardView = ({
                               `${count(lineTotals.lineItemCount ?? 0)} items · CRM order dates`,
                             )
                       }
-                      source={
-                        <DashboardSourceTag
-                          kind="snapshot"
-                          asOf={historyModel?.asOf}
-                          t={t}
-                        />
-                      }
+                      source={<DashboardSourceTag kind="crm" t={t} />}
                       onClick={() => {
                         setSelectedDemand("line");
                         showSales("line");
@@ -1154,11 +1179,13 @@ export const DashboardView = ({
                               : "")
                       }
                       source={
-                        <DashboardSourceTag
-                          kind="snapshot"
-                          asOf={historyModel?.asOf}
-                          t={t}
-                        />
+                        billing?.status === "live" && (
+                          <DashboardSourceTag
+                            kind="d365"
+                            asOf={billing.fetchedAt}
+                            t={t}
+                          />
+                        )
                       }
                       onClick={() => showSales("invoices")}
                     />
@@ -1516,11 +1543,20 @@ export const DashboardView = ({
                 </div>
                 {remoteWorkspaceEnabled && historyModel && (
                   <p className="sales-source-note">
-                    {t("ไฟล์ย้อนหลัง ณ", "Historical files as of")}{" "}
-                    {dateText(historyModel.asOf, t)} ·{" "}
-                    {t(
-                      "ยอดขายตามวันที่เอกสาร และ SO ตามกำหนดส่งในไฟล์",
-                      "Invoicing uses document dates and open SOs use scheduled ship dates",
+                    {historyModel.access.invoices &&
+                      t(
+                        "ยอดตามวันที่ใบแจ้งหนี้และใบลดหนี้ เฉพาะบัญชีลูกค้าที่ผูก D365 ใน CRM",
+                        "Invoices and credits by document date for CRM accounts linked to D365",
+                      )}
+                    {historyModel.access.orders && (
+                      <>
+                        {historyModel.access.invoices && " · "}
+                        {t(
+                          "SO ค้างส่งตามกำหนดส่งในไฟล์อ้างอิง ณ",
+                          "Open SOs by scheduled ship date in the file dated",
+                        )}{" "}
+                        {dateText(historyModel.asOf, t)}
+                      </>
                     )}
                     {(historyModel.totals.invoiceCoverage === "partial" ||
                       historyModel.totals.openCoverage === "partial") && (
@@ -1557,11 +1593,13 @@ export const DashboardView = ({
                     value={money(kpis.confirmedOrders)}
                     to="/erp_sales_orders"
                   />
-                  <KpiTile
-                    label={translate("ddc.dashboard.invoiced_revenue")}
-                    value={money(kpis.invoicedRevenue)}
-                    to="/erp_invoices"
-                  />
+                  {!remoteWorkspaceEnabled && (
+                    <KpiTile
+                      label={translate("ddc.dashboard.invoiced_revenue")}
+                      value={money(kpis.invoicedRevenue)}
+                      to="/erp_invoices"
+                    />
+                  )}
                   <KpiTile
                     label={translate("ddc.dashboard.collected_revenue")}
                     value={money(kpis.collectedRevenue)}
@@ -1598,10 +1636,10 @@ export const DashboardView = ({
                             : t("ยอดสั่งซื้อรายเดือน", "Monthly orders")
                           : t("แนวโน้มยอดขายรายเดือน", "Monthly sales trend")}
                       </CardTitle>
-                      {remoteWorkspaceEnabled && historyModel && (
+                      {billing?.status === "live" && (
                         <DashboardSourceTag
-                          kind="snapshot"
-                          asOf={historyModel.asOf}
+                          kind="d365"
+                          asOf={billing.fetchedAt}
                           t={t}
                         />
                       )}

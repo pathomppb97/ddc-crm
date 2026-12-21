@@ -148,3 +148,19 @@ Customer 360 Purchases and Requests read `GET /api/erp/bridge?domain=customer-or
 The read uses `SalesOrderHeadersV2` on `ddcthailand.operations.dynamics.com`, company `ddc`, and an exact `OrderingCustomerAccountNumber`. Headers are ordered by creation date descending and then SO number. Fields include SO number, ordering account, customer requisition reference, status, creation time and requested receipt date. The request reads 51 headers for a 50-row page. Use the next offset while `more` is true. The result is checked for matching accounts. No historical backfill, database writes or broader permission grants are made. The existing `lines` reader supplies ordered quantities by SO when allowed.
 
 A denied or unavailable live read is labelled separately and may show the synchronized register within its own access rules. The billing section uses the same authorized, company-linked history and before-VAT calculations as the overview. It groups invoices and credit notes by document and keeps their coverage visible. Billing documents, order counts and seasonal reference data remain separate.
+
+## Posted invoices and credit notes
+
+The authenticated Worker route `GET /api/crm/dashboard-history` uses the configured D365 Production application identity with ERP reads enabled. It reads the following OData sets on `ddcthailand.operations.dynamics.com`, company `ddc`. The client cannot provide a tenant, account list, filter expression or continuation URL.
+
+| Source | Selection and validation |
+| --- | --- |
+| `CustInvoiceJourBiEntities` | Select posted documents through the current Bangkok calendar day by `InvoiceDate`, without a lower date limit. Match either `OrderAccount` or `InvoiceAccount` against production DDC links in CRM. Prefer the invoice account if both match. Count each `SourceKey` once. |
+| `CustInvoiceTransBiEntities` | Match `ParentRecId` to the allowed journal keys. Check the document ID, date, company and unique line key. Return item, name, quantity, unit, SO and adjusted THB amounts. |
+| CRM assignments | Enforce report and customer read scopes, field restrictions and effective View As identity. Field sales with sales order read access may read their assigned bills without a general ERP document grant. Reject conflicting account owners and documents with another mapped counterparty outside scope. Other roles need ERP document read access. |
+
+Net THB before VAT equals `InvoiceAmountMST - SumTaxMST`. A negative document contributes a signed credit once. Validate the sum of `LineAmountMST` against `SalesBalanceMST` and the net against that balance plus `SumMarkupMST` less `EndDiscMST`. Allocate any adjustment over absolute line amounts in integer satang, retaining the original line value for inspection. Customer records sharing the same eligible account show the account balance with a shared-account notice. Aggregates count each document once.
+
+Each batch uses a stable order and verifies the full OData count. A missing link, read failure or failed reconciliation cannot substitute file-based bills. Only the open-order reference and historical valuation measures use the retained archive. Customer 360 displays the full billing history. The dashboard applies its date and product filters. A mounted active query refreshes every minute and on focus. The live response includes the read time. The existing bridge health task periodically checks the same read path and records only aggregate availability, counts and coverage in `crm_meta`. No invoices are written into CRM or D365.
+
+Run `node --test cloudflare/billingWorkerd.node.mjs cloudflare/dashboardHistoryWorkerd.node.mjs` to check account boundaries, View As, document math, failure states and archive isolation.

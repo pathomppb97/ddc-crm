@@ -164,6 +164,10 @@ export function DashboardLineTrend({
     ? "grid grid-cols-[4rem_minmax(0,0.88fr)_minmax(0,1.2fr)] gap-3"
     : "grid grid-cols-[4rem_minmax(0,1fr)] gap-3";
   const billLabel = (m: typeof totals) => {
+    if (model.billing?.status === "unavailable")
+      return t("อ่าน D365 ไม่สำเร็จ", "D365 unavailable");
+    if (model.billing?.status === "unlinked")
+      return t("ยังไม่ผูก D365", "No D365 link");
     if (m.netInvoicedExVat !== null)
       return (
         num(m.netInvoicedExVat, true) +
@@ -189,6 +193,7 @@ export function DashboardLineTrend({
         </p>
         {access.invoices && (
           <p>
+            {model.billing && "D365 · "}
             {t(
               "ยอดขายตามวันที่ออกบิล หักใบลดหนี้ ก่อน VAT",
               "Sales by billing date, net of credits, before VAT",

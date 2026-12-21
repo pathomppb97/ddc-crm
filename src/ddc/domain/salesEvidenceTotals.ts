@@ -28,10 +28,10 @@ export function summarizeSalesPeriod(rows: readonly SalesEvidenceRow[]) {
       netInvoicedCents += cents;
       if (row.kind === "invoice") {
         invoiceLines++;
-        invoices.add(row.documentNo);
+        invoices.add(row.documentKey ?? row.documentNo);
       } else {
         creditLines++;
-        credits.add(row.documentNo);
+        credits.add(row.documentKey ?? row.documentNo);
       }
     }
   }

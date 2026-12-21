@@ -333,3 +333,95 @@ describe("monthly sales evidence", () => {
     expect(model.months.length).toBeLessThan(20);
   });
 });
+
+describe("D365 billing scope and provenance", () => {
+  const legacy = payload.rows.find((row) => row.kind === "invoice")!;
+  const invoice = {
+    ...legacy,
+    id: "D365-1",
+    sourceId: "D365" as const,
+    linkedCompanyId: null,
+    linkedCompanyIds: ["2", "3"],
+    valueExVat: 105.05,
+    quantity: 10,
+  };
+  const credit = {
+    ...invoice,
+    kind: "credit_note" as const,
+    id: "D365-2",
+    documentNo: "CN-D365",
+    valueExVat: -18.15,
+    quantity: -2,
+  };
+  const live = {
+    ...payload,
+    billing: {
+      status: "live" as const,
+      fetchedAt: "2026-12-21T09:10:00Z",
+      linkedCompanyIds: ["2", "3", "4"],
+      sharedCompanyIds: ["2", "3"],
+    },
+    coverage: {
+      ...payload.coverage,
+      invoices: { from: invoice.date, to: "2026-12-21" },
+    },
+    rows: [legacy, invoice, credit],
+  };
+  const filter = { from: invoice.date, to: invoice.date, country: "TH" };
+  it("includes a shared D365 account once, ignores export bills and includes the read time in Excel", () => {
+    for (const ids of [["2"], ["3"], ["2", "3"]]) {
+      const result = buildDashboardSalesTrend(live, filter, ids);
+      expect(result.totals).toMatchObject({
+        invoiceCount: 1,
+        creditNoteCount: 1,
+        invoiceExVat: 105.05,
+        creditExVat: -18.15,
+        netInvoicedExVat: 86.9,
+        unresolved: 0,
+      });
+      expect(result.totals.rows.map((row) => row.id)).toEqual([
+        "D365-1",
+        "D365-2",
+      ]);
+      expect(dashboardSalesExport(result, "en")).toContainEqual(
+        expect.objectContaining({
+          metric: "Invoices and credits · D365 Production",
+          value: live.billing.fetchedAt,
+          coverage: "live",
+        }),
+      );
+    }
+  });
+  it("distinguishes no matching documents from failed, unlinked and denied reads", () => {
+    const linked = buildDashboardSalesTrend(live, filter, ["4"]);
+    expect(linked.totals.netInvoicedExVat).toBe(0);
+    const unlinked = buildDashboardSalesTrend(live, filter, ["5"]);
+    expect(unlinked.billing?.status).toBe("unlinked");
+    expect(unlinked.totals.netInvoicedExVat).toBeNull();
+    const failed = buildDashboardSalesTrend(
+      { ...live, billing: { status: "unavailable", fetchedAt: null } },
+      filter,
+      ["2"],
+    );
+    expect(failed.totals.netInvoicedExVat).toBeNull();
+    expect(failed.totals.rows).toEqual([]);
+    expect(dashboardSalesExport(failed, "en")).toContainEqual(
+      expect.objectContaining({
+        metric: "Net invoiced after credits",
+        value: "",
+      }),
+    );
+    const denied = buildDashboardSalesTrend(
+      { ...live, access: { ...live.access, invoices: null } },
+      filter,
+      ["2"],
+    );
+    expect(denied.billing).toBeUndefined();
+    expect(denied.totals.rows).toEqual([]);
+    expect(
+      dashboardSalesExport(denied, "en").some((row) =>
+        row.metric.includes("D365"),
+      ),
+    ).toBe(false);
+  });
+});
