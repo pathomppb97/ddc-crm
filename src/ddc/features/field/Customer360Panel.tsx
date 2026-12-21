@@ -12,9 +12,19 @@ import {
   useRecordContext,
   useRefresh,
 } from "ra-core";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { ForecastActualPanel } from "../forecastActual/ForecastActualPanel";
+import { C360_TAB_META } from "./customer360/tabMeta";
 import {
-  Camera,
+  availableTabs,
+  C360_PARAM,
+  tabFromParams,
+  type C360Tab,
+} from "./customer360/c360Model";
+import { RequestsTab } from "./customer360/RequestsTab";
+import { PurchasesTab } from "./customer360/PurchasesTab";
+import { FleetTab, RequirementsTab, SamplesTab } from "./customer360/ExcelTabs";
+import {
   Check,
   ClipboardPlus,
   Clock,
@@ -24,10 +34,8 @@ import {
   Package,
   Phone,
   Plus,
-  Tractor,
   Truck,
   UserPlus,
-  Users,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -56,6 +64,7 @@ import {
 } from "./CustomerGroupBadge";
 
 export const Customer360Panel = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const record = useRecordContext<Record<string, any>>();
   const locale = useDdcLocale();
   const canReadOrders = useFulfillmentAccess();
@@ -209,6 +218,26 @@ export const Customer360Panel = () => {
     [activities],
   );
 
+  const tabs = availableTabs(canReadOrders);
+  const activeTab = tabFromParams(searchParams, tabs);
+  const selectTab = (tab: C360Tab) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set(C360_PARAM, tab);
+        return next;
+      },
+      { replace: true },
+    );
+  const tabCounts: Partial<Record<C360Tab, number>> = {
+    timeline: sortedActivities.length,
+    contacts: contacts.length,
+    fleet: excelFleets.length,
+    requirements: excelReqs.length,
+    samples: samples.length,
+    capacity: capacities.length,
+    photos: photos.length,
+  };
   if (!record) return null;
 
   const groupRes = resolveForCompany(record);
@@ -478,31 +507,67 @@ export const Customer360Panel = () => {
             </div>
           )}
 
-          {/* 4-Tab Customer 360° Workspace */}
-          <Tabs defaultValue="timeline" className="w-full pt-1">
+          {/* Customer 360° workspace; active tab kept in the URL */}
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) => selectTab(value as C360Tab)}
+            className="w-full pt-1"
+          >
             <TabsList
               aria-label={locale === "th" ? "ข้อมูลลูกค้า" : "Customer details"}
               className="field-customer-tabs grid h-auto! w-full grid-cols-2 gap-1 p-1 sm:grid-cols-4"
             >
-              <TabsTrigger value="timeline" className="min-h-9 gap-1.5 text-xs">
-                <Clock className="size-3.5" />
-                {locale === "th" ? "ประวัติ" : "Timeline"} (
-                {sortedActivities.length})
-              </TabsTrigger>
-              <TabsTrigger value="contacts" className="min-h-9 gap-1.5 text-xs">
-                <Users className="size-3.5" />
-                {locale === "th" ? "ผู้ติดต่อ" : "Contacts"} ({contacts.length})
-              </TabsTrigger>
-              <TabsTrigger value="capacity" className="min-h-9 gap-1.5 text-xs">
-                <Tractor className="size-3.5" />
-                {locale === "th" ? "การใช้งาน" : "Capacity"} (
-                {capacities.length + excelFleets.length})
-              </TabsTrigger>
-              <TabsTrigger value="photos" className="min-h-9 gap-1.5 text-xs">
-                <Camera className="size-3.5" />
-                {locale === "th" ? "รูปถ่าย" : "Photos"} ({photos.length})
-              </TabsTrigger>
+              {tabs.map((tab) => {
+                const meta = C360_TAB_META[tab];
+                const count = tabCounts[tab];
+                return (
+                  <TabsTrigger
+                    key={tab}
+                    value={tab}
+                    className="min-h-11 gap-1.5 text-xs"
+                  >
+                    <meta.icon className="size-3.5" aria-hidden="true" />
+                    {locale === "th" ? meta.th : meta.en}
+                    {count != null ? ` (${count})` : ""}
+                  </TabsTrigger>
+                );
+              })}
             </TabsList>
+
+            {canReadOrders && (
+              <>
+                <TabsContent value="requests" className="mt-3">
+                  <RequestsTab
+                    companyId={record.id}
+                    account={master?.customer_account}
+                    canCreate={canCreateSoRequest(identity?.roleKey)}
+                  />
+                </TabsContent>
+                <TabsContent value="forecast" className="mt-3">
+                  <ForecastActualPanel companyId={String(record.id)} compact />
+                </TabsContent>
+                <TabsContent value="purchases" className="mt-3">
+                  <PurchasesTab
+                    companyId={record.id}
+                    account={master?.customer_account}
+                  />
+                </TabsContent>
+              </>
+            )}
+            <TabsContent value="fleet" className="mt-3">
+              <FleetTab companyId={record.id} />
+            </TabsContent>
+            <TabsContent value="requirements" className="mt-3">
+              <RequirementsTab
+                companyId={record.id}
+                canCreate={
+                  canReadOrders && canCreateSoRequest(identity?.roleKey)
+                }
+              />
+            </TabsContent>
+            <TabsContent value="samples" className="mt-3">
+              <SamplesTab companyId={record.id} />
+            </TabsContent>
 
             {/* TAB 1: TIMELINE */}
             <TabsContent value="timeline" className="mt-3 space-y-2.5">
