@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { useText } from "../presentation";
 import { ItemCombobox } from "./ItemCombobox";
 import {
@@ -133,14 +133,50 @@ export function LineItemsEditor({
                 error={shownError("qty")}
                 errorId={id("qty") + "-error"}
               >
-                <input
-                  {...control("qty")}
-                  className={fieldClass + " tabular-nums"}
-                  aria-label={"Forecast " + n}
-                  inputMode="numeric"
-                  value={l.qty}
-                  onChange={(e) => update(l.key, { qty: e.target.value })}
-                />
+                <div className="rq-qty-stepper">
+                  <button
+                    type="button"
+                    className="rq-qty-btn"
+                    aria-label={
+                      t("ลดจำนวนรายการที่", "Decrease quantity line") + " " + n
+                    }
+                    onClick={() => {
+                      const cur = Number.parseInt(l.qty, 10);
+                      const next = Number.isFinite(cur)
+                        ? Math.max(1, cur - 1)
+                        : 1;
+                      update(l.key, { qty: String(next) });
+                    }}
+                  >
+                    <Minus aria-hidden="true" className="size-4" />
+                  </button>
+                  <input
+                    {...control("qty")}
+                    className={fieldClass + " tabular-nums text-center"}
+                    aria-label={"Forecast " + n}
+                    inputMode="numeric"
+                    value={l.qty}
+                    onChange={(e) => update(l.key, { qty: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    className="rq-qty-btn"
+                    aria-label={
+                      t("เพิ่มจำนวนรายการที่", "Increase quantity line") +
+                      " " +
+                      n
+                    }
+                    onClick={() => {
+                      const cur = Number.parseInt(l.qty, 10);
+                      const next = Number.isFinite(cur)
+                        ? Math.max(1, cur + 1)
+                        : 1;
+                      update(l.key, { qty: String(next) });
+                    }}
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
               </FormField>
             </li>
           );

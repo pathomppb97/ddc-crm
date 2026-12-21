@@ -399,65 +399,67 @@ export function FulfillmentPage() {
         </div>
       ) : (
         <div className="ff-register">
-          <header className="ff-heading">
-            <div>
-              <h1>{heading}</h1>
-              <p>
-                {t("อัปเดตล่าสุด", "Last updated")}{" "}
-                {register.dataUpdatedAt ? (
-                  <time dateTime={lastRead.toISOString()}>
-                    {dateText(lastRead.toISOString(), t)}
-                    {t(" เวลา ", " at ")}
-                    {lastRead.toLocaleTimeString(t("th-TH", "en-GB"), {
-                      timeZone: "Asia/Bangkok",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                    {t(" น.", "")}
-                  </time>
-                ) : (
-                  "—"
-                )}
-              </p>
-            </div>
-            <div className="ff-actions">
-              <button
-                type="button"
-                className="ff-outline"
-                aria-busy={register.isFetching}
-                disabled={register.isFetching}
-                onClick={() => {
-                  void register.refetch();
-                  if (requestsView)
-                    for (const k of ["forecasts", "so-requests"])
-                      void client.invalidateQueries({
-                        queryKey: [k, identity?.id],
-                      });
-                }}
-              >
-                <RefreshCw
-                  className={
-                    register.isFetching ? "motion-safe:animate-spin" : ""
-                  }
-                  aria-hidden="true"
-                />
-                {t("รีเฟรช", "Refresh")}
-              </button>
-              {!erpView &&
-                !requestsView &&
-                register.data?.permissions.create &&
-                !register.data.permissions.requestOnly && (
-                  <button
-                    type="button"
-                    className="ff-primary"
-                    onClick={() => edit()}
-                  >
-                    <Plus aria-hidden="true" />
-                    {t("บันทึกออเดอร์เดิม", "Record existing order")}
-                  </button>
-                )}
-            </div>
-          </header>
+          {!requestsView && (
+            <header className="ff-heading">
+              <div>
+                <h1>{heading}</h1>
+                <p>
+                  {t("อัปเดตล่าสุด", "Last updated")}{" "}
+                  {register.dataUpdatedAt ? (
+                    <time dateTime={lastRead.toISOString()}>
+                      {dateText(lastRead.toISOString(), t)}
+                      {t(" เวลา ", " at ")}
+                      {lastRead.toLocaleTimeString(t("th-TH", "en-GB"), {
+                        timeZone: "Asia/Bangkok",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                      {t(" น.", "")}
+                    </time>
+                  ) : (
+                    "—"
+                  )}
+                </p>
+              </div>
+              <div className="ff-actions">
+                <button
+                  type="button"
+                  className="ff-outline"
+                  aria-busy={register.isFetching}
+                  disabled={register.isFetching}
+                  onClick={() => {
+                    void register.refetch();
+                    if (requestsView)
+                      for (const k of ["forecasts", "so-requests"])
+                        void client.invalidateQueries({
+                          queryKey: [k, identity?.id],
+                        });
+                  }}
+                >
+                  <RefreshCw
+                    className={
+                      register.isFetching ? "motion-safe:animate-spin" : ""
+                    }
+                    aria-hidden="true"
+                  />
+                  {t("รีเฟรช", "Refresh")}
+                </button>
+                {!erpView &&
+                  !requestsView &&
+                  register.data?.permissions.create &&
+                  !register.data.permissions.requestOnly && (
+                    <button
+                      type="button"
+                      className="ff-primary"
+                      onClick={() => edit()}
+                    >
+                      <Plus aria-hidden="true" />
+                      {t("บันทึกออเดอร์เดิม", "Record existing order")}
+                    </button>
+                  )}
+              </div>
+            </header>
+          )}
           {params.has("panel") && (
             <p className="my-3 rounded-lg border bg-card p-3">
               {t(
