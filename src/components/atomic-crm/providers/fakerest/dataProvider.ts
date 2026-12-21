@@ -209,6 +209,32 @@ export const createDataProvider = ({
       return baseDataProvider.getMany(resource, params);
     },
     async getList(resource: string, params: any) {
+      if (resource === "companies" && params.filter?.ownerMissing === "yes") {
+        const filter = { ...params.filter };
+        delete filter.ownerMissing;
+        const pagination = { page: 1, perPage: Number.MAX_SAFE_INTEGER };
+        const [employees, companies] = await Promise.all([
+          baseDataProvider.getList("sales", {
+            pagination,
+            filter: {},
+            sort: { field: "id", order: "ASC" },
+          }),
+          baseDataProvider.getList(resource, { ...params, filter, pagination }),
+        ]);
+        const active = new Set(
+          employees.data
+            .filter((s) => s.disabled === false)
+            .map((s) => String(s.id)),
+        );
+        const missing = companies.data.filter(
+          (row) => !active.has(String(row.sales_id)),
+        );
+        const { page, perPage } = params.pagination ?? pagination;
+        return {
+          data: missing.slice((page - 1) * perPage, page * perPage),
+          total: missing.length,
+        };
+      }
       if (resource === "activity_log") {
         const { filter = {}, pagination } = params;
         const all = await getActivityLog(

@@ -4,6 +4,7 @@ import {
   RecordContextProvider,
   testDataProvider,
   type AuthProvider,
+  type DataProvider,
   type RaRecord,
 } from "ra-core";
 import { MemoryRouter } from "react-router";
@@ -18,6 +19,7 @@ import { downloadXlsx } from "../features/spreadsheet";
 import { PartCatalogPage } from "../features/field/PartCatalogPage";
 import { FieldVisitPage } from "../features/field/FieldVisitPage";
 import { visitDraftKey } from "../features/field/visitPersistence";
+import { createDataProvider } from "@/components/atomic-crm/providers/fakerest/dataProvider";
 import { FieldRegister } from "./FieldRegister";
 import { FieldProduct } from "./FieldProduct";
 import { CustomerOverview } from "./FieldCustomer";
@@ -32,9 +34,12 @@ vi.mock("../features/spreadsheet", () => ({
 }));
 
 const rows: Record<string, RaRecord[]> = {
+  sales: [
+    { id: 1000011, username: "Alice", disabled: false, role_key: "sales_rep" },
+  ],
   companies: [
     { id: 1, name: "Test farm", province: "Khon Kaen" },
-    { id: 2, name: "West farm", province: "Udon Thani" },
+    { id: 2, sales_id: 1000011, name: "West farm", province: "Udon Thani" },
   ],
   products: [
     {
@@ -82,6 +87,7 @@ const rows: Record<string, RaRecord[]> = {
   ],
 };
 
+const assigned = vi.fn();
 const draftKey = visitDraftKey("field-desktop-test");
 async function mount(
   def?: ResourceDef,
@@ -89,6 +95,7 @@ async function mount(
   visitCustomer?: number,
   children?: ReactNode,
   initialUrl = "/",
+  manager = false,
 ) {
   await page.viewport(1586, 992);
   const auth: AuthProvider = {
@@ -96,8 +103,13 @@ async function mount(
     logout: async () => undefined,
     checkAuth: async () => undefined,
     checkError: async () => undefined,
-    getIdentity: async () => ({ id: "field-desktop-test", fullName: "Test" }),
+    getIdentity: async () => ({
+      id: "field-desktop-test",
+      fullName: "Test",
+      roleKey: manager ? "sales_manager" : "sales_rep",
+    }),
     canAccess: async ({ action, resource }) =>
+      (manager && resource === "companies" && action === "update") ||
       action === "export" ||
       action === "list" ||
       action === "show" ||
@@ -112,6 +124,21 @@ async function mount(
       <CoreAdminContext
         authProvider={auth}
         dataProvider={testDataProvider({
+          refreshWorkspace: async () => "current",
+          runWorkspaceTransaction: async (
+            work: (tx: DataProvider) => Promise<void>,
+          ) =>
+            work(
+              testDataProvider({
+                getOne: async (resource, { id }) => ({
+                  data: rows[resource].find((row) => row.id === id) as never,
+                }),
+                update: async (resource, params) => {
+                  assigned(resource, params.id, params.data);
+                  return { data: params.data as never };
+                },
+              }),
+            ),
           getList: async (resource) => ({
             data: (rows[resource] ?? []) as never[],
             total: rows[resource]?.length ?? 0,
@@ -150,8 +177,57 @@ afterEach(() => {
 });
 
 describe("Desktop field workspaces", () => {
+  it("filters missing and disabled owners before pagination", async () => {
+    const provider = createDataProvider({
+      silent: true,
+      latency: 0,
+      db: {
+        sales: [...rows.sales, { id: 1000022, disabled: true }],
+        companies: [
+          ...rows.companies,
+          { id: 3, sales_id: 1000022 },
+          { id: 4, sales_id: 1000033 },
+        ],
+      } as never,
+    });
+    const result = await provider.getList("companies", {
+      filter: { ownerMissing: "yes" },
+      sort: { field: "id", order: "ASC" },
+      pagination: { page: 2, perPage: 1 },
+    });
+    expect(result.total).toBe(3);
+    expect(result.data.map((row) => row.id)).toEqual([3]);
+  });
+  it("opens single and bulk assignment for a sales manager", async () => {
+    const view = await mount(customers, false, undefined, undefined, "/", true);
+    await page.getByRole("button", { name: /Assign.*Test farm/i }).click();
+    await expect.element(page.getByText("Assign customers (1)")).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
+    await view.getByRole("checkbox", { name: /Select Test farm/ }).click();
+    await view.getByRole("checkbox", { name: "Select page" }).click();
+    await view.getByRole("button", { name: "Assign to Sales (2)" }).click();
+    await page
+      .getByRole("combobox", { name: /Assign to/ })
+      .selectOptions("Alice");
+    await page.getByRole("button", { name: "Preview selection" }).click();
+    await expect
+      .element(page.getByRole("button", { name: "Confirm assignment (2)" }))
+      .toBeVisible();
+    await page.getByRole("button", { name: "Confirm assignment (2)" }).click();
+    await expect
+      .poll(() => assigned.mock.calls)
+      .toEqual([["companies", 1, { sales_id: 1000011 }]]);
+    await view.getByRole("button", { name: "Unassigned" }).click();
+    await expect
+      .element(view.getByRole("button", { name: "Unassigned" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await checkLayout();
+  });
   it("retains customer links and the complete table on desktop and mobile", async () => {
     const view = await mount(customers);
+    await expect
+      .element(view.getByRole("button", { name: /Assign to Sales/ }))
+      .not.toBeInTheDocument();
     await expect
       .element(view.getByRole("link", { name: /Log visit/ }))
       .not.toBeInTheDocument();

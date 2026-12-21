@@ -1,5 +1,14 @@
 import { useState, type ReactNode } from "react";
-import { CanAccess, useCanAccess, useListContext } from "ra-core";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { BulkAssign } from "../features/BulkAssign";
+import { canOwnFollowUp } from "../features/followUpAssignment";
+import {
+  CanAccess,
+  useGetIdentity,
+  type RaRecord,
+  useCanAccess,
+  useListContext,
+} from "ra-core";
 import { Link } from "react-router";
 import {
   ArrowLeft,
@@ -131,6 +140,27 @@ function Companies({ tools }: { tools: ReactNode }) {
   });
   const { data: all = [] } = useRows("companies");
   const { data: staff = [] } = useRows("sales");
+  const { identity } = useGetIdentity();
+  const { canAccess: transfer } = useCanAccess({
+    resource: "companies",
+    action: "update",
+    record: { id: "unassigned", sales_id: null },
+  });
+  const manage =
+    transfer &&
+    ["super_admin", "system_admin", "sales_manager"].includes(
+      identity?.roleKey,
+    );
+  const [selected, setSelected] = useState<string[]>([]);
+  const [batch, setBatch] = useState<RaRecord[]>([]);
+  const checked = all.filter((row) => selected.includes(String(row.id)));
+  const pageIds = data.map((row) => String(row.id));
+  const pageChecked =
+    pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+  const sales = staff.filter(
+    (s) =>
+      ["sales_rep", "sales_engineer"].includes(s.role_key) && canOwnFollowUp(s),
+  );
   const { data: activities = [] } = useRows("activities");
   const { data: history } = useDashboardHistory(remoteWorkspaceEnabled);
   const selectedProvince = provinceName(filterValues.province);
@@ -242,6 +272,95 @@ function Companies({ tools }: { tools: ReactNode }) {
           </Link>
         </div>
       </div>
+      {manage && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-3">
+          <button
+            type="button"
+            className={filterValues.ownerMissing ? "ag-primary" : "fd-control"}
+            aria-pressed={!!filterValues.ownerMissing}
+            onClick={() => {
+              setSelected([]);
+              change("ownerMissing", filterValues.ownerMissing ? "" : "yes");
+            }}
+          >
+            {t("ยังไม่มีผู้รับผิดชอบ", "Unassigned")}
+          </button>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-4 accent-green-800"
+              checked={pageChecked}
+              disabled={!pageIds.length}
+              onChange={() =>
+                setSelected(
+                  pageChecked
+                    ? selected.filter((id) => !pageIds.includes(id))
+                    : [...new Set([...selected, ...pageIds])],
+                )
+              }
+            />
+            {t("เลือกทั้งหน้านี้", "Select page")}
+          </label>
+          {selected.length > 0 && (
+            <button
+              type="button"
+              className="fd-control"
+              onClick={() => setSelected([])}
+            >
+              {t("ล้างที่เลือก", "Clear selection")}
+            </button>
+          )}
+          <button
+            type="button"
+            className="ag-primary ml-auto disabled:opacity-50"
+            disabled={!checked.length || checked.length !== selected.length}
+            onClick={() => setBatch(checked)}
+          >
+            {t("มอบหมายให้ Sales", "Assign to Sales")} ({checked.length})
+          </button>
+          <Dialog
+            open={batch.length > 0}
+            onOpenChange={(open) => {
+              if (!open) setBatch([]);
+            }}
+          >
+            <DialogContent
+              className="max-h-[85vh] overflow-y-auto sm:max-w-xl"
+              aria-describedby={undefined}
+            >
+              <DialogTitle>
+                {t("มอบหมายลูกค้า", "Assign customers")} ({batch.length})
+              </DialogTitle>
+              <div className="max-h-28 overflow-auto">
+                {batch.map((row) => (
+                  <p key={row.id}>
+                    {customerHeading(row.name, locale)} ·{" "}
+                    {row.customer_code || "#" + row.id}
+                  </p>
+                ))}
+              </div>
+              {sales.length ? (
+                <BulkAssign
+                  resource="companies"
+                  rows={batch}
+                  staff={sales}
+                  done={() => {
+                    setBatch([]);
+                    setSelected([]);
+                  }}
+                />
+              ) : (
+                <p>
+                  {t(
+                    "ไม่พบบัญชี Sales ที่พร้อมรับมอบหมาย",
+                    "No eligible Sales accounts",
+                  )}
+                </p>
+              )}
+            </DialogContent>
+          </Dialog>
+        </div>
+      )}
       <section className="fd-directory ag-card" data-visit={!!canVisit}>
         <div className={cards ? "fd-cards" : "fd-rows"}>
           {!cards && (
@@ -260,7 +379,9 @@ function Companies({ tools }: { tools: ReactNode }) {
           {data.map((row) => {
             const group = resolveForCompany(row);
             const owner = staff.find(
-              (item) => String(item.id) === String(row.sales_id),
+              (item) =>
+                item.disabled === false &&
+                String(item.id) === String(row.sales_id),
             );
             const last = latest.get(String(row.id)) || row.last_activity_at;
             const amount = invoices.get(String(row.id));
@@ -269,6 +390,21 @@ function Companies({ tools }: { tools: ReactNode }) {
             return (
               <div className="fd-row" key={row.id}>
                 <span title={name}>
+                  {manage && (
+                    <input
+                      type="checkbox"
+                      className="relative z-[1] size-4 shrink-0 accent-green-800"
+                      aria-label={t("เลือก", "Select") + " " + label}
+                      checked={selected.includes(String(row.id))}
+                      onChange={(e) =>
+                        setSelected(
+                          e.target.checked
+                            ? [...selected, String(row.id)]
+                            : selected.filter((id) => id !== String(row.id)),
+                        )
+                      }
+                    />
+                  )}
                   <b className="fd-avatar">{customerInitials(row.name)}</b>
                   <strong>
                     {name}
@@ -310,8 +446,25 @@ function Companies({ tools }: { tools: ReactNode }) {
                   {last ? dateText(last, t) : "—"}
                 </span>
                 <span>
-                  <User />
-                  {salesName(owner) || owner?.username || "—"}
+                  {manage ? (
+                    <button
+                      type="button"
+                      className="relative z-[1] text-left font-semibold text-green-800 underline underline-offset-4"
+                      aria-label={t("มอบหมาย", "Assign") + " " + label}
+                      onClick={() => setBatch([row])}
+                    >
+                      {owner
+                        ? (salesName(owner) || owner.username) +
+                          " · " +
+                          t("เปลี่ยน", "Change")
+                        : t("มอบหมาย", "Assign")}
+                    </button>
+                  ) : (
+                    <>
+                      <User />
+                      {salesName(owner) || owner?.username || "—"}
+                    </>
+                  )}
                 </span>
                 <div className="fd-row-actions">
                   <Link
