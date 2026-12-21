@@ -1,3 +1,4 @@
+import { surveyColors as colors } from "../features/surveyColors";
 import { useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CanAccess } from "ra-core";
@@ -63,15 +64,6 @@ const compact = (x: number) =>
     : Math.abs(x) >= 1000
       ? (x / 1000).toFixed(1) + "K"
       : number(x);
-const colors = [
-  "#007334",
-  "#86d592",
-  "#b1da51",
-  "#eeaf41",
-  "#4da0ac",
-  "#6352a0",
-];
-
 function groupKey(row: TrendDocument, by: "customerName" | "partNumber") {
   return (
     (by === "customerName"
@@ -234,7 +226,9 @@ function Demand({
     const name = row.family || t("ยังไม่ระบุ", "Unspecified");
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
-  const groups = [...counts].sort((a, b) => b[1] - a[1]);
+  const groups = [...counts].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  );
   const total = demand.requirements?.length;
   let pct = 0;
   const gradient = groups

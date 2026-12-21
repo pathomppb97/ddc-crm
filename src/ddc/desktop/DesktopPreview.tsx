@@ -14,7 +14,7 @@ import {
   ListBase,
   ResourceContextProvider,
 } from "ra-core";
-import { ArrowLeft, Expand, X } from "lucide-react";
+import { ArrowLeft, ChartColumn, Layers, Expand, X } from "lucide-react";
 import {
   Link,
   Route,
@@ -149,7 +149,7 @@ function PreviewWindow({ path, close }: Props) {
             : t("การส่งมอบ", "Deliveries")
         : resource === "reports"
           ? params.get("focus") === "invoices"
-            ? t("ยอดออกบิลสุทธิก่อน VAT", "Net billed before VAT")
+            ? t("ยอดขายรายเดือน", "Monthly sales")
             : params.get("focus") === "survey"
               ? t("ความต้องการสินค้า", "Product demand")
               : t("รายงาน", "Reports")
@@ -272,6 +272,12 @@ function PreviewWindow({ path, close }: Props) {
     >
       <DialogContent
         className="pv-shell"
+        data-insight={
+          resource === "reports" &&
+          ["invoices", "survey"].includes(params.get("focus") ?? "")
+            ? params.get("focus")
+            : undefined
+        }
         showCloseButton={false}
         aria-describedby={undefined}
       >
@@ -282,7 +288,15 @@ function PreviewWindow({ path, close }: Props) {
               {t("ย้อนกลับ", "Back")}
             </button>
           )}
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>
+            {resource === "reports" && params.get("focus") === "invoices" && (
+              <ChartColumn aria-hidden="true" />
+            )}
+            {resource === "reports" && params.get("focus") === "survey" && (
+              <Layers aria-hidden="true" />
+            )}
+            {title}
+          </DialogTitle>
           {adminView && (
             <small className="rounded-lg bg-amber-100 px-2 py-1 text-amber-950">
               {t("โหมดดูอย่างเดียว", "Read-only preview")}

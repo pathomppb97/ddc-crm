@@ -120,3 +120,73 @@ it("switches from invoices to scheduled SOs and opens the exact source lines in 
   await screen.getByRole("combobox").selectOptions("orders");
   expect(change).toHaveBeenCalledWith("orders");
 });
+
+it("keeps a single scale for partial months and separates zero, unavailable and credited months", async () => {
+  const makeRow = (id: string, date: string, valueExVat: number) => ({
+    ...salesEvidenceRows[0],
+    id,
+    linkedCompanyId: "sample",
+    customerName: "Example dealer",
+    documentNo: valueExVat < 0 ? "CREDIT-1" : "INV-1",
+    kind: valueExVat < 0 ? ("credit_note" as const) : ("invoice" as const),
+    valuation: "invoiced" as const,
+    date,
+    valueExVat,
+    partNumber: id,
+  });
+  const model = buildDashboardSalesTrend(
+    {
+      asOf: "2026-05-01",
+      access: { orders: null, invoices: "own" },
+      coverage: {
+        orders: null,
+        invoices: { from: "2026-01-01", to: "2026-03-24" },
+      },
+      rows: [
+        makeRow("PART-A", "2026-01-15", 40),
+        makeRow("PART-B", "2026-01-15", 60),
+        makeRow("RETURN", "2026-03-15", -120),
+      ],
+    },
+    { from: "2026-01-01", to: "2026-04-30" },
+  );
+  const screen = await render(
+    <CoreAdminContext>
+      <DashboardSalesTrend popup model={model} />
+    </CoreAdminContext>,
+  );
+  const months = [...document.querySelectorAll<HTMLButtonElement>(".ms-month")];
+  expect(months).toHaveLength(4);
+  const plots = months
+    .slice(0, 3)
+    .map(
+      (row) =>
+        row.querySelector(".ms-plot > span")!.getBoundingClientRect().width,
+    );
+  expect(plots[0]).toBeGreaterThan(0);
+  expect(new Set(plots).size).toBe(1);
+  expect(months[1].textContent).toContain("฿0.00");
+  expect(months[2].getAttribute("aria-pressed")).toBe("true");
+  expect(months[3].textContent).not.toContain("฿");
+  expect(document.querySelector(".ms-overview strong")?.textContent).toBe(
+    "−฿20.00",
+  );
+  expect(document.querySelectorAll(".ms-measures button")).toHaveLength(1);
+  await screen.getByRole("button", { name: /฿100.00/ }).click();
+  const search = screen.getByRole("searchbox");
+  await search.fill("part-b");
+  await expect.element(screen.getByText("INV-1")).toBeVisible();
+  await screen.getByText("INV-1").click();
+  await expect.element(screen.getByText(/^PART-A/)).toBeVisible();
+  await expect.element(screen.getByText(/^PART-B/)).toBeVisible();
+  await search.fill("not-in-invoice");
+  await expect
+    .element(screen.getByText(/ไม่พบเอกสารที่ค้นหา|No matching documents/))
+    .toBeVisible();
+  await screen
+    .getByRole("button", { name: /ไม่มีข้อมูลในไฟล์|Outside source dates/ })
+    .click();
+  await expect
+    .element(screen.getByText(/ไม่สามารถสรุปยอด|No total is available/))
+    .toBeVisible();
+});

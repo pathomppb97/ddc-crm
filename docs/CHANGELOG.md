@@ -1,5 +1,9 @@
 # DDC Agriculture CRM — Enterprise Changelog
 
+## 2026-12-21 — Dashboard popups
+
+The desktop dashboard now opens a monthly billing breakdown with searchable source documents, a product survey with selectable categories, and a follow-up list with overdue and assignment filters. Task editing stays in the dialog. See [dashboard details](ddc/brand-spec.md#desktop-dashboard-details).
+
 ## 2026-12-21 — All role menus and SO actions for Super Admin
 
 Desktop Super Admins see the full sidebar, sales and manager shortcuts, customer assignment, linked D365 history and the combined SO queue in the ordinary workspace. Review remains independent of the seller and the person confirming Actual. View As stays read-only. See [normal workspace](ddc/brand-spec.md#super-admin-normal-workspace).

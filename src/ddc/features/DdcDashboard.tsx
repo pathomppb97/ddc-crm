@@ -436,6 +436,15 @@ export const DashboardView = ({
     sort: { field: "id", order: "DESC" },
   });
 
+  const customerNames = useMemo(() => {
+    const names = new Map<string, string>();
+    if (singleReport && focus === "survey")
+      for (const company of allCompanies) {
+        if (typeof company.name === "string")
+          names.set(String(company.id), company.name);
+      }
+    return names;
+  }, [singleReport, focus, allCompanies]);
   const fieldSummary = useMemo(() => {
     const groupCounts = new Map<string, number>();
     const ungrouped: (string | number)[] = [];
@@ -760,8 +769,11 @@ export const DashboardView = ({
     const next = new URLSearchParams(params);
     next.set("from", from);
     next.set("to", to);
-    next.delete("focus");
-    setSelectedMeasure(null);
+    next.delete("month");
+    if (!singleReport) next.delete("focus");
+    setSelectedMeasure(
+      singleReport && focus === "invoices" ? "invoices" : null,
+    );
     setSelectedDemand(null);
     setParams(next, { replace: true });
   };
@@ -1574,30 +1586,33 @@ export const DashboardView = ({
                   tabIndex={-1}
                   className="min-w-0 gap-3"
                 >
-                  <CardHeader className="pb-0">
-                    <CardTitle className="text-base font-semibold">
-                      {lineTotals
-                        ? historyModel?.access.invoices
-                          ? t(
-                              "ยอดสั่งซื้อและยอดออกบิลรายเดือน",
-                              "Monthly orders and billed sales",
-                            )
-                          : t("ยอดสั่งซื้อรายเดือน", "Monthly orders")
-                        : t("แนวโน้มยอดขายรายเดือน", "Monthly sales trend")}
-                    </CardTitle>
-                    {remoteWorkspaceEnabled && historyModel && (
-                      <DashboardSourceTag
-                        kind="snapshot"
-                        asOf={historyModel.asOf}
-                        t={t}
-                      />
-                    )}
-                  </CardHeader>
+                  {!singleReport && (
+                    <CardHeader className="pb-0">
+                      <CardTitle className="text-base font-semibold">
+                        {lineTotals
+                          ? historyModel?.access.invoices
+                            ? t(
+                                "ยอดสั่งซื้อและยอดออกบิลรายเดือน",
+                                "Monthly orders and billed sales",
+                              )
+                            : t("ยอดสั่งซื้อรายเดือน", "Monthly orders")
+                          : t("แนวโน้มยอดขายรายเดือน", "Monthly sales trend")}
+                      </CardTitle>
+                      {remoteWorkspaceEnabled && historyModel && (
+                        <DashboardSourceTag
+                          kind="snapshot"
+                          asOf={historyModel.asOf}
+                          t={t}
+                        />
+                      )}
+                    </CardHeader>
+                  )}
                   <CardContent className="min-w-0 space-y-4">
                     {remoteWorkspaceEnabled &&
                       (historyModel ? (
                         <>
                           <DashboardSalesTrend
+                            popup={singleReport}
                             initialMonth={params.get("month")}
                             model={historyModel}
                             measure={selectedMeasure}
@@ -1745,6 +1760,12 @@ export const DashboardView = ({
                   className="flex min-w-0 flex-col gap-1"
                 >
                   <DashboardProductDemand
+                    popup={singleReport}
+                    customerName={
+                      singleReport && canRead("companies") && !companiesError
+                        ? (id) => customerNames.get(id)
+                        : undefined
+                    }
                     model={demand}
                     lineOrders={lineTotals?.lineOrders}
                     lineUnresolved={lineTotals?.lineUnresolved}

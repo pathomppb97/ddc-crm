@@ -2,55 +2,26 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDdcLocale } from "../ui/labels";
 import { DashboardLineTrend } from "./DashboardLineTrend";
-import type {
-  DashboardSalesTrendModel,
-  TrendDocument,
-} from "../domain/dashboardSalesTrend";
-
-const measures = {
-  line: [
-    "ออเดอร์ลูกค้าและยอดขายที่ออกบิลแล้ว",
-    "Customer orders and billed sales",
-  ],
-  invoices: ["ยอดสุทธิใบแจ้งหนี้หลังใบลดหนี้", "Net invoiced after credits"],
-  orders: ["จำนวน SO ค้างในรายงาน", "Open orders in export"],
-  verified: ["มูลค่า SO ตามราคาขายย้อนหลัง", "Open value at historical prices"],
-  estimated: ["มูลค่า SO ราคาประมาณ", "Open value at estimated prices"],
-} as const;
-
-export type SalesTrendMeasure = keyof typeof measures;
+import type { DashboardSalesTrendModel } from "../domain/dashboardSalesTrend";
+import {
+  measures,
+  valueIn,
+  relevant,
+  type SalesTrendMeasure,
+} from "./salesTrendMeasure";
+import { MonthlySalesPopup } from "../desktop/MonthlySalesPopup";
+export type { SalesTrendMeasure } from "./salesTrendMeasure";
 type Period = DashboardSalesTrendModel["totals"];
-function valueIn(period: Period, measure: SalesTrendMeasure) {
-  switch (measure) {
-    case "line":
-      return period.lineOrderCount;
-    case "invoices":
-      return period.netInvoicedExVat;
-    case "orders":
-      return period.openOrderCount;
-    case "verified":
-      return period.openVerifiedValue;
-    case "estimated":
-      return period.openEstimatedValue;
-  }
-}
-function relevant(row: TrendDocument, measure: SalesTrendMeasure) {
-  if (measure === "invoices") return row.kind !== "open_order";
-  if (row.kind !== "open_order") return false;
-  return (
-    measure === "orders" ||
-    row.valuation ===
-      (measure === "verified" ? "verified_price" : "estimated_price")
-  );
-}
 
 export function DashboardSalesTrend({
   model,
   initialMonth,
+  popup = false,
   measure: controlledMeasure,
   onMeasureChange,
 }: {
   model: DashboardSalesTrendModel;
+  popup?: boolean;
   initialMonth?: string | null;
   measure?: SalesTrendMeasure | null;
   onMeasureChange?: (measure: SalesTrendMeasure) => void;
@@ -100,6 +71,17 @@ export function DashboardSalesTrend({
     setSelected(month);
     setLimit(8);
   };
+  if (popup)
+    return (
+      <MonthlySalesPopup
+        model={model}
+        measure={measure}
+        choices={choices}
+        onMeasure={selectMeasure}
+        selected={selected}
+        onMonth={setSelected}
+      />
+    );
   const isInvoice = measure === "invoices";
   const currency = measure === "orders" ? t("Order", "orders") : "THB";
   const window = isInvoice ? model.coverage.invoices : model.coverage.orders;

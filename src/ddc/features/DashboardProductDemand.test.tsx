@@ -169,3 +169,75 @@ it("includes every ordered product in the totals and expands beyond the top eigh
   await screen.getByRole("button", { name: "Show top 8" }).click();
   await expect.element(screen.getByText("Part 1")).not.toBeInTheDocument();
 });
+
+it("shows every survey group, inspects one family or all sources, and keeps dated visit data separate", async () => {
+  const requirements = Array.from({ length: 20 }, (_, i) => ({
+    id: "r" + i,
+    familyId: String(i < 11 ? 0 : i),
+    family: i < 11 ? "Basecutter" : i === 19 ? null : "Part " + i,
+    companyId: String(i % 4),
+    ownerId: null,
+  }));
+  const survey = filterProductDemand(
+    {
+      requirements,
+      visitParts: [],
+      visitPartsUpdatedAt: null,
+      requirementsUpdatedAt: null,
+    },
+    { from: "2026-01-01" },
+  );
+  const onSelect = vi.fn();
+  const popup = (selected: DemandSource, denied = false) => (
+    <CoreAdminContext>
+      <DashboardProductDemand
+        popup
+        customerName={(id) => (id === "0" ? "Sample farm" : undefined)}
+        model={denied ? filterProductDemand(undefined, {}) : survey}
+        lineOrders={denied ? null : orders}
+        status={denied ? "denied" : "ready"}
+        onRetry={vi.fn()}
+        period="2026"
+        interest={[]}
+        remote
+        selected={selected}
+        onSelect={onSelect}
+      />
+    </CoreAdminContext>
+  );
+  const screen = await render(popup("survey"));
+  const button = (name: RegExp) => screen.getByRole("button", { name });
+  await expect
+    .element(button(/^Surveys$/))
+    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(screen.getByText("All dates")).toBeVisible();
+  await expect.element(screen.getByText(/Customers 4/)).toBeVisible();
+  await expect.element(button(/Family unspecified.*5.0%/)).toBeVisible();
+  await button(/Basecutter.*11.*55.0%/).click();
+  await expect
+    .element(screen.getByRole("link", { name: /Sample farm.*#r0$/ }))
+    .toHaveAttribute("href", "#/customer_requirements/r0/show");
+  await button(/^Next$/).click();
+  await expect
+    .element(screen.getByRole("link", { name: /#r10$/ }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: /#r11$/ }))
+    .not.toBeInTheDocument();
+  await button(/Back to breakdown/).click();
+  await button(/View source records/).click();
+  await button(/^Next$/).click();
+  await expect
+    .element(screen.getByRole("link", { name: /#r19$/ }))
+    .toBeVisible();
+  await button(/^Visits$/).click();
+  expect(onSelect).toHaveBeenCalledWith("visits");
+  await screen.rerender(popup("visits"));
+  await expect.element(screen.getByText(/By visit date.*2026/)).toBeVisible();
+  await screen.rerender(popup("survey", true));
+  await expect
+    .element(screen.getByText(/no access to this source/))
+    .toBeVisible();
+  await expect.element(button(/^Orders$/)).not.toBeInTheDocument();
+  await expect.element(button(/View source records/)).not.toBeInTheDocument();
+});
