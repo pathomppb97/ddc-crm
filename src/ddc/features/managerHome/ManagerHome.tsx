@@ -6,6 +6,7 @@ import { ForecastActualPanel } from "../forecastActual/ForecastActualPanel";
 import type { Stage } from "../fulfillment/requests/groups";
 import { fmt, STAGES, stageLabel } from "../fulfillment/requests/stage";
 import { PendingCoCheck } from "./PendingCoCheck";
+import { RealDataSnapshot } from "./RealDataSnapshot";
 import { activePeriod, periodRange, type Period } from "./period";
 import { coCheckLink, useManagerQueue } from "./useManagerQueue";
 
@@ -177,6 +178,7 @@ export function ManagerHome({ actor, name, from, to, day, onRange }: Props) {
       {isManager && (
         <PendingCoCheck groups={pending} loading={isPending} t={t} />
       )}
+      <RealDataSnapshot actor={actor} />
       <ForecastActualPanel />
     </div>
   );
