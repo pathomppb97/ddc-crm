@@ -24,6 +24,7 @@ import { useFulfillmentAccess } from "../providers/useFulfillmentAccess";
 import { canCreateSoRequest, soRequestLink } from "../layout/navAccess";
 import { useRows } from "../features/useFollowUps";
 import { useLocalizedName } from "../ui/labels";
+import { FieldDetails } from "./FieldLinks";
 import "./FieldCatalog.css";
 
 export function FieldProduct({ status }: { status: ReactNode }) {
@@ -118,20 +119,29 @@ export function FieldProduct({ status }: { status: ReactNode }) {
               (m) => String(m.id) === String(app.machine_model_id),
             );
             return (
-              <Link
-                className="fd-badge"
-                key={app.id}
-                to={
-                  "/product_machine_applications/" +
-                  encodeURIComponent(app.id) +
-                  "/show"
-                }
-              >
-                {model?.model_name || "#" + app.machine_model_id} ·{" "}
-                {app.verification_status === "verified"
-                  ? t("ยืนยันแล้ว", "Verified")
-                  : t("ยังไม่ยืนยัน", "Unverified")}
-              </Link>
+              <div className="fd-fitment" key={app.id}>
+                {canReadModels && model && (
+                  <FieldDetails
+                    resource="machine_models"
+                    id={model.id}
+                    context={model.model_name}
+                    label={t("ดูรุ่นรถ", "View model")}
+                  />
+                )}
+                <Link
+                  className="fd-badge"
+                  to={
+                    "/product_machine_applications/" +
+                    encodeURIComponent(app.id) +
+                    "/show"
+                  }
+                >
+                  {model?.model_name || "#" + app.machine_model_id} ·{" "}
+                  {app.verification_status === "verified"
+                    ? t("ยืนยันแล้ว", "Verified")
+                    : t("ยังไม่ยืนยัน", "Unverified")}
+                </Link>
+              </div>
             );
           })}
         </div>

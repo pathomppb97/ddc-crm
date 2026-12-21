@@ -305,3 +305,79 @@ test("authorized CRM accounts use the application's credential; ERP denials do n
   assert.equal((await read(employee)).status, 403);
   assert.equal(reads, end);
 });
+
+test("customer history reads mapped accounts beyond the register window and enforces scope", async (t) => {
+  const { db, route, configure, grantRole, crmSession } = fixture(t, true);
+  configure();
+  const role = "sales_engineer";
+  const user = crmSession(role);
+  const req = (query = "ref=QA0001") =>
+    route("/api/erp/bridge?domain=customer-orders&" + query, user);
+  const path = "/api/erp/bridge?domain=customer-orders&ref=QA0001";
+  assert.equal((await route(path)).status, 401);
+  grantRole(role, [["erp_integration"], ["sales_orders"]]);
+  assert.equal((await req()).status, 403);
+  grantRole(role, [["erp_integration"], ["sales_orders"], ["customers"]]);
+  assert.equal((await req()).status, 404);
+  db.prepare(
+    "INSERT INTO crm_collections(name,body,updated_at) VALUES ('companies', ?, 0)",
+  ).run(
+    JSON.stringify([
+      {
+        custom_fields: {
+          d365_master: {
+            company: "ddc",
+            environment: "production",
+            customer_account: "QA0001",
+          },
+        },
+      },
+    ]),
+  );
+  assert.equal((await req("ref=QA0001&offset=-1")).status, 400);
+  assert.equal((await req("ref=QA0001%27")).status, 400);
+  let mismatch = false;
+  const reads = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    const target = new URL(url);
+    if (target.hostname === "login.microsoftonline.com")
+      return Response.json({
+        token_type: "Bearer",
+        access_token: random(),
+        expires_in: 3600,
+      });
+    reads.push([target, init.method]);
+    return Response.json({
+      value: Array.from(
+        { length: target.searchParams.has("$skip") ? 1 : 51 },
+        (_, i) => ({
+          dataAreaId: "ddc",
+          SalesOrderNumber:
+            "TEST" + (i + Number(target.searchParams.get("$skip"))),
+          OrderingCustomerAccountNumber: mismatch ? "OTHER" : "QA0001",
+          OrderCreationDateTime: "2022-11-03T01:00:00Z",
+          SalesOrderStatus: "Invoiced",
+          PrivateField: "omit",
+        }),
+      ),
+    });
+  });
+  const res = await req();
+  assert.equal(res.status, 200);
+  const result = await res.json();
+  assert.equal(result.rows.length, 50);
+  assert.equal(result.more, true);
+  assert.equal(result.rows[0].created_at, "2022-11-03T01:00:00Z");
+  assert.equal(result.rows[0].PrivateField, undefined);
+  const second = await (await req("ref=QA0001&offset=50")).json();
+  assert.equal(second.rows[0].so, "TEST50");
+  assert.equal(second.more, false);
+  assert.equal(reads[0][0].pathname, "/data/SalesOrderHeadersV2");
+  assert.equal(
+    reads[0][0].searchParams.get("$filter"),
+    "dataAreaId eq 'ddc' and OrderingCustomerAccountNumber eq 'QA0001'",
+  );
+  assert.equal(reads[0][1], "GET");
+  mismatch = true;
+  assert.equal((await req()).status, 502);
+});

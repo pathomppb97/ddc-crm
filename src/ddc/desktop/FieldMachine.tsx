@@ -18,6 +18,7 @@ import { FilterBar } from "../ui/FilterBar";
 import { withFilter } from "../ui/listFilters";
 import { useRows } from "../features/useFollowUps";
 import { useText } from "../features/fulfillment/presentation";
+import { FieldDetails } from "./FieldLinks";
 
 // Display only model attributes that agree across the references saved with this model.
 function specifications(model?: RaRecord) {
@@ -173,15 +174,22 @@ export function FieldMachine({ tools }: { tools: ReactNode }) {
                 {data.map((row) => (
                   <tr key={row.id} data-selected={model === row}>
                     <td>
-                      <button
-                        onClick={() => setSelected(String(row.id))}
-                        type="button"
-                        aria-pressed={model === row}
-                        title={row.model_name}
-                      >
-                        <Tractor />
-                        <span>{row.model_name}</span>
-                      </button>
+                      <div className="fd-model-actions">
+                        <button
+                          onClick={() => setSelected(String(row.id))}
+                          type="button"
+                          aria-pressed={model === row}
+                          title={row.model_name}
+                        >
+                          <Tractor />
+                          <span>{row.model_name}</span>
+                        </button>
+                        <FieldDetails
+                          resource="machine_models"
+                          id={row.id}
+                          context={row.model_name}
+                        />
+                      </div>
                     </td>
                     {columns.map((group, i) => {
                       const matches = byModel(row).filter((a) =>

@@ -10,6 +10,7 @@ import {
   sampleTimeline,
 } from "./c360Model";
 import { useCompanyRows, type Row } from "./c360Data";
+import { FieldDetails } from "../../../desktop/FieldLinks";
 
 const clean = (v: unknown) =>
   typeof v === "string" && v.trim() ? v.replace(/\n/g, " / ") : "—";
@@ -50,6 +51,11 @@ export function FleetTab({ companyId }: { companyId: string | number }) {
               ` · ${t("กำลังตัด", "Capacity")} ${f.capacity_kton_raw} ${t("พันตัน/ฤดู", "kton/season")}`}
           </p>
           <SourceLabel row={f} />
+          <FieldDetails
+            resource="customer_fleets"
+            id={f.id}
+            context={clean(f.brands_raw)}
+          />
         </li>
       ))}
     </ul>
@@ -86,6 +92,11 @@ export function RequirementsTab({
             {t("ใช้/ฤดู", "Per season")} {clean(r.seasonal_usage_raw)}
           </p>
           <SourceLabel row={r} />
+          <FieldDetails
+            resource="customer_requirements"
+            id={r.id}
+            context={clean(r.product_family)}
+          />
           {canCreate && (
             <RequestSoButton
               to={requirementRequestLink(companyId, r)}
@@ -134,6 +145,11 @@ export function SamplesTab({ companyId }: { companyId: string | number }) {
               {t("ทดสอบ", "Tested")} {clean(s.testing_date_raw)}
             </p>
             <SourceLabel row={s} />
+            <FieldDetails
+              resource="customer_samples"
+              id={s.id}
+              context={clean(s.product_family)}
+            />
           </li>
         );
       })}

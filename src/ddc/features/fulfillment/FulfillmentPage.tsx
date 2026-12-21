@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetIdentity, useGetMany } from "ra-core";
 import { useLocation, useSearchParams } from "react-router";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePreview } from "@/ddc/desktop/preview";
 import { useDesktop } from "@/ddc/desktop/useDesktop";
 import { OrderRange } from "./OrderDesktop";
 import { OrderProcurement } from "./OrderProcurement";
@@ -80,6 +81,7 @@ export function FulfillmentPage({
   const t = useText();
   const mobile = useIsMobile();
   const desktop = useDesktop();
+  const showRecord = usePreview();
   const [part, setPart] = useState("");
   const [range, setRange] = useState({ from: "", to: "" });
   const [params, setParams] = useSearchParams();
@@ -134,9 +136,9 @@ export function FulfillmentPage({
   const [sort, setSort] = useState<OrderSort>("newest");
   const loaded = !!register.data;
   useEffect(() => {
-    if (soParam && loaded)
+    if (soParam && loaded && !embedded)
       listHeading.current?.scrollIntoView({ block: "center" });
-  }, [soParam, loaded]);
+  }, [soParam, loaded, embedded]);
   const orderId = params.get("order");
   const companyFilter = params.get("companyId");
   function setView(nextView: RegisterView) {
@@ -165,24 +167,25 @@ export function FulfillmentPage({
     names.get(id) ?? `${t("ลูกค้า", "Customer")} #${id}`;
   const selected = records.find((r) => r.id === orderId);
   const previewed = preview && records.find((row) => row.id === preview.id);
-  function inspect(id: string, tab?: DetailTab) {
-    if (!desktop || embedded || params.has("panel")) return open(id, tab);
+  function editInPlace(
+    initial: FulfillmentRecord,
+    section?: OrderFocusSection,
+  ) {
+    if (!initial.canEdit) return;
+    if (!desktop || embedded) return edit(initial, section);
     setNotice("");
-    setPreview({ id, tab });
+    setPreview({ id: initial.id, editing: initial, section });
   }
-  function open(id: string | null, tab?: DetailTab) {
-    setPreview(null);
-    const next = new URLSearchParams(params);
+  function inspect(id: string, tab?: DetailTab) {
     const panel = params.get("panel");
-    if (id && panel === "edit") {
+    if (panel === "edit") {
       const item = records.find((r) => r.id === id);
       if (item?.canEdit) {
-        edit(item);
+        editInPlace(item);
         return;
       }
     }
     if (
-      id &&
       !tab &&
       (panel === "delivery" ||
         panel === "procurement" ||
@@ -190,6 +193,13 @@ export function FulfillmentPage({
         panel === "stock")
     )
       tab = panel;
+    if (!desktop || embedded) return open(id, tab);
+    setNotice("");
+    setPreview({ id, tab });
+  }
+  function open(id: string | null, tab?: DetailTab) {
+    setPreview(null);
+    const next = new URLSearchParams(params);
     if (id) next.set("order", id);
     else next.delete("order");
     setEditor(null);
@@ -254,6 +264,8 @@ export function FulfillmentPage({
         next.delete("company");
       }
     }
+    if (desktop && showRecord && change.request)
+      return showRecord("/fulfillment?" + next.toString());
     setParams(next);
     if (!embedded) window.scrollTo({ top: 0 });
   }
@@ -455,9 +467,7 @@ export function FulfillmentPage({
           rows={scoped}
           customer={customer}
           onOpen={inspect}
-          onEdit={(initial) =>
-            setEditor({ initial, focusSection: "procurement" })
-          }
+          onEdit={(initial) => editInPlace(initial, "procurement")}
         />
       ) : shipments ? (
         <OrderShipments
@@ -465,7 +475,7 @@ export function FulfillmentPage({
           customer={customer}
           companies={customers.data ?? []}
           onOpen={inspect}
-          onEdit={(initial) => setEditor({ initial, focusSection: "delivery" })}
+          onEdit={editInPlace}
         />
       ) : (
         <div
@@ -584,18 +594,25 @@ export function FulfillmentPage({
           </nav>
           {erpView && mirrorAllowed ? (
             <>
-              <TestOrderTrace
-                rows={findTestOrders(
-                  register.data?.testOrders ?? [],
-                  "",
-                  companyFilter,
-                )}
-                query=""
+              {!soParam && (
+                <TestOrderTrace
+                  rows={findTestOrders(
+                    register.data?.testOrders ?? [],
+                    "",
+                    companyFilter,
+                  )}
+                  query=""
+                />
+              )}
+              <ErpOrderRegister
+                key={soParam}
+                actor={register.data!.actorId}
+                so={soParam}
               />
-              <ErpOrderRegister actor={register.data!.actorId} />
             </>
           ) : requestsView ? (
             <ForecastPanel
+              detailOnly={embedded && !!requestLink.requestKey}
               key={(requestCompany ?? "") + "|" + (requestLink.item ?? "")}
               actor={register.data!.actorId}
               create={register.data!.permissions.create}
@@ -679,7 +696,7 @@ export function FulfillmentPage({
                       <div key={id} className="border-t py-2 text-sm">
                         <button
                           className="font-semibold underline"
-                          onClick={() => open(id)}
+                          onClick={() => inspect(id)}
                         >
                           {d.orderDate} · {d.orderNo}
                         </button>{" "}
@@ -801,7 +818,7 @@ export function FulfillmentPage({
                         <StockByPart
                           orders={filtered.map(({ record }) => record)}
                           customer={customer}
-                          onOpen={open}
+                          onOpen={inspect}
                         />
                       </DialogContent>
                     </Dialog>
@@ -947,11 +964,7 @@ export function FulfillmentPage({
                     <OrderTable
                       desktop={desktop}
                       rows={filtered.slice(offset, offset + pageSize)}
-                      onEdit={(record) =>
-                        embedded
-                          ? edit(record)
-                          : setPreview({ id: record.id, editing: record })
-                      }
+                      onEdit={editInPlace}
                       customer={customer}
                       onOpen={inspect}
                     />
@@ -1035,11 +1048,11 @@ export function FulfillmentPage({
                   initialTab={preview.tab}
                   onBack={() => setPreview(null)}
                   onExpand={(tab) => open(previewed.id, tab)}
-                  onEdit={(section) => {
+                  onEdit={(section, tab) => {
                     setNotice("");
                     setPreview({
                       ...preview,
-                      tab: preview.tab ?? "stock",
+                      tab,
                       editing: previewed,
                       section,
                     });

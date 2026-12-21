@@ -104,7 +104,10 @@ button:disabled{opacity:.72;cursor:wait}
   .languages button{background:var(--paper);color:var(--ink);min-height:42px;min-width:84px;border:1px solid var(--edge);border-radius:80px;font-size:18px;font-weight:600}
   .languages button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
   .footer{margin-top:clamp(18px,3vh,35px);text-align:center;font-size:clamp(15px,1.1vw,19px)}
-  .support{border:1px solid var(--edge);border-radius:15px;background:#f0faf5;color:#075532;margin-top:12px;text-align:center;padding:14px}
+  .support{width:min(440px,92vw);margin:auto;padding:26px;text-align:left;background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:20px;box-shadow:0 18px 54px #14282040}
+  .support::backdrop{background:#071c1659;backdrop-filter:blur(3px)}
+  .support h2{font-size:22px;margin:0 0 12px}.support p{font-size:18px;margin:0 0 20px}
+  .support button{background:var(--accent);color:white;min-height:42px;padding:6px 24px;font-weight:600;font-size:17px;float:right;border-radius:10px}
   .desktop[hidden]{display:none}
   @media(max-height:760px){.panel{padding-block:18px}.brand svg{width:119px}.brand{font-size:25px;margin-bottom:8px}h1{font-size:38px;margin-bottom:10px}.languages{margin-top:18px}.footer{padding-top:14px;margin-top:14px}form{gap:12px}}
 }
@@ -142,7 +145,7 @@ button:disabled{opacity:.72;cursor:wait}
         </div>
       </div>
       <div class="desktop help"><label><input type="checkbox" id="remember"><span id="remember-label">จำรหัสพนักงาน</span></label><button type="button" id="forgot" aria-expanded="false" aria-controls="help">ลืมรหัสผ่าน?</button></div>
-      <div id="help" class="desktop support" hidden>ติดต่อผู้ดูแลระบบ CRM เพื่อขอตั้งรหัสผ่านใหม่</div>
+      <dialog id="help" class="support" aria-labelledby="help-title"><h2 id="help-title">ลืมรหัสผ่าน?</h2><p id="help-copy">ติดต่อผู้ดูแลระบบ CRM เพื่อขอตั้งรหัสผ่านใหม่</p><button type="button" id="help-close">ปิด</button></dialog>
       <p id="error" role="alert" hidden></p>
       <button type="submit"><span aria-live="polite">เข้าสู่ระบบ</span>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
@@ -234,9 +237,11 @@ if(desktop.matches)try {
 } catch { /* The form remains usable without browser storage. */ }
 byId("remember").onchange=()=>{if(!byId("remember").checked)try{localStorage.removeItem(savedIdKey)}catch{}};
 byId("forgot").onclick=()=>{
- byId("help").hidden=!byId("help").hidden;
- byId("forgot").setAttribute("aria-expanded",String(!byId("help").hidden));
+ byId("help").showModal();
+ byId("forgot").setAttribute("aria-expanded","true");
 };
+byId("help-close").onclick=()=>byId("help").close();
+byId("help").onclose=()=>byId("forgot").setAttribute("aria-expanded","false");
 for(const lang of ["th","en"]) byId(lang).onclick=()=>{
  document.documentElement.lang=lang;
  for(const key of ["th","en"])byId(key).setAttribute("aria-pressed",String(key===lang));
@@ -245,7 +250,9 @@ for(const lang of ["th","en"]) byId(lang).onclick=()=>{
  byId("pass-label").textContent=tr("รหัสผ่าน (Password)","Password");
  byId("remember-label").textContent=tr("จำรหัสพนักงาน","Remember employee ID");
  byId("forgot").textContent=tr("ลืมรหัสผ่าน?","Forgot password?");
- byId("help").textContent=tr("ติดต่อผู้ดูแลระบบ CRM เพื่อขอตั้งรหัสผ่านใหม่","Contact your CRM administrator to reset your password.");
+ byId("help-title").textContent=byId("forgot").textContent;
+ byId("help-close").textContent=tr("ปิด","Close");
+ byId("help-copy").textContent=tr("ติดต่อผู้ดูแลระบบ CRM เพื่อขอตั้งรหัสผ่านใหม่","Contact your CRM administrator to reset your password.");
  byId("footer").textContent=tr("หากลืมรหัสผ่านหรือต้องการขอบัญชี กรุณาติดต่อผู้ดูแลระบบ","For access and account assistance, contact your CRM administrator.");
  status.textContent=tr("เข้าสู่ระบบ","Sign in");
  setPasswordVisible(password.type==="text");

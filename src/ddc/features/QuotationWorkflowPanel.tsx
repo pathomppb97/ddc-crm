@@ -1,3 +1,5 @@
+import { SalesLink } from "../desktop/SalesLink";
+import { useDesktop } from "../desktop/useDesktop";
 import { useContext, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { QuoteOrderDraft } from "./QuoteOrderDraft";
@@ -44,6 +46,7 @@ export const isQuotationLocked = (record: RaRecord) =>
 
 /** Submission, approval, RFQ completeness import, customer status and revision of a quotation. */
 export const QuotationWorkflowPanel = () => {
+  const desktop = useDesktop();
   const record = useRecordContext();
   const dataProvider = useDdcDataProvider();
   const provider = useContext(DataProviderContext);
@@ -240,6 +243,30 @@ export const QuotationWorkflowPanel = () => {
           </span>
         </div>
 
+        {desktop && (
+          <div className="flex flex-wrap gap-2 empty:hidden">
+            <SalesLink
+              resource="companies"
+              id={record.company_id}
+              label={locale === "th" ? "ดูลูกค้า" : "View customer"}
+            />
+            <SalesLink
+              resource="contacts"
+              id={record.contact_id}
+              label={locale === "th" ? "ดูผู้ติดต่อ" : "View contact"}
+            />
+            <SalesLink
+              resource="deals"
+              id={record.deal_id}
+              label={locale === "th" ? "ดูดีล" : "View deal"}
+            />
+            <SalesLink
+              resource="rfqs"
+              id={record.rfq_id}
+              label={locale === "th" ? "ดู RFQ" : "View RFQ"}
+            />
+          </div>
+        )}
         {status === "accepted" &&
           !linesError &&
           !loadingLines &&

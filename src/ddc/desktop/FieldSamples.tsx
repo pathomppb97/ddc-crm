@@ -21,6 +21,7 @@ import { useRows } from "../features/useFollowUps";
 import { dateText, useText } from "../features/fulfillment/presentation";
 import { remoteWorkspaceEnabled } from "../providers/remoteWorkspace";
 import { customerHeading, useDdcLocale } from "../ui/labels";
+import { FieldDetails } from "./FieldLinks";
 
 export function FieldSamples({ tools }: { tools: ReactNode }) {
   const t = useText();
@@ -112,30 +113,38 @@ export function FieldSamples({ tools }: { tools: ReactNode }) {
               <List />
               {t("รายการสินค้าตัวอย่าง", "Samples")} ({total})
             </h2>
-            <div className="fd-sample fd-head">
-              <span>{t("รหัส", "ID")}</span>
-              <span>{t("สินค้า", "Part")}</span>
-              <span>{t("ลูกค้า", "Customer")}</span>
-              <span>{t("สถานะ", "Status")}</span>
-              <span>{t("วันที่ส่ง", "Sent")}</span>
+            <div className="fd-sample-entry fd-head">
+              <div className="fd-sample">
+                <span>{t("รหัส", "ID")}</span>
+                <span>{t("สินค้า", "Part")}</span>
+                <span>{t("ลูกค้า", "Customer")}</span>
+                <span>{t("สถานะ", "Status")}</span>
+                <span>{t("วันที่ส่ง", "Sent")}</span>
+              </div>
+              <span>{t("รายละเอียด", "Details")}</span>
             </div>
             {data.map((row) => (
-              <button
-                key={row.id}
-                type="button"
-                className="fd-sample"
-                aria-pressed={row === active}
-                onClick={() => pick(String(row.id))}
-              >
-                <b>#{row.id}</b>
-                <span>{row.product_family || "—"}</span>
-                <span title={nameOf(row)}>{nameOf(row)}</span>
-                <span className="fd-badge">
-                  {visits ? labels[stateOf(row)] : "—"}
-                </span>
-                <span>{row.sample_date_raw || "—"}</span>
-                <ChevronRight />
-              </button>
+              <div className="fd-sample-entry" key={row.id}>
+                <button
+                  type="button"
+                  className="fd-sample"
+                  aria-pressed={row === active}
+                  onClick={() => pick(String(row.id))}
+                >
+                  <b>#{row.id}</b>
+                  <span>{row.product_family || "—"}</span>
+                  <span title={nameOf(row)}>{nameOf(row)}</span>
+                  <span className="fd-badge">
+                    {visits ? labels[stateOf(row)] : "—"}
+                  </span>
+                  <span>{row.sample_date_raw || "—"}</span>
+                </button>
+                <FieldDetails
+                  resource="customer_samples"
+                  id={row.id}
+                  context={"#" + row.id}
+                />
+              </div>
             ))}
             <ListPagination
               className="fd-pagination"
@@ -224,6 +233,30 @@ export function FieldSamples({ tools }: { tools: ReactNode }) {
               {t("ดูข้อมูลต้นฉบับ", "Open sample record")}
               <ChevronRight />
             </Link>
+            {(company || review) && (
+              <div className="fd-sample-related">
+                {review && (
+                  <FieldDetails
+                    resource="activities"
+                    id={review.id}
+                    label={t("เปิดบันทึกผล", "Review activity")}
+                  />
+                )}
+                {company && (
+                  <Link
+                    className="fd-detail-action"
+                    to={
+                      "/customer_samples?filter=" +
+                      encodeURIComponent(
+                        JSON.stringify({ company_id: company.id }),
+                      )
+                    }
+                  >
+                    {t("ตัวอย่างทั้งหมดของลูกค้า", "All samples for customer")}
+                  </Link>
+                )}
+              </div>
+            )}
             {company && remoteWorkspaceEnabled && (
               <CanAccess resource="activities" action="create">
                 <QuickContact

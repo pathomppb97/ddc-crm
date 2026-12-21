@@ -137,3 +137,14 @@ F&O version, enabled configuration keys and customizations of the DDC environmen
 - [ ] Data protection review (customer data leaving / entering the ERP)
 - [ ] Sandbox acceptance tests passed and signed off
 - [ ] Production activation approved by management and IT
+
+
+## Customer 360 order history
+
+The operational register synchronizes recent sales headers using a 90-day creation-date filter. Invoice dates can be later. An empty register result does not establish a customer's lifetime history.
+
+Customer 360 Purchases and Requests read `GET /api/erp/bridge?domain=customer-orders&ref=<ordering-account>&offset=0`. The existing CRM session, ERP read switch, full-scope integration, sales-order and customer read grants apply, with the existing super-admin exception. The Worker checks the account against a production DDC customer link in D1. The environment and company cannot be supplied by the caller.
+
+The read uses `SalesOrderHeadersV2` on `ddcthailand.operations.dynamics.com`, company `ddc`, and an exact `OrderingCustomerAccountNumber`. Headers are ordered by creation date descending and then SO number. Fields include SO number, ordering account, customer requisition reference, status, creation time and requested receipt date. The request reads 51 headers for a 50-row page. Use the next offset while `more` is true. The result is checked for matching accounts. No historical backfill, database writes or broader permission grants are made. The existing `lines` reader supplies ordered quantities by SO when allowed.
+
+A denied or unavailable live read is labelled separately and may show the synchronized register within its own access rules. The billing section uses the same authorized, company-linked history and before-VAT calculations as the overview. It groups invoices and credit notes by document and keeps their coverage visible. Billing documents, order counts and seasonal reference data remain separate.

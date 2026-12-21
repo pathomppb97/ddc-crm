@@ -339,6 +339,12 @@
   .rq-split {
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   }
+  .rq-queue[data-has-detail="false"] .rq-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rq-queue[data-has-detail="false"] .rq-split-detail {
+    display: none;
+  }
   .rq-split-detail {
     position: sticky;
     top: 16px;

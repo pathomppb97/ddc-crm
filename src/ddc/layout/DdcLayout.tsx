@@ -902,7 +902,9 @@ export const DdcLayout = ({
         <SkipToContent />
         <DdcSidebar nav={nav} />
         <div className="flex min-h-svh w-full min-w-0 flex-col">
-          <Header nav={nav} />
+          <PreviewContext.Provider value={desktop ? setPreview : null}>
+            <Header nav={nav} />
+          </PreviewContext.Provider>
           <main
             id="main-content"
             onClickCapture={inspect}

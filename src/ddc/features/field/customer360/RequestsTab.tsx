@@ -9,9 +9,9 @@ import { useText } from "../../fulfillment/presentation";
 import type { Stage } from "../../fulfillment/requests/groups";
 import { fmt, stageLabel } from "../../fulfillment/requests/stage";
 import { ReportIssueButton } from "../../serviceCases/ServiceCaseSo";
-import { useCompanyErpOrders, useCompanyRequests } from "./c360Data";
+import { CustomerOrders } from "./CustomerOrders";
+import { useCompanyRequests } from "./c360Data";
 import { useDdcLocale } from "../../../ui/labels";
-import { purchaseHistory } from "./c360Model";
 
 const STAGE_STATUS: Record<Stage, StatusTone> = {
   awaiting: "info",
@@ -53,8 +53,7 @@ export function RequestsTab({
     companyId,
     true,
   );
-  const erp = useCompanyErpOrders(account, true);
-  const { d365 } = purchaseHistory(erp.data?.rows ?? [], account, []);
+
   return (
     <div className="space-y-3">
       {canCreate && (
@@ -118,36 +117,7 @@ export function RequestsTab({
           ))}
         </ul>
       )}
-      <h3 className="pt-2 text-sm font-semibold">
-        {t("ใบสั่งขาย D365", "D365 sales orders")}
-      </h3>
-      {!account ? (
-        <p className="text-sm text-muted-foreground">
-          {t("ยังไม่ได้ผูกรหัสลูกค้า D365", "No D365 customer account linked")}
-        </p>
-      ) : erp.isError ? (
-        <ErrorState onRetry={() => void erp.refetch()} />
-      ) : (
-        <ul className="space-y-2">
-          {d365.slice(0, 10).map((o) => (
-            <li
-              key={o.so}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"
-            >
-              <span>
-                <strong>{o.so}</strong> · {o.status} ·{" "}
-                {formatThaiDate(o.created_at, locale)}
-              </span>
-              <ReportIssueButton so={o.so} companyId={companyId} />
-            </li>
-          ))}
-          {erp.data && d365.length === 0 && (
-            <li className="text-sm text-muted-foreground">
-              {t("ยังไม่มีใบสั่งขายใน D365", "No D365 sales orders")}
-            </li>
-          )}
-        </ul>
-      )}
+      <CustomerOrders account={account} companyId={companyId} compact />
     </div>
   );
 }

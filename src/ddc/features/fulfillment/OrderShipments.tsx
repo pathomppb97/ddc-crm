@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { OrderPreviewLink } from "./OrderPreviewLink";
 import { Link, useSearchParams } from "react-router";
 import { provinceName } from "@/ddc/desktop/provinceNames";
 import { ProvinceMap } from "@/ddc/desktop/ProvinceMap";
@@ -43,7 +44,7 @@ export function OrderShipments({
   customer: (id: string) => string;
   companies: CustomerInfo[];
   onOpen: (id: string, tab: "delivery") => void;
-  onEdit: (record: FulfillmentRecord) => void;
+  onEdit: (record: FulfillmentRecord, section: "delivery" | "receipt") => void;
 }) {
   const t = useText();
   const [params, setParams] = useSearchParams();
@@ -132,6 +133,7 @@ export function OrderShipments({
   const references = Array.from(new Set(ordered.map((s) => s.reference)));
   const actual = summary.finalReceiptDate;
   const dispatched = !!ordered.length;
+  const awaitingReceipt = summary.lines.some((line) => line.inTransitQty > 0);
   const stages = [
     {
       title: t("รับออเดอร์", "Order received"),
@@ -216,13 +218,27 @@ export function OrderShipments({
           <FileDown aria-hidden="true" />
           {t("ดูออเดอร์", "View order")}
         </button>
-        <Link
-          className="ff-primary"
+        {record.canEdit && (
+          <button
+            type="button"
+            className="ff-primary"
+            onClick={() =>
+              onEdit(record, awaitingReceipt ? "receipt" : "delivery")
+            }
+          >
+            <Pencil aria-hidden="true" />
+            {awaitingReceipt
+              ? t("บันทึกรับสินค้า", "Record receipt")
+              : t("แก้ไขการจัดส่ง", "Edit dispatches")}
+          </button>
+        )}
+        <OrderPreviewLink
+          className="ff-outline"
           to={"/companies/" + encodeURIComponent(data.companyId) + "/show"}
         >
           <Store aria-hidden="true" />
           {t("ข้อมูลติดต่อ", "Customer profile")}
-        </Link>
+        </OrderPreviewLink>
       </section>
       <ol className="ff-panel od-trace">
         {stages.map(({ title, date, icon: Icon }, i) => {
@@ -431,7 +447,7 @@ export function OrderShipments({
           <button
             type="button"
             className="ff-primary"
-            onClick={() => onEdit(record)}
+            onClick={() => onEdit(record, "delivery")}
           >
             <Pencil aria-hidden="true" />
             {t("บันทึกการจัดส่งและรับสินค้า", "Edit dispatches and receipts")}

@@ -1,3 +1,4 @@
+import { usePreview, isRecordPreview } from "@/ddc/desktop/preview";
 import type { ReactNode } from "react";
 import { Children, createElement, isValidElement, useCallback } from "react";
 import type {
@@ -220,6 +221,7 @@ const DataTableRow = ({
   children: ReactNode;
   className?: string;
 }) => {
+  const preview = usePreview();
   const { rowClick, handleToggleItem } = useDataTableCallbacksContext();
   const selectedIds = useDataTableSelectedIdsContext();
   const { hasBulkActions = false } = useDataTableConfigContext();
@@ -262,10 +264,14 @@ const DataTableRow = ({
     if (path === false || path == null) {
       return;
     }
+    if (preview && link === "show" && isRecordPreview(path)) {
+      preview(path);
+      return;
+    }
     navigate(path, {
       state: { _scrollToTop: true },
     });
-  }, [record, resource, rowClick, navigate, getPathForRecord]);
+  }, [record, resource, rowClick, navigate, getPathForRecord, preview]);
 
   return (
     <TableRow

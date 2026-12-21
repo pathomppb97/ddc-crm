@@ -146,6 +146,9 @@ export function RequestList({ groups, role, selectedKey, select }: Props) {
                           : ageText(ageHours(g), t)}
                     </span>
                   </span>
+                  <span className="hidden shrink-0 rounded-lg border px-3 py-1 text-sm font-semibold text-primary lg:inline-flex">
+                    {t("ดูรายละเอียด", "View details")}
+                  </span>
                 </button>
               </li>
             );

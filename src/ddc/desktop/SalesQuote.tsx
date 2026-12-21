@@ -1,3 +1,4 @@
+import { SalesLink } from "./SalesLink";
 import { useContext, useRef, useState } from "react";
 import {
   CreateBase,
@@ -61,6 +62,22 @@ export function SalesQuote({ def }: Props) {
         <QuoteForm def={def} />
       </div>
     </CreateBase>
+  );
+}
+
+function PartyLink({ company = false }: { company?: boolean }) {
+  const t = useText();
+  const id = useWatch({ name: company ? "company_id" : "contact_id" });
+  return (
+    <SalesLink
+      resource={company ? "companies" : "contacts"}
+      id={id}
+      label={
+        company
+          ? t("ดูลูกค้า", "View customer")
+          : t("ดูผู้ติดต่อ", "View contact")
+      }
+    />
   );
 }
 
@@ -239,11 +256,17 @@ function QuoteForm({ def }: Props) {
         <div className="sales-quote-parties">
           <section className="ag-card sales-input">
             <UsersRound aria-hidden />
-            {field("company_id")}
+            <div>
+              {field("company_id")}
+              <PartyLink company />
+            </div>
           </section>
           <section className="ag-card sales-input">
             <UserRound aria-hidden />
-            <div>{field("contact_id")}</div>
+            <div>
+              {field("contact_id")}
+              <PartyLink />
+            </div>
             <ContactDetails />
           </section>
         </div>
@@ -318,6 +341,13 @@ function QuoteForm({ def }: Props) {
                               </option>
                             ))}
                           </select>
+                          {byId.has(row.productId) && (
+                            <SalesLink
+                              resource="products"
+                              id={row.productId}
+                              label={t("ดูสินค้า", "View product")}
+                            />
+                          )}
                         </td>
                         <td>
                           <input

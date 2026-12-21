@@ -5,6 +5,7 @@ import {
   useListContext,
   type RaRecord,
 } from "ra-core";
+import { SalesLink } from "../../desktop/SalesLink";
 import { Link } from "react-router";
 import { Plus, SearchX, ShieldCheck } from "lucide-react";
 import { ExportButton } from "@/components/admin/export-button";
@@ -228,6 +229,7 @@ function CaseRows() {
 
 function CaseRow({ record, today }: { record: RaRecord; today: string }) {
   const t = useText();
+  const desktop = useDesktop();
   const so = caseSoNumber(record);
   return (
     <li className="grid gap-2 p-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-center">
@@ -247,7 +249,7 @@ function CaseRow({ record, today }: { record: RaRecord; today: string }) {
           <ReferenceField
             source="company_id"
             reference="companies"
-            link={false}
+            link={desktop ? "show" : false}
           />
         </p>
       </div>
@@ -271,6 +273,13 @@ function CaseRow({ record, today }: { record: RaRecord; today: string }) {
           </span>
         ) : null}
         {isOverdue(record, today) ? <OverdueBadge /> : null}
+        {desktop && (
+          <SalesLink
+            resource="service_cases"
+            id={record.id}
+            label={t("ดูเคส", "View case")}
+          />
+        )}
       </div>
     </li>
   );

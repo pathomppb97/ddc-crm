@@ -264,10 +264,18 @@
   }
   .fd-spec-tiles,
   .fd-product-actions,
+  .fd-fitment,
   .fd-product-models {
     display: flex;
     gap: 12px;
     flex-wrap: wrap;
+  }
+  .fd-fitment {
+    align-items: center;
+    gap: 6px;
+  }
+  .fd-fitment a:hover {
+    text-decoration: underline;
   }
   .fd-spec-tiles > span,
   .fd-product-actions > * {

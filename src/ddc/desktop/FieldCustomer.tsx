@@ -1,4 +1,6 @@
 import type { RaRecord } from "ra-core";
+import { Link } from "react-router";
+import { FieldDetails } from "./FieldLinks";
 import {
   Clock3,
   Database,
@@ -31,7 +33,13 @@ export function CustomerMetrics({
   companyId,
   fleet,
   samples,
+  onPurchases,
+  onFleet,
+  onSamples,
 }: {
+  onPurchases?: () => void;
+  onFleet?: () => void;
+  onSamples?: () => void;
   companyId: string | number;
   fleet?: number | null;
   samples?: number;
@@ -59,6 +67,15 @@ export function CustomerMetrics({
             </small>
           )}
         </div>
+        {onPurchases && (
+          <button
+            type="button"
+            className="fd-metric-link"
+            onClick={onPurchases}
+          >
+            {t("ดูประวัติซื้อ", "View purchases")} ›
+          </button>
+        )}
       </section>
       <section>
         <h3>
@@ -67,6 +84,11 @@ export function CustomerMetrics({
         </h3>
         <b>{fleet ?? "—"}</b>
         <span>{t("เครื่อง", "units")}</span>
+        {onFleet && (
+          <button type="button" className="fd-metric-link" onClick={onFleet}>
+            {t("ดูเครื่องจักร", "View machines")} ›
+          </button>
+        )}
       </section>
       <section>
         <h3>
@@ -75,6 +97,11 @@ export function CustomerMetrics({
         </h3>
         <b>{samples ?? "—"}</b>
         <span>{t("ตัวอย่าง", "samples")}</span>
+        {onSamples && (
+          <button type="button" className="fd-metric-link" onClick={onSamples}>
+            {t("ดูตัวอย่าง", "View samples")} ›
+          </button>
+        )}
       </section>
     </div>
   );
@@ -84,17 +111,25 @@ export function CustomerOverview({
   companyId,
   activities,
   requirements,
+  catalog,
   openTimeline,
 }: {
   companyId: string | number;
   activities: RaRecord[];
   requirements: RaRecord[];
+  catalog: RaRecord[];
   openTimeline: () => void;
 }) {
   const locale = useDdcLocale();
   const t = useText();
   const { rows, coverage } = useBilling(companyId);
   const products = new Map<string, number>();
+  const partIds = new Map<string, RaRecord["id"] | null>();
+  for (const item of catalog) {
+    if (!item.part_number) continue;
+    const code = String(item.part_number);
+    partIds.set(code, partIds.has(code) ? null : item.id);
+  }
   for (const row of rows) {
     const part = row.partNumber || row.itemName;
     products.set(
@@ -123,7 +158,15 @@ export function CustomerOverview({
             )}
             {ranked.map(([name, cents]) => (
               <div key={name} className="fd-account-bar">
-                <b>{name}</b>
+                <b>
+                  {partIds.get(name) != null ? (
+                    <FieldDetails resource="products" id={partIds.get(name)!}>
+                      {name}
+                    </FieldDetails>
+                  ) : (
+                    name
+                  )}
+                </b>
                 <div>
                   <span
                     style={{ width: (Math.abs(cents) * 100) / maximum + "%" }}
@@ -137,7 +180,11 @@ export function CustomerOverview({
         ) : requirements.length ? (
           requirements.map((row) => (
             <div className="fd-account-need" key={row.id}>
-              <b>{row.product_family}</b>
+              <b>
+                <FieldDetails resource="customer_requirements" id={row.id}>
+                  {row.product_family}
+                </FieldDetails>
+              </b>
               <span>{row.specification_raw || "—"}</span>
               <strong>{row.seasonal_usage_raw || "—"}</strong>
             </div>
@@ -158,7 +205,11 @@ export function CustomerOverview({
         </h2>
         {activities.length ? (
           activities.slice(0, 5).map((a) => (
-            <button key={a.id} type="button" onClick={openTimeline}>
+            <Link
+              key={a.id}
+              className="fd-recent-activity"
+              to={"/activities/" + encodeURIComponent(a.id) + "/show"}
+            >
               <UsersRound />
               <span>
                 <b>{a.subject || t("เข้าพบลูกค้า", "Visit")}</b>
@@ -167,7 +218,7 @@ export function CustomerOverview({
               <time>
                 {dateText(a.logged_at ?? a.start_at ?? a.created_at, t, true)}
               </time>
-            </button>
+            </Link>
           ))
         ) : (
           <p className="fd-note">

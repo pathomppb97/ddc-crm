@@ -1,4 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
+import { SalesLink } from "@/ddc/desktop/SalesLink";
+import { useText } from "@/ddc/features/fulfillment/presentation";
 import { Archive, ArchiveRestore } from "lucide-react";
 import {
   InfiniteListBase,
@@ -38,6 +40,21 @@ import {
   isISODateString,
 } from "./dealUtils";
 
+export function DealPreview() {
+  const t = useText();
+  return (
+    <ShowBase
+      resource="deals"
+      redirectOnError={false}
+      error={
+        <p role="alert">{t("โหลดข้อมูลดีลไม่สำเร็จ", "Unable to load deal")}</p>
+      }
+    >
+      <DealShowContent embedded />
+    </ShowBase>
+  );
+}
+
 export const DealShow = ({ open, id }: { open: boolean; id?: string }) => {
   const redirect = useRedirect();
   const handleClose = () => {
@@ -57,7 +74,8 @@ export const DealShow = ({ open, id }: { open: boolean; id?: string }) => {
   );
 };
 
-const DealShowContent = () => {
+const DealShowContent = ({ embedded = false }: { embedded?: boolean }) => {
+  const t = useText();
   const translate = useTranslate();
   const { dealCategories, currency: defaultCurrency } =
     useConfigurationContext();
@@ -100,7 +118,16 @@ const DealShowContent = () => {
             </div>
           </div>
 
-          <div className="flex gap-8 m-4">
+          {embedded && (
+            <div className="mx-4 flex flex-wrap gap-2">
+              <SalesLink
+                resource="companies"
+                id={record.company_id}
+                label={t("ดูลูกค้า", "View customer")}
+              />
+            </div>
+          )}
+          <div className="flex flex-wrap gap-8 m-4">
             <div className="flex flex-col mr-10">
               <span className="text-xs text-muted-foreground tracking-wide">
                 {translate("resources.deals.fields.expected_closing_date")}

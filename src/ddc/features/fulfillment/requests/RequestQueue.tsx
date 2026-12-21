@@ -13,6 +13,7 @@ type Props = {
   queue?: Queue;
   canCreate: boolean;
   selected?: RequestGroup;
+  detailOnly?: boolean;
   missing: boolean;
   updatedAt: number;
   suggested: (group: RequestGroup) => string;
@@ -63,6 +64,26 @@ export function RequestQueue(props: Props) {
         minute: "2-digit",
       })
     : "—";
+  const detail = selected && (
+    <RequestDetail
+      key={selected.key}
+      group={selected}
+      role={role}
+      queue={props.queue}
+      phone={props.phone(selected)}
+      suggested={props.suggested(selected)}
+      back={() => props.select(null)}
+      reload={props.reload}
+    />
+  );
+  if (props.detailOnly)
+    return (
+      <div className="rq-queue">
+        {detail ?? (
+          <p role="status">{t("ไม่พบคำขอนี้", "Request not found")}</p>
+        )}
+      </div>
+    );
   return (
     <div className="rq-queue" data-has-detail={selected ? "true" : "false"}>
       <header className="rq-queue-head">
@@ -128,17 +149,7 @@ export function RequestQueue(props: Props) {
           />
         </div>
         <div className="rq-split-detail">
-          {selected ? (
-            <RequestDetail
-              group={selected}
-              role={role}
-              queue={props.queue}
-              phone={props.phone(selected)}
-              suggested={props.suggested(selected)}
-              back={() => props.select(null)}
-              reload={props.reload}
-            />
-          ) : (
+          {detail ?? (
             <div className="rq-empty">
               <Inbox aria-hidden="true" className="size-8" />
               <p>

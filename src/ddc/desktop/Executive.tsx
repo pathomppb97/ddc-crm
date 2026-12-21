@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CanAccess } from "ra-core";
 import { Link, useLocation, useSearchParams } from "react-router";
 import {
@@ -71,18 +72,22 @@ const colors = [
   "#6352a0",
 ];
 
+function groupKey(row: TrendDocument, by: "customerName" | "partNumber") {
+  return (
+    (by === "customerName"
+      ? row.linkedCompanyId || row.customerCode
+      : row.partNumber) ||
+    row[by] ||
+    "—"
+  );
+}
 function ranked(rows: TrendDocument[], by: "customerName" | "partNumber") {
   const groups = new Map<
     string,
     { name: string; total: number; units: Map<string, number> }
   >();
   for (const row of rows) {
-    const key =
-      (by === "customerName"
-        ? row.linkedCompanyId || row.customerCode
-        : row.partNumber) ||
-      row[by] ||
-      "—";
+    const key = groupKey(row, by);
     const item = groups.get(key) ?? {
       name: row[by] || key,
       total: 0,
@@ -322,6 +327,11 @@ export function Executive({
   ]
     .filter(Number.isFinite)
     .sort((a, b) => b - a);
+  const [ranking, setRanking] = useState<{
+    by: "partNumber" | "customerName";
+    key: string;
+    name: string;
+  }>();
   const totals = model?.totals;
   const billed = totals?.netInvoicedExVat;
   const billedRows = (totals?.rows ?? []).filter(
@@ -329,6 +339,9 @@ export function Executive({
   );
   const buyers = ranked(billedRows, "customerName"),
     parts = ranked(billedRows, "partNumber");
+  const documents = ranking
+    ? billedRows.filter((row) => groupKey(row, ranking.by) === ranking.key)
+    : [];
   const metric = (key: string) => report?.metrics.find((m) => m.key === key);
   const promised = metric("ordersPromised");
   const missing =
@@ -553,7 +566,15 @@ export function Executive({
               <div key={item.key}>
                 <b>{i + 1}</b>
                 <span>
-                  {item.name}
+                  <button
+                    type="button"
+                    className="ex-detail-link"
+                    aria-haspopup="dialog"
+                    onClick={() => setRanking({ ...item, by: "customerName" })}
+                  >
+                    {item.name}
+                    <ChevronRight />
+                  </button>
                   <meter
                     min={0}
                     max={Math.max(buyers[0].total, 1)}
@@ -589,7 +610,17 @@ export function Executive({
               {parts.map((p, i) => (
                 <tr key={p.key}>
                   <td>{i + 1}</td>
-                  <td>{p.name}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="ex-detail-link"
+                      aria-haspopup="dialog"
+                      onClick={() => setRanking({ ...p, by: "partNumber" })}
+                    >
+                      {p.name}
+                      <ChevronRight />
+                    </button>
+                  </td>
                   <td>
                     <strong>{money(p.total)}</strong>
                   </td>
@@ -652,6 +683,69 @@ export function Executive({
             ),
           )}
         </section>
+      )}
+      {ranking && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setRanking(undefined);
+          }}
+        >
+          <DialogContent
+            className="max-h-[88dvh] overflow-y-auto sm:max-w-5xl"
+            aria-describedby={undefined}
+          >
+            <DialogTitle>{ranking.name}</DialogTitle>
+            <p className="text-sm">
+              {from} – {to} · {t("ยอดสุทธิก่อน VAT", "Net before VAT")}{" "}
+              <strong>
+                {money(
+                  documents.reduce(
+                    (v, x) => v + Math.round(x.valueExVat * 100),
+                    0,
+                  ) / 100,
+                )}
+              </strong>
+            </p>
+            <table className="ag-sheet ex-evidence">
+              <thead>
+                <tr>
+                  <th>{t("วันที่", "Date")}</th>
+                  <th>{t("เอกสาร", "Document")}</th>
+                  <th>SO</th>
+                  <th>
+                    {ranking.by === "customerName"
+                      ? t("สินค้า", "Item")
+                      : t("ลูกค้า", "Customer")}
+                  </th>
+                  <th>{t("จำนวน", "Qty")}</th>
+                  <th>{t("ยอดสุทธิ", "Net")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {documents
+                  .slice()
+                  .sort((a, b) => b.date.localeCompare(a.date))
+                  .map((row) => (
+                    <tr key={row.id}>
+                      <td>{row.date}</td>
+                      <td>{row.documentNo}</td>
+                      <td>{row.orderNo || "—"}</td>
+                      <td>
+                        {ranking.by === "customerName"
+                          ? row.partNumber + " · " + row.itemName
+                          : row.customerName}
+                      </td>
+                      <td>
+                        {row.quantity} {row.unit}
+                      </td>
+                      <td>{money(row.valueExVat)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

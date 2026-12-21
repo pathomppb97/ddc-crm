@@ -1,3 +1,4 @@
+import { SalesLink } from "./SalesLink";
 import { useCanAccess, useRecordContext } from "ra-core";
 import {
   Building2,
@@ -144,6 +145,18 @@ export function SalesDeal({ deal }: { deal: Deal }) {
         <Calendar aria-hidden />
         {t("คาดปิด", "Est. close")} {dateText(deal.expected_closing_date, t)}
       </div>
+      <footer className="flex flex-wrap gap-1.5">
+        <SalesLink
+          resource="deals"
+          id={deal.id}
+          label={t("ดูดีล", "View deal")}
+        />
+        <SalesLink
+          resource="companies"
+          id={deal.company_id}
+          label={t("ลูกค้า", "Customer")}
+        />
+      </footer>
     </div>
   );
 }

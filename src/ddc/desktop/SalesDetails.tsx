@@ -1,3 +1,4 @@
+import { SalesLink } from "./SalesLink";
 import { useState, type ReactNode } from "react";
 import {
   CanAccess,
@@ -227,12 +228,32 @@ export function SalesCase() {
                         ) : (
                           item.description || "—"
                         )}
+                        <span className="text-sm">
+                          <SalesLink
+                            inline
+                            resource="service_case_products"
+                            id={item.id}
+                            label={t("รายละเอียดล็อต", "Lot details")}
+                          />
+                        </span>
                       </span>
                     ))
                   : "—"}
             </strong>
           </section>
         </div>
+      </div>
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        <SalesLink
+          resource="companies"
+          id={row?.company_id}
+          label={t("ดูลูกค้า", "View customer")}
+        />
+        <SalesLink
+          resource="contacts"
+          id={row?.contact_id}
+          label={t("ดูผู้ติดต่อ", "View contact")}
+        />
       </div>
       <div className="sales-claim-details">
         <section className="ag-card">
@@ -278,21 +299,21 @@ export function SalesCase() {
               return (
                 <div key={doc.id}>
                   {local && <img alt={doc.title || ""} src={url} />}
-                  {linked ? (
+                  <SalesLink
+                    inline
+                    resource="document_references"
+                    id={doc.id}
+                    label={
+                      doc.title ||
+                      doc.reference_no ||
+                      t("ดูเอกสาร", "View document")
+                    }
+                  />
+                  {linked && (
                     <a href={url} target="_blank" rel="noopener noreferrer">
                       <ExternalLink aria-hidden />
-                      {doc.title || doc.reference_no}
+                      {t("เปิดไฟล์ในแท็บใหม่", "Open file in new tab")}
                     </a>
-                  ) : (
-                    <Link
-                      to={
-                        "/document_references/" +
-                        encodeURIComponent(doc.id) +
-                        "/show"
-                      }
-                    >
-                      {doc.title || doc.reference_no}
-                    </Link>
                   )}
                 </div>
               );
@@ -374,7 +395,12 @@ function Timeline({ tasks }: { tasks: RaRecord[] }) {
             <tr key={task.id}>
               <td>{index + 1}</td>
               <td>
-                {task.name}
+                <SalesLink
+                  inline
+                  resource="dev_project_milestones"
+                  id={task.id}
+                  label={task.name || t("ดู Milestone", "View milestone")}
+                />
                 <small>
                   {label(
                     choice("dev_project_milestones", "status", task.status),
@@ -469,6 +495,28 @@ export function SalesProject() {
           </div>
         </section>
       </div>
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        <SalesLink
+          resource="companies"
+          id={row?.company_id}
+          label={t("ดูลูกค้า", "View customer")}
+        />
+        <SalesLink
+          resource="deals"
+          id={row?.deal_id}
+          label={t("ดูดีล", "View deal")}
+        />
+        <SalesLink
+          resource="rfqs"
+          id={row?.rfq_id}
+          label={t("ดู RFQ", "View RFQ")}
+        />
+        <SalesLink
+          resource="products"
+          id={row?.product_id}
+          label={t("ดูสินค้า", "View product")}
+        />
+      </div>
       <section className="ag-card sales-milestones">
         <Heading icon={Flag}>
           {t("ผลสำเร็จตามเป้าหมาย (Milestone)", "Milestones")}
@@ -486,7 +534,12 @@ export function SalesProject() {
                     <CircleDot aria-hidden />
                   ) : null}
                 </span>
-                {task.name}
+                <SalesLink
+                  inline
+                  resource="dev_project_milestones"
+                  id={task.id}
+                  label={task.name || t("ดู Milestone", "View milestone")}
+                />
                 <small>
                   {label(
                     choice("dev_project_milestones", "status", task.status),
@@ -567,7 +620,14 @@ export function SalesProject() {
               risks.map((risk, index) => (
                 <tr key={risk.id}>
                   <td>{index + 1}</td>
-                  <td>{risk.description}</td>
+                  <td>
+                    <SalesLink
+                      inline
+                      resource="dev_project_risks"
+                      id={risk.id}
+                      label={risk.description || t("ดูความเสี่ยง", "View risk")}
+                    />
+                  </td>
                   <td>
                     <span data-level={risk.severity}>
                       {label(

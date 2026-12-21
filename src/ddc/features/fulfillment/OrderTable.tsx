@@ -1,3 +1,4 @@
+import { usePreview } from "@/ddc/desktop/preview";
 import {
   Calendar,
   CheckCircle2,
@@ -227,6 +228,7 @@ function DesktopTable({
 }: Parameters<typeof OrderTable>[0]) {
   const t = useText();
   const navigate = useNavigate();
+  const preview = usePreview();
   return (
     <table
       className="ff-table od-table"
@@ -422,7 +424,7 @@ function DesktopTable({
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() =>
-                          navigate(
+                          (preview ?? navigate)(
                             "/fulfillment?tab=shipments&shipment=" +
                               encodeURIComponent(id),
                           )

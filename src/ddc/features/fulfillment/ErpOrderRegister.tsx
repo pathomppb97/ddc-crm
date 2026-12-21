@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { OrderPreviewLink as Link } from "./OrderPreviewLink";
+import { OrderDisclosure } from "./OrderDisclosure";
 import { fulfillmentRequest } from "./client";
 import { useText } from "./presentation";
 type Row = {
@@ -21,9 +22,15 @@ type Response = {
   lastRun?: string;
   sync?: { error?: string; accounts: number; orders: number };
 };
-export function ErpOrderRegister({ actor }: { actor: number }) {
+export function ErpOrderRegister({
+  actor,
+  so = "",
+}: {
+  actor: number;
+  so?: string;
+}) {
   const t = useText();
-  const [q, set] = useState(""),
+  const [q, set] = useState(so),
     [offset, page] = useState(0);
   const orders = useQuery({
     queryKey: ["erp-orders", actor, q, offset],
@@ -37,6 +44,10 @@ export function ErpOrderRegister({ actor }: { actor: number }) {
     retry: false,
   });
   const data = orders.data;
+  const exact =
+    so && q === so
+      ? data?.rows.find((row) => row.so.toLowerCase() === so.toLowerCase())
+      : undefined;
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4 text-sm">
       <div className="flex flex-wrap items-center gap-3">
@@ -61,6 +72,7 @@ export function ErpOrderRegister({ actor }: { actor: number }) {
         <input
           className="w-full min-w-0 rounded border bg-background p-2"
           name="q"
+          defaultValue={so}
           maxLength={100}
           placeholder={t(
             "เลข SO / ลูกค้า / เลขอ้างอิง",
@@ -93,12 +105,23 @@ export function ErpOrderRegister({ actor }: { actor: number }) {
           {!data.rows.length && (
             <p>{t("ไม่พบ SO ในทะเบียนนี้", "No matching sales orders")}</p>
           )}
-          {data.rows.map((r) => (
-            <details key={r.so} className="border-t py-3">
-              <summary className="cursor-pointer">
-                <strong>{r.so}</strong> · {r.customer} · {r.status} ·{" "}
-                {r.forecast_id ? "CRM" : r.tracking_id ? "D365 + CRM" : "D365"}
-              </summary>
+          {(exact ? [exact] : data.rows).map((r) => (
+            <OrderDisclosure
+              key={r.so}
+              className="border-t py-3"
+              source="D365 Production"
+              inline={!!exact}
+              label={
+                <>
+                  <strong>{r.so}</strong> · {r.customer} · {r.status} ·{" "}
+                  {r.forecast_id
+                    ? "CRM"
+                    : r.tracking_id
+                      ? "D365 + CRM"
+                      : "D365"}
+                </>
+              }
+            >
               <div className="mt-2 space-y-2">
                 <p>
                   Customer: {r.account} · Reference: {r.reference || "—"}
@@ -113,12 +136,22 @@ export function ErpOrderRegister({ actor }: { actor: number }) {
                 </p>
                 <div className="flex flex-wrap gap-4 text-primary underline">
                   {r.forecast_id && (
-                    <Link to={"/fulfillment?request=" + r.forecast_id}>
+                    <Link
+                      to={
+                        "/fulfillment?request=" +
+                        encodeURIComponent(r.forecast_id)
+                      }
+                    >
                       CRM Request
                     </Link>
                   )}
                   {r.tracking_id && (
-                    <Link to={"/fulfillment?order=" + r.tracking_id}>
+                    <Link
+                      to={
+                        "/fulfillment?order=" +
+                        encodeURIComponent(r.tracking_id)
+                      }
+                    >
                       {t("ติดตามการส่ง", "Delivery")}
                     </Link>
                   )}
@@ -131,9 +164,9 @@ export function ErpOrderRegister({ actor }: { actor: number }) {
                   </a>
                 </div>
               </div>
-            </details>
+            </OrderDisclosure>
           ))}
-          {(offset > 0 || data.more) && (
+          {!exact && (offset > 0 || data.more) && (
             <div className="flex gap-3">
               <button
                 className="ff-outline"

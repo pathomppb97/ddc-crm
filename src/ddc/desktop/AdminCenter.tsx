@@ -136,6 +136,23 @@ export function AdminCenter({ actor }: { actor: number | string }) {
     <div className="ag-layout ag-admin">
       <header className="ag-head">
         <h1 className="ag-title">{t("ศูนย์ผู้ดูแลระบบ", "Admin center")}</h1>
+        <Link className="ag-alt" to="/permissions">
+          <ShieldCheck />
+          {t("ตรวจสิทธิ์ตามบทบาท", "Review role permissions")}
+        </Link>
+        <button
+          type="button"
+          className="ag-primary"
+          disabled={audit.isFetching}
+          onClick={() => {
+            void audit.refetch();
+            if (erp) void health.refetch();
+            if (orders) void register.refetch();
+          }}
+        >
+          <RefreshCcw />
+          {t("รีเฟรชสถานะและประวัติ", "Refresh status and history")}
+        </button>
       </header>
       <div className="ag-admin-row">
         <section className="ag-card">

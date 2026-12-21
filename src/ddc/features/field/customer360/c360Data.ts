@@ -1,5 +1,7 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { ERP_READ_ENABLED } from "../../../featureFlags";
+import { erpRequest, ErpRequestError } from "../../erpReadClient";
+import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
 import { useGetIdentity, useGetList } from "ra-core";
 import type { Plan } from "../../../domain/fulfillment";
 import { fulfillmentRequest } from "../../fulfillment/client";
@@ -47,23 +49,77 @@ export function useCompanyRequests(
   };
 }
 
-/** D365 sales orders mirrored for this customer's account (first page). */
+type Page = {
+  rows: ErpOrder[];
+  more: boolean;
+  readAt?: string;
+  lastRun?: string;
+  sync?: { since?: string };
+};
 export function useCompanyErpOrders(
   account: string | null | undefined,
   enabled: boolean,
 ) {
   const { identity } = useGetIdentity();
   const q = (account ?? "").trim();
-  return useQuery({
-    queryKey: ["erp-orders", identity?.id, q, 0],
-    queryFn: ({ signal }) =>
-      fulfillmentRequest<{ rows: ErpOrder[]; more: boolean }>(
-        "/erp-orders?" + new URLSearchParams({ q, offset: "0" }),
+  const active = enabled && !!q && identity != null;
+  const live = useInfiniteQuery({
+    queryKey: ["customer-orders", identity?.id, q],
+    initialPageParam: 0,
+    queryFn: ({ signal, pageParam }) =>
+      erpRequest<Page>(
+        `bridge?${new URLSearchParams({ domain: "customer-orders", ref: q, offset: String(pageParam) })}`,
         { signal },
       ),
-    enabled: enabled && q !== "" && identity != null,
+    getNextPageParam: (last, _, offset) =>
+      last.more ? offset + last.rows.length : undefined,
+    enabled: active && ERP_READ_ENABLED,
+    staleTime: 60_000,
+    gcTime: 0,
     retry: false,
+    refetchOnWindowFocus: false,
+    meta: { persist: false },
   });
+  const fallback = !ERP_READ_ENABLED || (live.isError && !live.data);
+  const recent = useInfiniteQuery({
+    queryKey: ["customer-orders-recent", identity?.id, q],
+    initialPageParam: 0,
+    queryFn: ({ signal, pageParam }) =>
+      fulfillmentRequest<Page>(
+        "/erp-orders?" + new URLSearchParams({ q, offset: String(pageParam) }),
+        { signal },
+      ),
+    getNextPageParam: (last, _, offset) =>
+      last.more ? offset + last.rows.length : undefined,
+    enabled: active && fallback,
+    staleTime: 60_000,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    meta: { persist: false },
+  });
+  const source = fallback ? recent : live;
+  const pages = source.data?.pages;
+  const rows = [
+    ...new Map(
+      pages?.flatMap((page) => page.rows).map((row) => [row.so, row]),
+    ).values(),
+  ];
+  return {
+    rows,
+    fallback,
+    denied: live.error instanceof ErpRequestError && live.error.status === 403,
+    page: pages?.[0],
+    isPending: source.isPending,
+    error: source.isError,
+    more: source.hasNextPage,
+    busy: live.isFetching || recent.isFetching,
+    next: () => void source.fetchNextPage(),
+    refresh: () => {
+      if (ERP_READ_ENABLED) void live.refetch();
+      if (fallback) void recent.refetch();
+    },
+  };
 }
 
 export type Row = Record<string, any> & { id: string | number };

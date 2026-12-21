@@ -4,6 +4,7 @@ import {
   useResourceContext,
   useTranslate,
 } from "ra-core";
+import { usePreview } from "../desktop/preview";
 import { DataTable } from "@/components/admin/data-table";
 import { ReferenceManyField } from "@/components/admin/reference-many-field";
 import { TextField } from "@/components/admin/text-field";
@@ -19,6 +20,7 @@ import { DesignBlock, designRows, usePageDesign } from "../pages/pageDesign";
 
 const ChildTable = ({ child }: { child: ChildDef }) => {
   const label = useLabel();
+  const preview = usePreview();
   const translate = useTranslate();
   const childDef = getResourceDef(child.resource);
   const { canAccess, isPending } = useCanAccess({
@@ -61,7 +63,13 @@ const ChildTable = ({ child }: { child: ChildDef }) => {
       >
         <DataTable
           rowClick={
-            childDef?.childOnly ? (childDef.readOnly ? false : "edit") : "show"
+            preview && childDef
+              ? "show"
+              : childDef?.childOnly
+                ? childDef.readOnly
+                  ? false
+                  : "edit"
+                : "show"
           }
           bulkActionButtons={false}
         >

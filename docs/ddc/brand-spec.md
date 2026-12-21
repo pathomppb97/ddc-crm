@@ -30,6 +30,35 @@ Select a dashboard figure, a work item, a customer or a product to inspect its d
 | Reports | `#/reports` | Review sales and product data. Tabs for `?tab=orders`, `?tab=forecast`, `?tab=field` and `?tab=sources` each mount only their selected content, subject to access. |
 | Follow-ups | `#/action_items` | Check owner, due date, status and task details. Return to the filtered results or choose Edit task and status when permitted. |
 
+### Desktop action review, 21 December 2026
+
+Use a regular click to view records. The dialog retains the parent page and supports a deliberate full-page link. The same rule applies to record results from the keyboard search, full data tables and supported CRM references. The sidebar selects a workspace. A dedicated create, edit, import or submission action can start a separate workflow. Outside services such as Maps and controlled files retain their external links. Available actions depend on access, the record state and the presence of linked data.
+
+| Desktop screen | Actions and checks |
+| --- | --- |
+| 01 | Open KPI lists, billing periods, product demand or follow-ups. Change dates, export or log a visit. |
+| 02 | Inspect due work, today's visits, pending trials, full work queue and guide. Create an activity. |
+| 03 | View Customer 360, open the map with a province or start a visit for that customer. |
+| 04 | Use metric shortcuts, purchases, D365 lines, billing documents, visits, fleet and linked requirements. |
+| 05 | Inspect customers and parts without leaving a visit draft. Review the summary before saving. |
+| 06 | Inspect sample records, review results and filter related samples by customer. |
+| 07 | Open specifications or the product register. Start visits and SO requests where permitted. |
+| 08 | Check applications, models, product hierarchy and document metadata independently. |
+| 09 | Inspect or edit an order in place. Keep the register filters. |
+| 10 | Inspect linked customer, quote and shipment. Use stage-specific stock, date, dispatch and receipt actions. |
+| 11 | Open a deal, inspect the customer, edit or archive when allowed. |
+| 12 | Inspect selected parties and products without submitting the draft. Add lines and save. |
+| 13 | Select a model, inspect its record or review linked fitment data. |
+| 14 | Inspect an order from a procurement row. Review shortages and edit PR or PO data. |
+| 15 | Inspect orders and customers. Copy the shipment reference or record a receipt. |
+| 16 | Open event details, monthly view, list or timeline. Select a free slot to create an appointment. |
+| 17 | Inspect documents behind customer and product rankings. Switch between monthly and quarterly analysis. |
+| 18 | Filter and clear map results. Open a customer or log a visit. |
+| 19 | Inspect the customer, contact, affected lots, documents and related order. |
+| 20 | Inspect milestones, risks, customer, deal, RFQ and product records. |
+| 21 | Review accounts, audit records, roles, master data and ERP status. Refresh status and recent activity. |
+| 22 | Open password assistance in a dialog, switch language, toggle password visibility or remember the employee ID. |
+
 The login illustration and sidebar landscape are cropped from the supplied DDC mockups. Province shapes in `src/ddc/desktop/provinces.json` use [GeoThai, from OCHA COD-AB and the Royal Thai Survey Department](https://github.com/GeoThai/boundaries). Boundaries are simplified, projected and converted to compact paths for display. See [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) for the source geometry and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for GeoThai names and codes. No customer addresses are sent to a map service.
 
 ## Audit and decisions

@@ -468,3 +468,24 @@
     }
   }
 }
+
+.ex-detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  color: var(--color-brand);
+  font-weight: 600;
+  text-align: left;
+}
+.ex-detail-link svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.ex-detail-link:hover {
+  text-decoration: underline;
+}
+.ex-evidence td {
+  white-space: normal;
+}

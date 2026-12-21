@@ -1,11 +1,7 @@
-import { Receipt } from "lucide-react";
-import { EmptyState, ErrorState } from "../../../ui/StateViews";
-import { formatThaiDate } from "../../../ui/thaiDate";
-import { useDdcLocale } from "../../../ui/labels";
+import { CustomerOrders, BillingDocuments } from "./CustomerOrders";
 import { useText } from "../../fulfillment/presentation";
-import { ReportIssueButton } from "../../serviceCases/ServiceCaseSo";
-import { useCompanyErpOrders, useCompanyRows } from "./c360Data";
-import { purchaseHistory } from "./c360Model";
+import { useCompanyRows } from "./c360Data";
+
 import { SourceLabel } from "./ExcelTabs";
 
 const clean = (v: unknown) =>
@@ -20,44 +16,12 @@ export function PurchasesTab({
   account?: string | null;
 }) {
   const t = useText();
-  const locale = useDdcLocale();
-  const erp = useCompanyErpOrders(account, true);
   const excel = useCompanyRows("customer_purchase_history", companyId);
-  const history = purchaseHistory(erp.data?.rows ?? [], account, excel);
   return (
     <div className="space-y-3">
-      <h3 className="c360-section">
-        {t("ใบสั่งขายจริงจาก D365", "Actual D365 sales orders")} (
-        {history.d365Count})
-      </h3>
-      {!account ? (
-        <p className="text-sm text-muted-foreground">
-          {t("ยังไม่ได้ผูกรหัสลูกค้า D365", "No D365 customer account linked")}
-        </p>
-      ) : erp.isError ? (
-        <ErrorState onRetry={() => void erp.refetch()} />
-      ) : history.d365.length === 0 ? (
-        <EmptyState
-          icon={Receipt}
-          title={t("ยังไม่มีใบสั่งขายใน D365", "No D365 sales orders")}
-        />
-      ) : (
-        <ul className="space-y-2">
-          {history.d365.map((o) => (
-            <li
-              key={o.so}
-              className="c360-card flex min-h-11 flex-wrap items-center justify-between gap-2 p-3 text-sm"
-            >
-              <span>
-                <strong>{o.so}</strong> · {o.status} ·{" "}
-                {formatThaiDate(o.created_at, locale)}
-              </span>
-              <ReportIssueButton so={o.so} companyId={companyId} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {history.excel.length > 0 && (
+      <CustomerOrders account={account} companyId={companyId} />
+      <BillingDocuments companyId={companyId} />
+      {excel.length > 0 && (
         <section
           aria-label={t("ข้อมูลอ้างอิงจาก Excel", "Excel reference data")}
           className="c360-excel space-y-2 p-4 text-sm"
@@ -75,7 +39,7 @@ export function PurchasesTab({
             )}
           </p>
           <ul className="space-y-1.5">
-            {history.excel.map((r) => (
+            {excel.map((r) => (
               <li key={String(r.id)}>
                 {t("ฤดู", "Season")} {clean(r.season)} ·{" "}
                 {clean(r.specification_raw)} · {clean(r.quantity_raw)}{" "}

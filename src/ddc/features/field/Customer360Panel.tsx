@@ -1,6 +1,7 @@
 import { QuickContact, ReviewEvidence } from "../QuickContact";
 import { useDesktop } from "../../desktop/useDesktop";
 import { CustomerMetrics, CustomerOverview } from "../../desktop/FieldCustomer";
+import { FieldDetails } from "../../desktop/FieldLinks";
 import { remoteWorkspaceEnabled } from "../../providers/remoteWorkspace";
 import { canCreateSoRequest } from "../../layout/navAccess";
 import { useMemo, useState } from "react";
@@ -74,6 +75,17 @@ export const Customer360Panel = () => {
   const { canAccess: canReadVisits } = useCanAccess({
     resource: "activities",
     action: "list",
+  });
+  const { canAccess: canAddContact } = useCanAccess({
+    resource: "contacts",
+    action: "create",
+    enabled: desktop,
+  });
+  const { canAccess: canAssignGroup } = useCanAccess({
+    resource: "companies",
+    action: "update",
+    record: record ?? undefined,
+    enabled: desktop && !!record,
   });
   const notify = useNotify();
   const refresh = useRefresh();
@@ -223,6 +235,7 @@ export const Customer360Panel = () => {
     "fleet",
     "requirements",
     "samples",
+    "purchases",
     "requests",
   ];
   const tabs = desktop
@@ -356,6 +369,11 @@ export const Customer360Panel = () => {
         metrics={
           desktop ? (
             <CustomerMetrics
+              onPurchases={
+                canReadOrders ? () => selectTab("purchases") : undefined
+              }
+              onFleet={() => selectTab("fleet")}
+              onSamples={() => selectTab("samples")}
               companyId={record.id}
               fleet={
                 latestCap?.total_vehicles ??
@@ -385,7 +403,7 @@ export const Customer360Panel = () => {
         canReadOrders={canReadOrders}
       >
         {/* 1-tap group assignment for legacy records without explicit group */}
-        {record.customer_group_id == null && (
+        {record.customer_group_id == null && (!desktop || canAssignGroup) && (
           <div className="rounded-xl border border-dashed bg-muted/20 p-2.5">
             <p className="mb-1.5 text-xs text-muted-foreground">
               {locale === "th"
@@ -452,6 +470,7 @@ export const Customer360Panel = () => {
                   companyId={record.id}
                   activities={canReadVisits ? sortedActivities : []}
                   requirements={excelReqs}
+                  catalog={products}
                   openTimeline={() => selectTab("timeline")}
                 />
               </TabsContent>
@@ -501,7 +520,9 @@ export const Customer360Panel = () => {
                   <div className="min-w-0 flex-1 basis-48">
                     <strong>
                       {locale === "th" ? "ตัวอย่างนำเข้า" : "Imported sample"} #
-                      {sample.id}
+                      <FieldDetails resource="customer_samples" id={sample.id}>
+                        {sample.id}
+                      </FieldDetails>
                     </strong>
                     <p className="break-words">
                       {[
@@ -569,8 +590,21 @@ export const Customer360Panel = () => {
                               : "DDC Sales"}
                           </span>
                         </div>
-                        <div className="text-sm font-semibold">
+                        <div
+                          className={
+                            desktop
+                              ? "flex flex-wrap items-center justify-between gap-2 text-sm font-semibold"
+                              : "text-sm font-semibold"
+                          }
+                        >
                           {act.subject}
+                          {desktop && canReadVisits && (
+                            <FieldDetails
+                              id={act.id}
+                              resource="activities"
+                              context={act.subject}
+                            />
+                          )}
                         </div>
                         {act.outcome && (
                           <p className="text-sm">{act.outcome}</p>
@@ -593,9 +627,14 @@ export const Customer360Panel = () => {
                                   className="inline-flex items-center gap-1 rounded border bg-muted/40 px-2 py-0.5 text-xs"
                                 >
                                   <Package className="size-3 text-primary" />
-                                  {prod
-                                    ? `${prod.part_number} · ${prod.name}`
-                                    : line.custom_part_name || line.notes}
+                                  {prod ? (
+                                    <FieldDetails
+                                      resource="products"
+                                      id={prod.id}
+                                    >{`${prod.part_number} · ${prod.name}`}</FieldDetails>
+                                  ) : (
+                                    line.custom_part_name || line.notes
+                                  )}
                                   {line.quantity != null && (
                                     <strong className="text-primary">
                                       ×{" "}
@@ -643,19 +682,21 @@ export const Customer360Panel = () => {
 
             {/* TAB 2: CONTACTS + INLINE ADD */}
             <TabsContent value="contacts" className="mt-3 space-y-2.5">
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setAddingContact((v) => !v)}
-                >
-                  <UserPlus className="size-4" />
-                  {locale === "th" ? "เพิ่มผู้ติดต่อใหม่" : "Add contact"}
-                </Button>
-              </div>
+              {(!desktop || canAddContact) && (
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAddingContact((v) => !v)}
+                  >
+                    <UserPlus className="size-4" />
+                    {locale === "th" ? "เพิ่มผู้ติดต่อใหม่" : "Add contact"}
+                  </Button>
+                </div>
+              )}
 
-              {addingContact && (
+              {addingContact && (!desktop || canAddContact) && (
                 <div className="space-y-2 rounded-xl border bg-muted/20 p-3">
                   <div className="grid gap-2 sm:grid-cols-2">
                     <label className="field-labelled">

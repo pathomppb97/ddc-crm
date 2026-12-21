@@ -32,6 +32,7 @@ import { canCreateSoRequest, soRequestLink } from "../../layout/navAccess";
 import { useFulfillmentAccess } from "../../providers/useFulfillmentAccess";
 import "./field-workspace.css";
 import { useDesktop } from "../../desktop/useDesktop";
+import { FieldDetails } from "../../desktop/FieldLinks";
 import { downloadXlsx } from "../spreadsheet";
 import "../../desktop/FieldCatalog.css";
 
@@ -455,14 +456,23 @@ export const PartCatalogPage = () => {
                     )}
                   </div>
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                    <Link
-                      to={`/products/${prod.id}/show`}
-                      className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                    >
-                      {locale === "th"
-                        ? "ดูสเปคและรายละเอียด"
-                        : "View specs & details"}
-                    </Link>
+                    {desktop ? (
+                      <FieldDetails
+                        resource="products"
+                        id={prod.id}
+                        label={th ? "ดูสเปก" : "View specs"}
+                        context={prod.part_number}
+                      />
+                    ) : (
+                      <Link
+                        to={`/products/${prod.id}/show`}
+                        className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                      >
+                        {locale === "th"
+                          ? "ดูสเปคและรายละเอียด"
+                          : "View specs & details"}
+                      </Link>
+                    )}
                     {canVisit && (
                       <Button
                         size="sm"

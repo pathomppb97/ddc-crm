@@ -19,6 +19,7 @@ type Props = {
   company: string | null;
   /** Group key of the open request detail (C5 `request`). */
   requestKey?: string | null;
+  detailOnly?: boolean;
   /** New-request form open (C5 `new=1`) with an optional prefilled item. */
   creating?: boolean;
   item?: string | null;
@@ -31,6 +32,7 @@ export function ForecastPanel({
   create,
   company,
   requestKey,
+  detailOnly,
   creating,
   item,
   navigate,
@@ -108,6 +110,7 @@ export function ForecastPanel({
   return (
     <section className="my-4">
       <RequestQueue
+        detailOnly={detailOnly}
         groups={groups}
         role={role}
         queue={queue}

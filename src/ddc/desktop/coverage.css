@@ -110,6 +110,35 @@
     flex: none;
     color: var(--color-brand);
   }
+  .ag-coverage td:last-child {
+    width: 1%;
+    padding: 4px;
+  }
+  .ag-coverage .ag-coverage-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .ag-coverage .ag-coverage-actions a {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .ag-coverage-code {
+    color: var(--muted-foreground);
+    margin-left: 28px;
+  }
+  .ag-coverage .ag-rank:is([aria-pressed="true"], :hover) {
+    background: var(--fd-pale);
+    color: var(--fd-green);
+  }
+  @media (max-width: 1440px) {
+    .ag-coverage .ag-coverage-actions {
+      flex-direction: column;
+      gap: 3px;
+    }
+    .ag-coverage .ag-coverage-actions a {
+      min-height: 31px;
+    }
+  }
   .ag-rank {
     display: grid;
     grid-template-columns: 42px 1fr auto 24% 13%;

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { OrderPreviewLink as Link } from "./OrderPreviewLink";
 import { Tabs } from "@base-ui/react/tabs";
 import { useDesktop } from "@/ddc/desktop/useDesktop";
 import { OrderExport } from "./OrderDesktop";
@@ -106,7 +106,7 @@ export function OrderDetail({
   company,
   actorId,
   onBack,
-  onEdit,
+  onEdit: startEdit,
   onExpand,
   initialTab,
   onSaved,
@@ -116,7 +116,7 @@ export function OrderDetail({
   company: string;
   actorId: number;
   onBack: () => void;
-  onEdit: (section?: OrderFocusSection) => void;
+  onEdit: (section: OrderFocusSection | undefined, tab: DetailTab) => void;
   onExpand?: (tab: DetailTab) => void;
   initialTab?: DetailTab;
   onSaved: (record: FulfillmentRecord) => void;
@@ -206,6 +206,7 @@ export function OrderDetail({
         ? "delivery"
         : "stock");
   const [activeTab, setActiveTab] = useState<DetailTab>(defaultTab);
+  const onEdit = (section?: OrderFocusSection) => startEdit(section, activeTab);
   const pendingReceipt = summary.lines.some((line) => line.inTransitQty > 0);
   const canDispatch =
     !onHold && summary.lines.some((line) => line.toShipQty > 0);

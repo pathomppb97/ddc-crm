@@ -11,6 +11,56 @@ const fields = [
   "OrderCreationDateTime",
   "RequestedReceiptDate",
 ];
+// The register synchronizes recent orders. Customer history reads older headers
+// on demand without persisting them or expanding the scheduled sync window.
+export async function readCustomerOrderPage(
+  token: string,
+  signal: AbortSignal,
+  account: string,
+  offset: number,
+) {
+  if (
+    !validRef(account) ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    offset > 1000000
+  )
+    throw Error("Invalid order history scope");
+  const headers = await odataGet(token, signal, {
+    set: "SalesOrderHeadersV2",
+    filter:
+      "dataAreaId eq 'ddc' and OrderingCustomerAccountNumber eq '" +
+      account +
+      "'",
+    fields,
+    order: ["OrderCreationDateTime desc", "SalesOrderNumber"],
+    top: 51,
+    skip: offset,
+  });
+  const seen = new Set<string>();
+  const rows = headers.map((h) => {
+    const so = String(h.SalesOrderNumber ?? "");
+    if (
+      h.OrderingCustomerAccountNumber !== account ||
+      !validRef(so) ||
+      seen.has(so) ||
+      !h.SalesOrderStatus ||
+      !Number.isFinite(Date.parse(String(h.OrderCreationDateTime)))
+    )
+      throw Error("Unexpected ERP order");
+    seen.add(so);
+    return {
+      so,
+      account,
+      reference: String(h.CustomerRequisitionNumber ?? ""),
+      status: String(h.SalesOrderStatus),
+      created_at: String(h.OrderCreationDateTime),
+      receipt: String(h.RequestedReceiptDate ?? ""),
+    };
+  });
+  return { rows: rows.slice(0, 50), more: rows.length > 50 };
+}
+
 export function mirrorStatement(
   db: D1Database,
   h: Entity,

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { MemoryRouter } from "react-router";
+import { PreviewContext } from "@/ddc/desktop/preview";
 import { FulfillmentPage } from "./FulfillmentPage";
 import { downloadXlsx } from "../spreadsheet";
 import type { FulfillmentRecord } from "./client";
@@ -56,7 +57,11 @@ const records: FulfillmentRecord[] = Array.from({ length: 5 }, (_, index) => ({
     ],
   },
 }));
-async function mount(search = "", allowExport = false) {
+async function mount(
+  search = "",
+  allowExport = false,
+  preview: ((path: string) => void) | null = null,
+) {
   await page.viewport(1586, 992);
   const auth: AuthProvider = {
     login: async () => undefined,
@@ -73,6 +78,24 @@ async function mount(search = "", allowExport = false) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string) => {
+      if (path.includes("/erp-orders?"))
+        return Response.json({
+          rows: [
+            {
+              so: "ERP-1",
+              account: "C-1",
+              customer: "Farm 1",
+              reference: "REF-9",
+              status: "Open",
+              created_at: "2026-01-03",
+              receipt: "",
+              checked_at: "2026-01-03T00:00:00Z",
+              tracking_id: "order-0",
+              forecast_id: "request-0",
+            },
+          ],
+          more: false,
+        });
       if (path.includes("/history"))
         return Response.json({ events: [], nextBefore: null });
       return Response.json({
@@ -100,7 +123,9 @@ async function mount(search = "", allowExport = false) {
       >
         <div className="ff-shell">
           <main id="main-content" style={{ width: "calc(100vw - 254px)" }}>
-            <FulfillmentPage />
+            <PreviewContext.Provider value={preview}>
+              <FulfillmentPage />
+            </PreviewContext.Provider>
           </main>
         </div>
       </CoreAdminContext>
@@ -157,11 +182,15 @@ describe("Desktop order workspaces", () => {
     await view.getByRole("button", { name: "View details · Farm 2" }).click();
     const modal = page.getByRole("dialog");
     await expect.element(modal).toBeVisible();
+    await modal.getByRole("tab", { name: "Delivery" }).click();
     await modal.getByRole("button", { name: "Record receipt" }).click();
     await expect
       .element(modal.getByLabelText("Confirmed customer receipt"))
       .toHaveFocus();
     await modal.getByRole("button", { name: "Cancel" }).click();
+    await expect
+      .element(modal.getByText("Dispatch and receipt records"))
+      .toBeVisible();
     await modal.getByRole("button", { name: "Close", exact: true }).click();
     await expect.element(modal).not.toBeInTheDocument();
     await expect
@@ -182,6 +211,37 @@ describe("Desktop order workspaces", () => {
         .mocked(fetch)
         .mock.calls.every(([, init]) => !init?.method || init.method === "GET"),
     ).toBe(true);
+  });
+  it("opens the panel-specific order tab and links to shipment tracking from the popup", async () => {
+    const preview = vi.fn();
+    const view = await mount("?panel=delivery", false, preview);
+    await view.getByRole("button", { name: "View details · Farm 1" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("link", { name: "Track shipment" }).click();
+    expect(preview).toHaveBeenCalledWith(
+      "/fulfillment?tab=shipments&shipment=order-0",
+    );
+    await expect
+      .element(dialog.getByText("Dispatch and receipt records"))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Record receipt" }))
+      .not.toBeInTheDocument();
+  });
+  it("opens the ERP mirror in place and previews linked requests and orders", async () => {
+    const preview = vi.fn();
+    const view = await mount("?erpOrders=1", false, preview);
+    await view.getByRole("button", { name: /ERP-1.*View details/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect.element(dialog.getByText(/REF-9/)).toBeVisible();
+    await dialog.getByRole("link", { name: "CRM Request" }).click();
+    expect(preview).toHaveBeenCalledWith("/fulfillment?request=request-0");
+    await dialog.getByRole("link", { name: "Delivery" }).click();
+    expect(preview).toHaveBeenCalledWith("/fulfillment?order=order-0");
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect
+      .element(view.getByRole("button", { name: /ERP-1.*View details/ }))
+      .toBeVisible();
   });
   it("filters purchase orders and navigates to the existing requisition", async () => {
     const view = await mount("?tab=procurement", true);
@@ -206,6 +266,12 @@ describe("Desktop order workspaces", () => {
       expect.stringMatching(/\.xlsx$/),
     );
     await view.getByRole("radio").click();
+    await view.getByRole("button", { name: "Edit PR / PO" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect.element(dialog.getByLabelText("PR status")).toHaveFocus();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(view.getByRole("radio").elements()).toHaveLength(1);
     await view
       .getByRole("table")
       .getByRole("button", { name: "SO-001" })
@@ -232,6 +298,15 @@ describe("Desktop order workspaces", () => {
       .element(view.getByRole("heading", { name: /Shipment DN-1/ }))
       .toBeVisible();
     await checkDesktopLayout();
+    await view.getByRole("button", { name: "Record receipt" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect
+      .element(dialog.getByLabelText("Confirmed customer receipt"))
+      .toHaveFocus();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect
+      .element(view.getByLabelText("Select order"))
+      .toHaveValue("order-1");
     await view.getByRole("button", { name: "View order" }).click();
     await expect
       .element(view.getByText("Dispatch and receipt records"))

@@ -1,3 +1,4 @@
+import { usePreview } from "@/ddc/desktop/preview";
 import { Draggable } from "@hello-pangea/dnd";
 import { useRedirect, RecordContextProvider } from "ra-core";
 import { ReferenceField } from "@/components/admin/reference-field";
@@ -35,7 +36,17 @@ export const DealCardContent = ({
   const { dealCategories, currency } = useConfigurationContext();
   const desktop = useDesktop();
   const redirect = useRedirect();
-  const handleClick = () => {
+  const preview = usePreview();
+  const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (
+      event.defaultPrevented ||
+      (event.target instanceof Element && event.target.closest("a, button"))
+    )
+      return;
+    if (desktop && preview) {
+      preview("/deals/" + encodeURIComponent(deal.id) + "/show");
+      return;
+    }
     redirect(`/deals/${deal.id}/show`, undefined, undefined, undefined, {
       _scrollToTop: false,
     });

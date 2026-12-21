@@ -399,7 +399,7 @@ function TaskResults({
           data-no-preview
         >
           <ListFilter size={17} />
-          {t("เปิดรายการและตัวกรอง", "Open list and filters")}
+          {t("เปิดหน้าเต็มพร้อมตัวกรอง", "Open full page with filters")}
         </Link>
       </div>
       {rows.length ? (

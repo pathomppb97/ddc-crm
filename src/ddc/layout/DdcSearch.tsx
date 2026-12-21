@@ -1,3 +1,4 @@
+import { isRecordPreview, usePreview } from "../desktop/preview";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   useCanAccessResources,
@@ -47,6 +48,16 @@ export function DdcSearch({
   const label = useLabel();
   const translate = useTranslate();
   const navigate = useNavigate();
+  const preview = usePreview();
+  const inspect = (path: string) => {
+    if (
+      !preview ||
+      !(isRecordPreview(path) || path.startsWith("/fulfillment?order="))
+    )
+      return false;
+    preview(path);
+    return true;
+  };
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const provider = useDdcDataProvider();
@@ -258,7 +269,8 @@ export function DdcSearch({
             entries.length
           ) {
             e.preventDefault();
-            navigate(entries[Math.max(0, index)].to);
+            const path = entries[Math.max(0, index)].to;
+            if (!inspect(path)) navigate(path);
             close(true);
           }
         }}
@@ -286,7 +298,18 @@ export function DdcSearch({
                 to={to}
                 tabIndex={-1}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => close(true)}
+                onClick={(e) => {
+                  if (
+                    !e.ctrlKey &&
+                    !e.metaKey &&
+                    !e.altKey &&
+                    !e.shiftKey &&
+                    e.button === 0 &&
+                    inspect(to)
+                  )
+                    e.preventDefault();
+                  close(true);
+                }}
               >
                 <Icon aria-hidden="true" />
                 <span>

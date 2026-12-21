@@ -1,3 +1,6 @@
+import { usePreview } from "@/ddc/desktop/preview";
+import { OrderPreviewLink } from "./OrderPreviewLink";
+import { OrderDisclosure } from "./OrderDisclosure";
 import { useText } from "./presentation";
 import { groupTestOrders, type TraceRow } from "./testOrderGroups";
 export function TestOrderTrace({
@@ -8,6 +11,7 @@ export function TestOrderTrace({
   query: string;
 }) {
   const t = useText();
+  const preview = usePreview();
   if (!rows.length) return null;
   const date = (value: string) =>
     new Date(value).toLocaleString(t("th-TH", "en-GB"), {
@@ -31,15 +35,19 @@ export function TestOrderTrace({
         </span>
       </div>
       {groups.map(({ head: r, lines, forecast, actual }) => (
-        <details
+        <OrderDisclosure
           key={r.so + query}
+          source="D365 TEST"
+          inline={!!query && groups.length === 1}
           open={!!query}
           className="mt-2 rounded-md border border-amber-200 bg-white px-3 py-2"
+          label={
+            <>
+              <strong>{r.so}</strong> · {lines.length} {t("รายการ", "lines")} ·{" "}
+              {t("วันรับตาม ERP", "ERP receipt date")} {r.receipt} · {r.status}
+            </>
+          }
         >
-          <summary className="cursor-pointer">
-            <strong>{r.so}</strong> · {lines.length} {t("รายการ", "lines")} ·{" "}
-            {t("วันรับตาม ERP", "ERP receipt date")} {r.receipt} · {r.status}
-          </summary>
           <div className="mt-3 space-y-1 break-words border-t pt-2">
             <p>
               {r.forecastId
@@ -80,12 +88,21 @@ export function TestOrderTrace({
               {date(r.checkedAt)} (Bangkok)
             </p>
             <div className="flex flex-wrap gap-4 pt-1">
-              <a
-                className="underline"
-                href={"#/fulfillment?so=" + encodeURIComponent(r.so)}
-              >
-                {t("ลิงก์รายการใน CRM", "CRM permalink")}
-              </a>
+              {preview ? (
+                <OrderPreviewLink
+                  className="underline"
+                  to={"/fulfillment?so=" + encodeURIComponent(r.so)}
+                >
+                  {t("ลิงก์รายการใน CRM", "CRM permalink")}
+                </OrderPreviewLink>
+              ) : (
+                <a
+                  className="underline"
+                  href={"#/fulfillment?so=" + encodeURIComponent(r.so)}
+                >
+                  {t("ลิงก์รายการใน CRM", "CRM permalink")}
+                </a>
+              )}
               <a
                 className="underline"
                 href="https://ddc-test.sandbox.operations.dynamics.com/?cmp=ddc&mi=SalesTableListPage"
@@ -97,7 +114,7 @@ export function TestOrderTrace({
               </a>
             </div>
           </div>
-        </details>
+        </OrderDisclosure>
       ))}
     </section>
   );

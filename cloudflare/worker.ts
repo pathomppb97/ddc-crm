@@ -1608,6 +1608,50 @@ async function handleErpApi(
       ).first<string>("value");
       return jsonResponse(200, { health: health ? JSON.parse(health) : null });
     }
+    if (domain === "customer-orders") {
+      if (grants && (!grants.has("sales_orders") || !grants.has("customers")))
+        return jsonResponse(403, { error: "CRM read permission required" });
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      if (
+        !validRef(ref) ||
+        !Number.isSafeInteger(offset) ||
+        offset < 0 ||
+        offset > 1000000
+      )
+        return jsonResponse(400, { error: "Invalid history request" });
+      const match = await env.DB.prepare(
+        `SELECT 1 FROM crm_collections c, json_each(c.body) j WHERE c.name='companies'
+         AND json_extract(j.value,'$.custom_fields.d365_master.environment')='production'
+         AND json_extract(j.value,'$.custom_fields.d365_master.company')='ddc'
+         AND json_extract(j.value,'$.custom_fields.d365_master.customer_account')=? LIMIT 1`,
+      )
+        .bind(ref)
+        .first();
+      if (!match)
+        return jsonResponse(404, { error: "D365 account not linked" });
+      try {
+        const { readCustomerOrderPage } = await import("./salesOrderMirror.ts");
+        const signal = AbortSignal.any([
+          request.signal,
+          AbortSignal.timeout(30000),
+        ]);
+        const token = await getErpServiceToken(env, ctx);
+        const result = await readCustomerOrderPage(token, signal, ref, offset);
+        return jsonResponse(200, {
+          ...result,
+          readAt: new Date().toISOString(),
+          company: "ddc",
+          environment: "production",
+        });
+      } catch (e) {
+        return jsonResponse(e instanceof ErpMcpError ? e.status : 502, {
+          error:
+            e instanceof ErpMcpError || e instanceof ErpServiceAuthError
+              ? e.code
+              : "D365 unavailable",
+        });
+      }
+    }
     if (
       (!Object.hasOwn(sources, domain) && domain !== "chain") ||
       !validRef(ref)

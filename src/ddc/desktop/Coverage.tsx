@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { CanAccess, useGetList, type RaRecord } from "ra-core";
-import { Link, Navigate } from "react-router";
+import { CanAccess, useCanAccess, useGetList, type RaRecord } from "ra-core";
+import { Link, Navigate, useSearchParams } from "react-router";
 import {
   ChartNoAxesColumn,
   ChevronLeft,
@@ -15,6 +15,7 @@ import { useDesktop } from "./useDesktop";
 import { useText } from "../features/fulfillment/presentation";
 import { provinceName } from "./provinceNames";
 import { ProvinceMap } from "./ProvinceMap";
+import { FieldDetails } from "./FieldLinks";
 
 export function Coverage() {
   const desktop = useDesktop();
@@ -32,6 +33,11 @@ export function Coverage() {
 }
 function Territory() {
   const t = useText();
+  const { canAccess: canVisit } = useCanAccess({
+    resource: "activities",
+    action: "create",
+  });
+  const [params, setParams] = useSearchParams();
   const {
     data = [],
     isPending,
@@ -41,13 +47,18 @@ function Territory() {
     pagination: { page: 1, perPage: 100000 },
     sort: { field: "name", order: "ASC" },
   });
-  const [province, pick] = useState("");
-  const [search, setSearch] = useState("");
+  const province =
+    params.get("province") === "-" ? "-" : provinceName(params.get("province"));
+  const search = params.get("q") ?? "";
   const [page, setPage] = useState(0);
-  const choose = (s: string) => {
-    pick(s);
+  const update = (name: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setParams(next, { replace: true });
     setPage(0);
   };
+  const choose = (value: string) => update("province", value);
   const counts: Record<string, number> = {};
   for (const row of data) {
     const name = provinceName(row.province);
@@ -124,7 +135,8 @@ function Territory() {
                 <button
                   className="ag-rank"
                   key={name}
-                  onClick={() => choose(name)}
+                  aria-pressed={province === name}
+                  onClick={() => choose(province === name ? "" : name)}
                 >
                   <b>{i + 1}</b>
                   <strong>{name}</strong>
@@ -167,39 +179,90 @@ function Territory() {
                   aria-label={t("ค้นหาลูกค้า", "Search customers")}
                   value={search}
                   placeholder={t("ค้นหาชื่อลูกค้า", "Customer name")}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(0);
-                  }}
+                  onChange={(e) => update("q", e.target.value)}
                 />
+                {(search || province) && (
+                  <button
+                    type="button"
+                    className="fd-detail-action"
+                    onClick={() => {
+                      const next = new URLSearchParams(params);
+                      next.delete("province");
+                      next.delete("q");
+                      setParams(next, { replace: true });
+                      setPage(0);
+                    }}
+                  >
+                    {t("ล้างตัวกรอง", "Clear filters")}
+                  </button>
+                )}
               </div>
               <table className="ag-sheet">
                 <thead>
                   <tr>
                     <th>{t("ลูกค้า", "Customer")}</th>
                     <th>{t("จังหวัด", "Province")}</th>
-                    <th>{t("รหัสลูกค้า", "Customer ID")}</th>
+                    <th>{t("ดำเนินการ", "Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.slice(index * 5, index * 5 + 5).map((row) => (
                     <tr key={row.id}>
                       <td>
-                        <Link to={`/companies/${row.id}/show`}>
+                        <Link
+                          className="fd-detail-text"
+                          to={`/companies/${encodeURIComponent(row.id)}/show`}
+                        >
                           <Store size={18} />
                           {row.name || "#" + row.id}
                         </Link>
+                        <small className="ag-coverage-code">
+                          {row.customer_code || "—"}
+                        </small>
                       </td>
                       <td>
                         {row.province && !/^unknown$/i.test(row.province)
                           ? row.province
                           : "—"}
                       </td>
-                      <td>{row.customer_code || "—"}</td>
+                      <td>
+                        <div className="ag-coverage-actions">
+                          <FieldDetails
+                            resource="companies"
+                            id={row.id}
+                            context={row.name || "#" + row.id}
+                          />
+                          {canVisit && (
+                            <Link
+                              className="fd-detail-action"
+                              to={
+                                "/field-visit?companyId=" +
+                                encodeURIComponent(row.id)
+                              }
+                              aria-label={
+                                t("บันทึกเข้าพบ", "Log visit") +
+                                " · " +
+                                (row.name || "#" + row.id)
+                              }
+                            >
+                              <MapPin aria-hidden="true" />
+                              {t("เข้าพบ", "Log visit")}
+                            </Link>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              {!filtered.length && (
+                <p role="status" className="fd-note">
+                  {t(
+                    "ไม่พบลูกค้าในพื้นที่ตามเงื่อนไขนี้",
+                    "No customers match this selection",
+                  )}
+                </p>
+              )}
               <footer className="ag-flex">
                 <span className="mr-auto">
                   {filtered.length ? index * 5 + 1 : 0}–

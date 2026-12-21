@@ -1,5 +1,9 @@
 # DDC Agriculture CRM — Enterprise Changelog
 
+## 2026-12-21 — In-place details across the 22 desktop screens
+
+Added [per-screen actions](ddc/brand-spec.md#desktop-action-review-21-december-2026), related record previews, dialog navigation, keyboard search previews, filtered reports and password help. Customer 360 can now read [older D365 sales orders](ddc/ERP-INTEGRATION.md#customer-360-order-history) on demand, show lines and reconcile the billing history with invoice and credit documents. The rolling register sync, access grants, CRM schema and ERP writes are unchanged.
+
 ## 2026-12-21 — Desktop details and actions
 
 Separated executive summaries from tabbed reports. Added in-place detail views, a follow-up tracker, order actions, customer visit shortcuts and weekly scheduling. See [desktop interactions](ddc/brand-spec.md#reading-details-on-desktop). No migration or permission change is required.

@@ -34,6 +34,7 @@ import { remoteWorkspaceEnabled } from "../providers/remoteWorkspace";
 import type { ResourceDef } from "../resources/schema";
 import { FieldMachine } from "./FieldMachine";
 import { FieldSamples } from "./FieldSamples";
+import { provinceName } from "./provinceNames";
 import "./Field.css";
 
 export function FieldRegister({
@@ -132,6 +133,7 @@ function Companies({ tools }: { tools: ReactNode }) {
   const { data: staff = [] } = useRows("sales");
   const { data: activities = [] } = useRows("activities");
   const { data: history } = useDashboardHistory(remoteWorkspaceEnabled);
+  const selectedProvince = provinceName(filterValues.province);
   const provinces = [
     ...new Set<string>(all.map((row) => row.province).filter(Boolean)),
   ].sort((a, b) => a.localeCompare(b, locale));
@@ -228,7 +230,13 @@ function Companies({ tools }: { tools: ReactNode }) {
             <MapPin />
             Card
           </button>
-          <Link to="/coverage">
+          <Link
+            to={
+              selectedProvince
+                ? "/coverage?province=" + encodeURIComponent(selectedProvince)
+                : "/coverage"
+            }
+          >
             <MapIcon />
             Map
           </Link>

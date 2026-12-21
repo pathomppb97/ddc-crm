@@ -38,6 +38,7 @@ export function OrderProcurement({
 }) {
   const t = useText();
   const [purchaseOrders, setPurchaseOrders] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [selected, setSelected] = useState("");
   const [status, setStatus] = useState("");
   const [dates, setDates] = useState({ from: "", to: "" });
@@ -142,7 +143,7 @@ export function OrderProcurement({
         </h1>
         <OrderExport entries={filtered} />
         {eligible.length > 0 && (
-          <Dialog>
+          <Dialog open={choosing} onOpenChange={setChoosing}>
             <DialogTrigger className="ff-primary">
               <Plus aria-hidden="true" />
               {t("สร้าง PR ใหม่", "New PR")}
@@ -159,7 +160,10 @@ export function OrderProcurement({
                   type="button"
                   className="rounded-lg border p-3 text-left hover:bg-muted"
                   key={record.id}
-                  onClick={() => onEdit(record)}
+                  onClick={() => {
+                    setChoosing(false);
+                    onEdit(record);
+                  }}
                 >
                   <strong>
                     {label(record)} · {customer(record.data.companyId)}
@@ -305,7 +309,13 @@ export function OrderProcurement({
                 <tr
                   key={key}
                   data-selected={key === current.key}
-                  onClick={() => setSelected(key)}
+                  onClick={(event) => {
+                    setSelected(key);
+                    if (
+                      !(event.target as Element).closest("input, label, button")
+                    )
+                      onOpen(record.id, "procurement");
+                  }}
                 >
                   <td>
                     <label>
@@ -378,6 +388,22 @@ export function OrderProcurement({
             <FileText aria-hidden="true" />
             {t("รายละเอียดรายการที่เลือก", "Selected line")} ·{" "}
             {active.prNumber || current.line.partNumber}
+            <button
+              className="ff-outline ml-auto"
+              type="button"
+              onClick={() => onOpen(current.row.record.id, "procurement")}
+            >
+              {t("ดูรายละเอียด", "View details")}
+            </button>
+            {current.row.record.canEdit && (
+              <button
+                className="ff-primary"
+                type="button"
+                onClick={() => onEdit(current.row.record)}
+              >
+                {t("แก้ไข PR / PO", "Edit PR / PO")}
+              </button>
+            )}
           </h2>
           <div>
             <figure>

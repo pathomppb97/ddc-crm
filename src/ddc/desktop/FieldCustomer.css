@@ -220,7 +220,7 @@
   .fd-account-overview > section > h2 {
     margin-bottom: 16px;
   }
-  .fd-account-overview > section > button:not(.fd-control),
+  .fd-recent-activity,
   .fd-account-bar,
   .fd-account-need {
     display: grid;
@@ -246,14 +246,19 @@
   .fd-account-bar span[data-negative="true"] {
     background: var(--destructive);
   }
-  .fd-account-overview > section > button:not(.fd-control) {
+  .fd-account-overview .fd-recent-activity {
     width: 100%;
     text-align: left;
     cursor: pointer;
     grid-template-columns: 50px 1fr minmax(0, 25%);
   }
-  .fd-account-overview > section > button:hover {
+  .fd-recent-activity:hover {
     background: var(--fd-pale);
+  }
+  .fd-recent-activity b {
+    color: var(--fd-green);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .fd-account-overview small,
   .fd-account-overview time {
@@ -261,7 +266,7 @@
     color: var(--muted-foreground);
     font-size: 15px;
   }
-  .fd-account-overview button svg {
+  .fd-recent-activity svg {
     width: 50px;
     height: 50px;
     color: var(--fd-green);
@@ -286,4 +291,17 @@
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
   }
+}
+
+.fd-metric-link {
+  border-radius: 8px;
+  color: var(--fd-green);
+  background: var(--muted);
+  font-weight: 600;
+  margin-top: 8px;
+  padding: 5px 12px;
+  min-height: 36px;
+}
+.fd-metric-link:hover {
+  background: var(--accent);
 }

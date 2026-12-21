@@ -6,6 +6,7 @@ import {
   type Identifier,
 } from "ra-core";
 import { Link } from "react-router";
+import { usePreview } from "../desktop/preview";
 import { ExternalLink, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getResourceDef } from "../resources/registry";
@@ -26,6 +27,7 @@ export const DocumentsSection = ({
   entityType: string;
   entityId: Identifier;
 }) => {
+  const preview = usePreview();
   const translate = useTranslate();
   const label = useLabel();
   const createPath = useCreatePath();
@@ -66,7 +68,7 @@ export const DocumentsSection = ({
             <RecordContextProvider key={doc.id} value={doc}>
               <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
                 <Link
-                  to={`/document_references/${doc.id}`}
+                  to={`/document_references/${doc.id}${preview ? "/show" : ""}`}
                   className="font-medium underline-offset-2 hover:underline"
                 >
                   {doc.title}

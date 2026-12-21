@@ -47,3 +47,10 @@
 - **Live Docker / Supabase Stack**: Local Windows environment does not run Docker; SQL verification runs on PGlite (PostgreSQL WASM) with Supabase auth/storage stubs. Real `supabase db reset --local` and live GoTrue JWT/MFA/Storage tests must be executed in Staging/CI before production go-live.
 - **14 Upstream Atomic Browser Tests**: Fail offline due to external Gravatar/favicon requests (pre-existing upstream behavior).
 - **Dynamics 365 F&O Sandbox**: Unverified external system; mock connector only.
+
+
+## Desktop interactions and customer history
+
+See the [22-screen checklist](ddc/brand-spec.md#desktop-action-review-21-december-2026). Exercise record links, keyboard search, table rows, related records, authorized actions and Escape. Check the parent URL, scroll position, tab and draft values. Verify that direct links and deliberate full-page actions still work. In a separate role verify administrator restrictions. Check the smaller-screen work queue and the standalone login.
+
+Run `npm run test:unit:app -- --run src/ddc` and `node --test cloudflare/erpRoutes.node.mjs`. Use a disposable account fixture and stubbed upstream responses for the Worker route. Check missing grants, unmapped accounts, older SO dates, multi-page results and cross-account response rejection. Verify invoice and credit totals independently of header counts. Exercise unavailable D365 with the fallback label visible. Do not create production orders for testing.

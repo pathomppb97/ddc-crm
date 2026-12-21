@@ -1,3 +1,4 @@
+import { useBangkokDate } from "../features/useFollowUps";
 import { useState } from "react";
 import {
   CanAccess,
@@ -183,7 +184,7 @@ export function DailyDesk({
             (a) => kindOf(a) === "visit" && a.status !== "cancelled",
           ).length
         : undefined,
-      to: "/calendar",
+      to: "/calendar?todayVisits=1",
     },
     {
       Icon: FlaskConical,
@@ -449,6 +450,43 @@ export function DailyDesk({
   );
 }
 
+export function VisitsToday() {
+  const day = useBangkokDate();
+  const t = useText();
+  const { error, isPending, allowed, data, refetch } = useAppointments(
+    day,
+    day,
+  );
+  const visits =
+    data?.filter((a) => kindOf(a) === "visit" && a.status !== "cancelled") ??
+    [];
+  return (
+    <section className="day-desk space-y-3">
+      <div className="flex justify-between items-center">
+        <h2 className="ag-caption">
+          {t("นัดเข้าพบวันนี้", "Visits today")} · {day}
+        </h2>
+        <NewActivity />
+      </div>
+      {error || !allowed ? (
+        <button
+          disabled={!allowed}
+          className="ag-alt"
+          onClick={() => void refetch()}
+        >
+          {t("โหลดตารางไม่ได้", "Agenda unavailable")}
+        </button>
+      ) : isPending ? (
+        <p role="status">{t("กำลังอ่าน…", "Loading…")}</p>
+      ) : visits.length ? (
+        visits.map((event) => <Activity key={event.id} event={event} />)
+      ) : (
+        <p role="status">{t("ไม่มีนัดเข้าพบวันนี้", "No visits today")}</p>
+      )}
+    </section>
+  );
+}
+
 export function WeeklySchedule({ today }: { today: string }) {
   const t = useText();
   const [day, setDay] = useState(today),
@@ -569,6 +607,16 @@ export function WeeklySchedule({ today }: { today: string }) {
           >
             <Truck />
             {t("การจัดส่ง", "Shipping")}
+          </button>
+          <button
+            type="button"
+            className="week-choice"
+            data-kind="other"
+            aria-pressed={kind === "other"}
+            onClick={() => setKind(kind === "other" ? "all" : "other")}
+          >
+            <CalendarDays />
+            {t("อื่น ๆ", "Other")}
           </button>
           <label className="ml-auto">
             <input

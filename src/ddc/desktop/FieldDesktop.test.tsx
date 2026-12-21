@@ -1,6 +1,7 @@
 import {
   CoreAdminContext,
   ListBase,
+  RecordContextProvider,
   testDataProvider,
   type AuthProvider,
   type RaRecord,
@@ -18,6 +19,10 @@ import { PartCatalogPage } from "../features/field/PartCatalogPage";
 import { FieldVisitPage } from "../features/field/FieldVisitPage";
 import { visitDraftKey } from "../features/field/visitPersistence";
 import { FieldRegister } from "./FieldRegister";
+import { FieldProduct } from "./FieldProduct";
+import { CustomerOverview } from "./FieldCustomer";
+import { Coverage } from "./Coverage";
+import type { ReactNode } from "react";
 import "./agriculture.css";
 
 vi.mock("../features/spreadsheet", () => ({
@@ -61,6 +66,8 @@ const rows: Record<string, RaRecord[]> = {
   activities: [
     {
       id: 3,
+      subject: "Reviewing chains",
+      start_at: "2026-12-18T09:00:00+07:00",
       company_id: 1,
       status: "completed",
       trial_review: {
@@ -80,6 +87,8 @@ async function mount(
   def?: ResourceDef,
   allowVisit = false,
   visitCustomer?: number,
+  children?: ReactNode,
+  initialUrl = "/",
 ) {
   await page.viewport(1586, 992);
   const auth: AuthProvider = {
@@ -91,12 +100,13 @@ async function mount(
     canAccess: async ({ action, resource }) =>
       action === "export" ||
       action === "list" ||
+      action === "show" ||
       (allowVisit && resource === "activities" && action === "create"),
   };
   return render(
     <MemoryRouter
       initialEntries={[
-        visitCustomer ? "/field-visit?companyId=" + visitCustomer : "/",
+        visitCustomer ? "/field-visit?companyId=" + visitCustomer : initialUrl,
       ]}
     >
       <CoreAdminContext
@@ -119,7 +129,7 @@ async function mount(
                 </FieldRegister>
               </ListBase>
             ) : (
-              <PartCatalogPage />
+              (children ?? <PartCatalogPage />)
             )}
           </main>
         </div>
@@ -181,6 +191,12 @@ describe("Desktop field workspaces", () => {
     const view = await mount(undefined, true, 2);
     await expect.element(view.getByText("Customer selected")).toBeVisible();
     await expect
+      .element(view.getByRole("link", { name: "Customer details" }))
+      .toHaveAttribute("href", "/companies/2/show");
+    await expect
+      .element(view.getByRole("link", { name: /Specs · PART-A/ }))
+      .toHaveAttribute("href", "/products/1/show");
+    await expect
       .element(view.getByRole("complementary").getByText("West farm"))
       .toBeVisible();
     await expect
@@ -215,6 +231,19 @@ describe("Desktop field workspaces", () => {
     const view = await mount(customerSamples);
     await view.getByRole("button", { name: /Chains.*Testing/ }).click();
     await expect
+      .element(view.getByRole("link", { name: "Details · #7" }))
+      .toHaveAttribute("href", "/customer_samples/7/show");
+    await expect
+      .element(view.getByRole("link", { name: "Review activity" }))
+      .toHaveAttribute("href", "/activities/3/show");
+    await expect
+      .element(view.getByRole("link", { name: "All samples for customer" }))
+      .toHaveAttribute(
+        "href",
+        "/customer_samples?filter=" +
+          encodeURIComponent(JSON.stringify({ company_id: 1 })),
+      );
+    await expect
       .element(view.getByRole("link", { name: "Open sample record" }))
       .toHaveAttribute("href", "/customer_samples/7/show");
     await checkLayout();
@@ -223,8 +252,11 @@ describe("Desktop field workspaces", () => {
     const view = await mount(machineModels);
     await view.getByRole("button", { name: "XX-02" }).click();
     await expect
-      .element(view.getByRole("link", { name: "XX-02" }))
+      .element(view.getByRole("link", { name: "XX-02", exact: true }))
       .toHaveAttribute("href", "/machine_models/2/show");
+    await expect
+      .element(view.getByRole("link", { name: "Details · XX-01" }))
+      .toHaveAttribute("href", "/machine_models/1/show");
     await expect
       .element(view.getByRole("link", { name: "1/1 verified" }))
       .toHaveAttribute("href", "/product_machine_applications/11/show");
@@ -233,6 +265,9 @@ describe("Desktop field workspaces", () => {
   it("exports the filtered list without giving create access", async () => {
     const view = await mount();
     await view.getByRole("searchbox").fill("PART-A");
+    await expect
+      .element(view.getByRole("link", { name: "View specs · PART-A" }))
+      .toHaveAttribute("href", "/products/1/show");
     await view.getByRole("button", { name: "Export Excel" }).click();
     expect(downloadXlsx).toHaveBeenCalledWith(
       expect.any(Array),
@@ -243,6 +278,67 @@ describe("Desktop field workspaces", () => {
     await expect
       .element(view.getByRole("link", { name: "Add product" }))
       .not.toBeInTheDocument();
+    await checkLayout();
+  });
+  it("links Customer 360 to the specific requirement and visit", async () => {
+    const view = await mount(
+      undefined,
+      false,
+      undefined,
+      <CustomerOverview
+        companyId={1}
+        catalog={rows.products}
+        activities={rows.activities}
+        requirements={[{ id: 9, product_family: "Blade" }]}
+        openTimeline={vi.fn()}
+      />,
+    );
+    await expect
+      .element(view.getByRole("link", { name: "Blade" }))
+      .toHaveAttribute("href", "/customer_requirements/9/show");
+    await expect
+      .element(view.getByRole("link", { name: /Reviewing chains/ }))
+      .toHaveAttribute("href", "/activities/3/show");
+    await checkLayout();
+  });
+  it("keeps product model links separate from application evidence", async () => {
+    const view = await mount(
+      undefined,
+      true,
+      undefined,
+      <RecordContextProvider value={rows.products[0]}>
+        <FieldProduct status={null} />
+      </RecordContextProvider>,
+    );
+    await expect
+      .element(view.getByRole("link", { name: "View model · XX-02" }))
+      .toHaveAttribute("href", "/machine_models/2/show");
+    await expect
+      .element(view.getByRole("link", { name: /XX-02 · Verified/ }))
+      .toHaveAttribute("href", "/product_machine_applications/11/show");
+    await expect
+      .element(view.getByRole("link", { name: "Add to visit" }))
+      .toHaveAttribute("href", "/field-visit?productId=1");
+    await checkLayout();
+  });
+  it("filters coverage by province and links to the matching customers", async () => {
+    const view = await mount(
+      undefined,
+      true,
+      undefined,
+      <Coverage />,
+      "/coverage?province=Khon%20Kaen",
+    );
+    await expect
+      .element(view.getByRole("link", { name: "Details · Test farm" }))
+      .toHaveAttribute("href", "/companies/1/show");
+    await expect
+      .element(view.getByRole("link", { name: "Log visit · West farm" }))
+      .not.toBeInTheDocument();
+    await view.getByRole("button", { name: "Clear filters" }).click();
+    await expect
+      .element(view.getByRole("link", { name: "Log visit · West farm" }))
+      .toHaveAttribute("href", "/field-visit?companyId=2");
     await checkLayout();
   });
 });

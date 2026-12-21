@@ -147,7 +147,7 @@ function ListState({ def }: { def: ResourceDef }) {
   );
 }
 
-function GenericListBody({
+export function GenericListBody({
   def,
   ext,
 }: {

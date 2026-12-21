@@ -88,6 +88,7 @@ import { saveWorkspaceChanges } from "../../providers/workspaceTransaction";
 import { bangkokToday } from "../../domain/bangkokDay";
 import "./field-workspace.css";
 import { useDesktop } from "../../desktop/useDesktop";
+import { FieldDetails } from "../../desktop/FieldLinks";
 import "../../desktop/FieldVisit.css";
 
 interface SelectedPartLine {
@@ -1649,6 +1650,13 @@ const FieldVisitForm = ({
                         {selectedCompany.customer_code}
                       </span>
                     )}
+                    {desktop && (
+                      <FieldDetails
+                        resource="companies"
+                        id={selectedCompany.id}
+                        label={th ? "ดูข้อมูลลูกค้า" : "Customer details"}
+                      />
+                    )}
                   </div>
                   <div className="mt-1 text-base font-bold">
                     {selectedCompany.name}
@@ -2361,7 +2369,15 @@ const FieldVisitForm = ({
                     <div className="text-xs font-mono font-semibold text-muted-foreground">
                       {line.partNumber}
                     </div>
-                    <div className="text-sm font-semibold">{line.name}</div>
+                    <div className="text-sm font-semibold">
+                      {desktop && line.productId != null ? (
+                        <FieldDetails resource="products" id={line.productId}>
+                          {line.name || line.partNumber}
+                        </FieldDetails>
+                      ) : (
+                        line.name
+                      )}
+                    </div>
                     {line.quantity <= 0 && (
                       <div className="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
                         {locale === "th"
@@ -2623,6 +2639,14 @@ const FieldVisitForm = ({
                           ? prod.name_en
                           : prod.name}
                       </div>
+                      {desktop && (
+                        <FieldDetails
+                          resource="products"
+                          id={prod.id}
+                          label={th ? "ดูสเปก" : "Specs"}
+                          context={prod.part_number}
+                        />
+                      )}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1">
