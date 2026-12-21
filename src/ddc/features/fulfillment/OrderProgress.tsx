@@ -1,4 +1,13 @@
-import { Check, ClipboardList, Package, Truck } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarDays,
+  Check,
+  ClipboardList,
+  Clock3,
+  Package,
+  ShoppingCart,
+  Truck,
+} from "lucide-react";
 import type {
   FulfillmentOrder,
   summarizeFulfillment,
@@ -8,9 +17,11 @@ import { dateText, days, statusText, useText } from "./presentation";
 export function OrderProgress({
   data,
   summary,
+  desktop = false,
 }: {
   data: FulfillmentOrder;
   summary: ReturnType<typeof summarizeFulfillment>;
+  desktop?: boolean;
 }) {
   const t = useText();
   const { deliveryRequest, requirements } = data.customerOrder ?? {};
@@ -20,7 +31,10 @@ export function OrderProgress({
     null,
   );
   const delivered = summary.deliveryStatus === "delivered";
+  const hasPr =
+    desktop && !["not_required", "unassessed"].includes(data.prStatus);
   const active = delivered ? 3 : dispatched ? 2 : 1;
+  const preparingPr = hasPr && !dispatched && data.prStatus !== "received";
   const stages = [
     {
       label: t("รับออเดอร์", "Order received"),
@@ -54,17 +68,18 @@ export function OrderProgress({
       className="ff-panel ff-progress"
       aria-label={t("การส่งมอบ", "Delivery status")}
     >
-      <ol>
+      <ol className={hasPr ? "od-has-pr" : undefined}>
         {stages.map(({ label, date, icon }, i) => {
           const complete = delivered || i < active;
+          const current = i === active && !preparingPr;
           const Icon = complete ? Check : icon;
-          return (
+          const item = (
             <li
               key={i}
               data-state={
-                complete ? "complete" : i === active ? "current" : "pending"
+                complete ? "complete" : current ? "current" : "pending"
               }
-              aria-current={i === active ? "step" : undefined}
+              aria-current={current ? "step" : undefined}
             >
               <span className="ff-stage-icon">
                 <Icon aria-hidden="true" />
@@ -73,11 +88,36 @@ export function OrderProgress({
               {date && <time dateTime={date}>{dateText(date, t)}</time>}
             </li>
           );
+          if (i !== 1 || !hasPr) return item;
+          return [
+            <li
+              key="pr"
+              data-state={
+                data.prStatus === "received"
+                  ? "complete"
+                  : preparingPr
+                    ? "current"
+                    : "pending"
+              }
+              aria-current={preparingPr ? "step" : undefined}
+            >
+              <span className="ff-stage-icon">
+                {data.prStatus === "received" ? (
+                  <Check aria-hidden="true" />
+                ) : (
+                  <ShoppingCart aria-hidden="true" />
+                )}
+              </span>
+              <span>{statusText(data.prStatus, t)}</span>
+            </li>,
+            item,
+          ];
         })}
       </ol>
       <dl className={deliveryRequest ? "ff-with-request" : undefined}>
         <div>
           <dt>
+            {desktop && <Clock3 aria-hidden="true" />}
             {delivered
               ? t("ใช้เวลาส่งมอบ", "Delivery time")
               : t("ผ่านมาแล้ว", "Elapsed")}
@@ -86,12 +126,18 @@ export function OrderProgress({
         </div>
         {deliveryRequest && (
           <div className="ff-request">
-            <dt>{t("ช่วงส่งที่แจ้ง", "Requested timing")}</dt>
+            <dt>
+              {desktop && <CalendarDays aria-hidden="true" />}
+              {t("ช่วงส่งที่แจ้ง", "Requested timing")}
+            </dt>
             <dd>{deliveryRequest}</dd>
           </div>
         )}
         <div>
-          <dt>{t("กำหนดตามสัญญา", "Promised arrival")}</dt>
+          <dt>
+            {desktop && <CalendarCheck aria-hidden="true" />}
+            {t("กำหนดตามสัญญา", "Promised arrival")}
+          </dt>
           <dd
             className={
               summary.daysLate && !delivered ? "ff-overdue" : undefined
@@ -103,7 +149,10 @@ export function OrderProgress({
           </dd>
         </div>
         <div>
-          <dt>{t("คาดว่าจะถึง (ETA)", "Estimated arrival (ETA)")}</dt>
+          <dt>
+            {desktop && <Truck aria-hidden="true" />}
+            {t("คาดว่าจะถึง (ETA)", "Estimated arrival (ETA)")}
+          </dt>
           <dd>
             {data.etaDate
               ? dateText(data.etaDate, t)

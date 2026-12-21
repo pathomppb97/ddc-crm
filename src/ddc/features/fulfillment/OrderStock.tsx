@@ -1,6 +1,6 @@
 import { inventoryCode } from "./inventoryCode";
 import { useId, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Layers } from "lucide-react";
 import { lineItemUnit } from "@/ddc/domain/dashboardSalesTrend";
 import type {
   FulfillmentLine,
@@ -21,6 +21,8 @@ type Amounts = {
   shippedQty: number;
   receivedQty: number;
   toShipQty: number;
+  reservedRemainingQty: number | null;
+  shortageQty: number | null;
 };
 
 /** D365 on-hand for a line, matched by item code; null when unknown or unlinked. */
@@ -61,6 +63,14 @@ function totalsByUnit(
       shippedQty: sum((i) => summary.lines[i].shippedQty),
       receivedQty: sum((i) => summary.lines[i].receivedQty),
       toShipQty: sum((i) => summary.lines[i].toShipQty),
+      reservedRemainingQty: indices.every(
+        (i) => summary.lines[i].reservedRemainingQty !== null,
+      )
+        ? sum((i) => summary.lines[i].reservedRemainingQty!)
+        : null,
+      shortageQty: indices.every((i) => summary.lines[i].shortageQty !== null)
+        ? sum((i) => summary.lines[i].shortageQty!)
+        : null,
     };
   });
 }
@@ -82,9 +92,11 @@ function PartName({ name }: { name: string }) {
 export function OrderStock({
   record,
   summary,
+  desktop = false,
 }: {
   record: FulfillmentRecord;
   summary: Summary;
+  desktop?: boolean;
 }) {
   const t = useText();
   const id = useId();
@@ -126,6 +138,12 @@ export function OrderStock({
     ["shippedQty", t("ส่งแล้ว", "Shipped")],
     ["receivedQty", t("รับแล้ว", "Received")],
     ["toShipQty", t("รอส่ง", "To ship")],
+    ...(desktop
+      ? ([
+          ["reservedRemainingQty", t("จองรอส่ง", "Reserved")],
+          ["shortageQty", t("ขาดจัดสรร", "Shortage")],
+        ] as const)
+      : []),
   ] as const;
   function cells(amounts: Amounts) {
     return columns.map(([key, label]) => (
@@ -134,7 +152,9 @@ export function OrderStock({
         className={
           key === "toShipQty" && amounts.toShipQty > 0
             ? "ff-to-ship"
-            : undefined
+            : key === "shortageQty" && (amounts.shortageQty ?? 0) > 0
+              ? "od-short"
+              : undefined
         }
       >
         <span className="ff-line-label" aria-hidden="true">
@@ -151,7 +171,10 @@ export function OrderStock({
   return (
     <section className="ff-panel ff-stock" aria-labelledby={id}>
       <header>
-        <h2 id={id}>{t("รายการสินค้า", "Order items")}</h2>
+        <h2 id={id}>
+          {desktop && <Layers aria-hidden="true" />}
+          {t("รายการสินค้า", "Order items")}
+        </h2>
         <span>
           {mixed
             ? t("แยกยอดตามหน่วย", "Totals by unit")
@@ -208,7 +231,7 @@ export function OrderStock({
               </tr>
               {open && (
                 <tr id={controls} className="ff-breakdown">
-                  <td colSpan={7}>
+                  <td colSpan={columns.length + 2}>
                     <dl>
                       <Metric
                         label={t("หน่วย", "Unit")}

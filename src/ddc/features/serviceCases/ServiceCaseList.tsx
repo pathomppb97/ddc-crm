@@ -15,6 +15,8 @@ import { SearchInput } from "@/components/admin/search-input";
 import { TopToolbar } from "@/components/atomic-crm/layout/TopToolbar";
 import { Button } from "@/components/ui/button";
 import { getResourceDef } from "../../resources/registry";
+import { SalesRegister } from "../../desktop/SalesDetails";
+import { useDesktop } from "../../desktop/useDesktop";
 import { FieldInput } from "../../ui/FieldInput";
 import { dateText, useText } from "../fulfillment/presentation";
 import { CaseStatusBadge, OverdueBadge, PriorityText } from "./CaseBadges";
@@ -35,6 +37,7 @@ const FILTER_FIELDS = (def?.fields ?? []).filter(
 /** Complaints register with status tabs, SO link and overdue (SLA) flags. */
 export const ServiceCaseList = () => {
   const t = useText();
+  const desktop = useDesktop();
   const hint = t(
     "เลขที่เรื่อง หัวข้อ หรือเลขอ้างอิง",
     "Case no., subject or ref",
@@ -42,6 +45,7 @@ export const ServiceCaseList = () => {
   return (
     <section className="ddc-resource-list">
       <List
+        disableBreadcrumb={desktop}
         title={<CaseHeading />}
         sort={def?.sort}
         perPage={25}
@@ -60,8 +64,10 @@ export const ServiceCaseList = () => {
         ]}
         actions={<CaseActions />}
       >
-        <CaseTabs />
-        <CaseRows />
+        <SalesRegister def={def!}>
+          <CaseTabs />
+          <CaseRows />
+        </SalesRegister>
       </List>
     </section>
   );
@@ -69,7 +75,14 @@ export const ServiceCaseList = () => {
 
 function CaseHeading() {
   const t = useText();
+  const desktop = useDesktop();
   const { total, isPending } = useListContext();
+  if (desktop)
+    return (
+      <span className="ag-title">
+        {t("บริการและข้อร้องเรียน", "Service & claims")}
+      </span>
+    );
   return (
     <span className="ddc-register-title">
       {t("ข้อร้องเรียนและงานบริการ", "Complaints and service cases")}

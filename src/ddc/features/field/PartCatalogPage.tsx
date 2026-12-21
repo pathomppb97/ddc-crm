@@ -1,12 +1,25 @@
 import { useMemo, useState } from "react";
 import {
+  CanAccess,
   useCanAccess,
   useGetIdentity,
   useGetList,
+  useNotify,
   useTranslate,
 } from "ra-core";
 import { Link } from "react-router";
-import { ClipboardPlus, Package, Plus, Search } from "lucide-react";
+import {
+  Boxes,
+  ClipboardPlus,
+  FileSpreadsheet,
+  Layers,
+  LayoutGrid,
+  Package,
+  Plus,
+  Search,
+  Settings,
+  Wrench,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,10 +31,16 @@ import { ErpDemandLine, ErpDemandStatus } from "./ErpDemandLine";
 import { canCreateSoRequest, soRequestLink } from "../../layout/navAccess";
 import { useFulfillmentAccess } from "../../providers/useFulfillmentAccess";
 import "./field-workspace.css";
+import { useDesktop } from "../../desktop/useDesktop";
+import { downloadXlsx } from "../spreadsheet";
+import "../../desktop/FieldCatalog.css";
 
 const mediaPriority = { cad: 0, illustration: 1, photo: 2, missing: 3 };
 
 export const PartCatalogPage = () => {
+  const desktop = useDesktop();
+  const notify = useNotify();
+  const [exporting, setExporting] = useState(false);
   const locale = useDdcLocale();
   const translate = useTranslate();
   const [query, setQuery] = useState("");
@@ -129,11 +148,35 @@ export const PartCatalogPage = () => {
     );
   }
 
+  const exportParts = async () => {
+    if (exporting || !filtered.length) return;
+    setExporting(true);
+    try {
+      await downloadXlsx(
+        [
+          { key: "part_number", header: th ? "รหัสสินค้า" : "Part number" },
+          { key: "name", header: th ? "ชื่อสินค้า" : "Product name" },
+          { key: "material", header: th ? "วัสดุ" : "Material" },
+          { key: "current_revision", header: th ? "ฉบับแก้ไข" : "Revision" },
+          { key: "uom", header: th ? "หน่วย" : "Unit" },
+        ],
+        filtered.map(({ prod }) => prod),
+        "DDC-catalog.xlsx",
+        translate("ddc.field.part_catalog"),
+      );
+    } catch {
+      notify(th ? "ส่งออกสินค้าไม่สำเร็จ" : "Export failed", { type: "error" });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="field-workspace field-catalog">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="tabular-nums">
+          <h1 className="tabular-nums ag-title">
+            {desktop && <Boxes />}
             {translate("ddc.field.part_catalog")}
           </h1>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -143,6 +186,19 @@ export const PartCatalogPage = () => {
           </p>
           <ErpDemandStatus demand={erpDemand} th={th} />
         </div>
+        {desktop && (
+          <CanAccess resource="products" action="export">
+            <button
+              type="button"
+              className="ag-alt"
+              disabled={exporting || !filtered.length}
+              onClick={() => void exportParts()}
+            >
+              <FileSpreadsheet />
+              {exporting ? "…" : th ? "ส่งออก Excel" : "Export Excel"}
+            </button>
+          </CanAccess>
+        )}
         <Button
           size="default"
           variant="outline"
@@ -151,6 +207,14 @@ export const PartCatalogPage = () => {
         >
           {locale === "th" ? "จัดการสินค้าทั้งหมด" : "Manage products"}
         </Button>
+        {desktop && (
+          <CanAccess resource="products" action="create">
+            <Link to="/products/create" className="ag-primary">
+              <Plus />
+              {th ? "เพิ่มสินค้าใหม่" : "Add product"}
+            </Link>
+          </CanAccess>
+        )}
       </div>
 
       <section
@@ -219,7 +283,9 @@ export const PartCatalogPage = () => {
             aria-pressed={familyFilter === "all"}
             className="ddc-chip"
           >
+            {desktop && <LayoutGrid />}
             {locale === "th" ? "ทั้งหมด" : "All"}
+            {desktop && " (" + products.length + ")"}
           </button>
           {families.map((f) => (
             <button
@@ -230,7 +296,20 @@ export const PartCatalogPage = () => {
               aria-pressed={familyFilter === String(f.id)}
               className="ddc-chip"
             >
+              {desktop &&
+                (/sprocket/i.test(f.name_en) ? (
+                  <Settings />
+                ) : /blade/i.test(f.name_en) ? (
+                  <Layers />
+                ) : (
+                  <Wrench />
+                ))}
               {locale === "en" && f.name_en ? f.name_en : f.name}
+              {desktop &&
+                " (" +
+                  products.filter((p) => String(p.node_id) === String(f.id))
+                    .length +
+                  ")"}
             </button>
           ))}
           <button
@@ -240,7 +319,10 @@ export const PartCatalogPage = () => {
             aria-pressed={familyFilter === "other"}
             className="ddc-chip"
           >
+            {desktop && <Package />}
             {locale === "th" ? "Shear Plate / อื่นๆ" : "Shear Plate / Other"}
+            {desktop &&
+              " (" + products.filter((p) => p.node_id == null).length + ")"}
           </button>
         </div>
         <div className="field-results">

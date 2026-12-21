@@ -8,6 +8,8 @@ import { CompanyAvatar } from "../companies/CompanyAvatar";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import type { Deal } from "../types";
 import { formatDealCategories } from "./dealUtils";
+import { useDesktop } from "@/ddc/desktop/useDesktop";
+import { SalesDeal } from "@/ddc/desktop/SalesPipeline";
 
 export const DealCard = ({ deal, index }: { deal: Deal; index: number }) => {
   if (!deal) return null;
@@ -31,6 +33,7 @@ export const DealCardContent = ({
   deal: Deal;
 }) => {
   const { dealCategories, currency } = useConfigurationContext();
+  const desktop = useDesktop();
   const redirect = useRedirect();
   const handleClick = () => {
     redirect(`/deals/${deal.id}/show`, undefined, undefined, undefined, {
@@ -47,48 +50,52 @@ export const DealCardContent = ({
       onClick={handleClick}
     >
       <RecordContextProvider value={deal}>
-        <Card
-          className={`py-3 transition-all duration-200 ${
-            snapshot?.isDragging
-              ? "opacity-90 transform rotate-1 shadow-lg"
-              : "shadow-sm hover:shadow-md"
-          }`}
-        >
-          <CardContent className="px-3 flex flex-col">
-            <div className="flex-1 flex">
-              <p className="flex-1 text-sm font-medium mb-2">
+        {desktop && provided ? (
+          <SalesDeal deal={deal} />
+        ) : (
+          <Card
+            className={`py-3 transition-all duration-200 ${
+              snapshot?.isDragging
+                ? "opacity-90 transform rotate-1 shadow-lg"
+                : "shadow-sm hover:shadow-md"
+            }`}
+          >
+            <CardContent className="px-3 flex flex-col">
+              <div className="flex-1 flex">
+                <p className="flex-1 text-sm font-medium mb-2">
+                  <ReferenceField
+                    source="company_id"
+                    reference="companies"
+                    link={false}
+                  />
+                  {" - "}
+                  {deal.name}
+                </p>
                 <ReferenceField
                   source="company_id"
                   reference="companies"
                   link={false}
+                >
+                  <CompanyAvatar width={20} height={20} />
+                </ReferenceField>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                <NumberField
+                  source="amount"
+                  options={{
+                    notation: "compact",
+                    style: "currency",
+                    currency,
+                    currencyDisplay: "narrowSymbol",
+                    minimumSignificantDigits: 3,
+                  }}
                 />
-                {" - "}
-                {deal.name}
+                {deal.categories?.length ? ", " : ""}
+                {formatDealCategories(dealCategories, deal.categories)}
               </p>
-              <ReferenceField
-                source="company_id"
-                reference="companies"
-                link={false}
-              >
-                <CompanyAvatar width={20} height={20} />
-              </ReferenceField>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              <NumberField
-                source="amount"
-                options={{
-                  notation: "compact",
-                  style: "currency",
-                  currency,
-                  currencyDisplay: "narrowSymbol",
-                  minimumSignificantDigits: 3,
-                }}
-              />
-              {deal.categories?.length ? ", " : ""}
-              {formatDealCategories(dealCategories, deal.categories)}
-            </p>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
       </RecordContextProvider>
     </div>
   );

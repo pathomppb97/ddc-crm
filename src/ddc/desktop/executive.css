@@ -1,0 +1,368 @@
+@media (min-width: 1024px) {
+  .ff-shell #main-content .sales-dashboard:has(.ex-board) {
+    margin: 0;
+    padding: 0;
+    gap: 16px;
+  }
+  .ex-board .ex-top {
+    min-height: 62px;
+    gap: 16px;
+  }
+  #main-content .ex-board .ex-top .ag-title {
+    font-weight: 800;
+    font-size: clamp(29px, 2.55vw, 43px);
+    line-height: 1.28;
+    margin: 0 12px 0 0;
+  }
+  .ex-board .ex-top select {
+    min-width: clamp(120px, 10vw, 160px);
+  }
+  .ex-filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted-foreground);
+    padding: 8px;
+  }
+  .ex-kpis,
+  .ex-figures {
+    display: grid;
+    grid-template-columns: 2.1fr 1fr 1.04fr 1.04fr;
+    gap: 14px;
+    min-width: 0;
+  }
+  .ex-kpis > * {
+    container-type: inline-size;
+    min-width: 0;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    min-height: clamp(130px, 10.2vw, 170px);
+    padding: 12px clamp(13px, 1.45vw, 26px);
+  }
+  .ex-kpis > *:is(a, button):hover,
+  .ex-follow a:hover,
+  .ex-demand button:hover {
+    box-shadow: inset 0 0 0 2px var(--color-brand);
+    border-radius: 16px;
+  }
+  .ex-kpis > * > span {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: clamp(14px, 9.65cqw, 23px);
+    line-height: 1.26;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .ex-kpis > * > span svg {
+    flex: none;
+    background: var(--muted);
+    color: var(--color-brand);
+    padding: 5px;
+    width: 1.85em;
+    height: 1.85em;
+    border-radius: 12px;
+  }
+  .ex-kpis > .ag-card:last-child svg {
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+  .ex-kpis > .ag-hero svg {
+    color: white;
+    background: none;
+    padding: 1px;
+    width: 1.52em;
+  }
+  .ex-kpis strong {
+    font-size: clamp(36px, 4vw, 56px);
+    font-weight: 800;
+    line-height: 1.16;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.025em;
+  }
+  .ex-kpis .ag-hero strong {
+    font-size: clamp(24px, 10.48cqw, 54px);
+  }
+  .ex-kpis .ag-hero small {
+    font-size: 14px;
+    line-height: 1.1;
+    color: #e6ffea;
+    text-shadow: 0 1px 2px #002f1a;
+  }
+  .ex-figures {
+    grid-template-columns: 1.5fr 1fr;
+  }
+  .ex-figures > section {
+    min-height: clamp(295px, 22vw, 364px);
+    padding: 18px clamp(15px, 1.3vw, 22px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ex-board .ag-caption {
+    margin-block: 0;
+    font-size: clamp(20px, 1.63vw, 28px);
+    font-weight: 700;
+  }
+  .ex-plot {
+    display: flex;
+    gap: 10px;
+    flex: 1;
+    margin: 28px 0 26px;
+    min-height: 160px;
+    font-size: clamp(13px, 1vw, 17px);
+  }
+  .ex-y {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: right;
+    line-height: 0;
+    color: var(--muted-foreground);
+  }
+  .ex-bars {
+    flex: 1;
+    display: flex;
+    gap: 1.25%;
+    align-items: stretch;
+    background: linear-gradient(to bottom, var(--border) 1px, transparent 1px) 0
+      0/100% calc(100% / 7);
+    border-bottom: 1px solid var(--border);
+  }
+  .ex-bars > button {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .ex-bars > button > span {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: clamp(11px, 32cqw, 17px);
+  }
+  .ex-bars i {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    border-radius: 5px 5px 0 0;
+    background: linear-gradient(#62c478, #88d893);
+    font-style: normal;
+    white-space: nowrap;
+  }
+  .ex-bars i strong {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-weight: 700;
+    font-size: clamp(11px, 33cqw, 18px);
+    padding-bottom: 2px;
+  }
+  .ex-bars i[data-peak="true"] {
+    background: #005a34;
+  }
+  .ex-bars i[data-peak="true"] strong {
+    color: #fff;
+    background: #005a34;
+    padding: 1px 6px;
+    border-radius: 6px;
+    bottom: calc(100% + 5px);
+    z-index: 1;
+  }
+  .ex-bars:has(> button:nth-child(15)) button:nth-child(even) > span,
+  .ex-bars:has(> button:nth-child(15)) i[data-peak="false"] strong {
+    display: none;
+  }
+  .ex-ring-area {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    align-items: center;
+    gap: 7%;
+    text-align: left;
+    min-width: 0;
+  }
+  .ex-ring {
+    aspect-ratio: 1;
+    width: 100%;
+    max-width: 245px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .ex-ring > span {
+    display: flex;
+    flex-direction: column;
+    width: 66%;
+    aspect-ratio: 1;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--card);
+    font-weight: 600;
+    font-size: clamp(15px, 1.25vw, 21px);
+  }
+  .ex-ring b {
+    font-size: clamp(32px, 3vw, 52px);
+    line-height: 1.3;
+  }
+  .ex-legend {
+    max-height: 235px;
+    overflow: auto;
+  }
+  .ex-legend > span {
+    display: flex;
+    gap: 12px;
+    align-items: start;
+    padding: 17px 0;
+    font-size: clamp(14px, 1.12vw, 19px);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .ex-legend > span + span,
+  .ex-follow a + a {
+    border-top: 1px solid var(--border);
+  }
+  .ex-legend i {
+    flex: none;
+    width: 22px;
+    height: 16px;
+    margin-top: 5px;
+    border-radius: 4px;
+  }
+  .ex-legend b {
+    display: block;
+  }
+  .ex-follow,
+  .ex-products {
+    padding: 17px clamp(18px, 1.9vw, 32px);
+  }
+  .ex-follow h2,
+  .ex-products h2 {
+    margin-bottom: 12px !important;
+  }
+  .ex-follow a {
+    display: flex;
+    align-items: center;
+    gap: clamp(10px, 1.45vw, 24px);
+    font-size: clamp(17px, 1.4vw, 23px);
+    font-weight: 600;
+    padding: 8px 4px;
+    min-height: clamp(48px, 3.7vw, 62px);
+  }
+  .ex-follow a > svg:first-child {
+    width: 29px;
+    height: 29px;
+    color: var(--color-brand);
+  }
+  .ex-follow a:nth-of-type(1) > svg:first-child {
+    color: #f0513f;
+  }
+  .ex-follow a:nth-of-type(2) > svg:first-child {
+    color: #c57400;
+  }
+  .ex-follow a b {
+    margin-left: auto;
+    border-radius: 13px;
+    padding: 0 16px;
+    text-align: center;
+    min-width: 64px;
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+  .ex-detail,
+  .ex-period {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    gap: 12px;
+    color: var(--color-brand);
+    padding: 12px;
+  }
+  .ex-analysis .ex-kpis {
+    grid-template-columns: 1.85fr 1fr 0.96fr 1.15fr 0.93fr;
+  }
+  .ex-analysis .ag-card > strong {
+    font-size: clamp(17px, 14cqw, 36px);
+    overflow-wrap: anywhere;
+  }
+  .ex-analysis .ag-card > span {
+    font-size: clamp(14px, 10.8cqw, 20px);
+  }
+  .ex-buyers > div {
+    display: grid;
+    grid-template-columns: 32px 1fr auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .ex-analysis .ex-bars strong {
+    font-size: clamp(11px, 27cqw, 16px);
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+  }
+  .ex-analysis .ex-chart {
+    overflow: hidden;
+  }
+  .ex-buyers > div b {
+    color: var(--color-brand);
+    background: var(--muted);
+    border-radius: 8px;
+    padding: 4px;
+    text-align: center;
+  }
+  .ex-buyers meter {
+    display: block;
+    width: 100%;
+    height: 19px;
+  }
+  .ex-buyers meter::-webkit-meter-optimum-value {
+    background: #006836;
+  }
+  .ex-products {
+    max-height: 460px;
+    overflow: auto;
+  }
+  .ex-products th {
+    position: sticky;
+    top: 0;
+  }
+  .ex-analysis .ex-kpis .ag-hero strong {
+    font-size: 10.7cqw;
+  }
+  .ex-period {
+    padding: 2px 8px;
+    background: var(--muted);
+    border-radius: 6px;
+  }
+  @media (max-width: 1240px) {
+    .ex-kpis,
+    .ex-figures,
+    .ex-board .ex-top {
+      gap: 9px;
+    }
+    .ex-kpis > * {
+      padding-inline: 12px;
+    }
+    .ex-kpis .ag-hero strong {
+      font-size: 10.5cqw;
+    }
+    .ex-legend i {
+      width: 12px;
+      height: 12px;
+    }
+    .ex-legend > span {
+      gap: 6px;
+    }
+    .ex-board .ex-top .ag-title {
+      margin: 0;
+    }
+  }
+}

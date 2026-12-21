@@ -4,6 +4,25 @@
 
 The production surface is the existing [DDC Agriculture CRM](https://ddc-crm.ddc-booth-operations.workers.dev). A signed-out visitor receives a standalone Worker login. The authenticated React app uses the existing hash routes. This release covers that app, its administration pages, the Worker login, and the alternate React sign-in screen. The separate enterprise control center, ERP services, background jobs, database schema and permission grants are outside the visual release.
 
+## Desktop screens, 21 December 2026
+
+The 22 supplied DDC desktop mockups guide layout, hierarchy and imagery. The figures, sales stages, staff identity, permissions and status come from the current CRM. The effective desktop breakpoint is 1,024 CSS pixels. The existing smaller-screen navigation remains available below that width. The desktop navigation retains the daily queue and existing links under Back office. Search with Ctrl+K or Command+K.
+
+| Reference | How to find it in the authenticated CRM | Data and actions |
+| --- | --- | --- |
+| 01, 17 | `#/` and `#/analytics` | Filter by year or open the detailed filters. Billing uses the existing net invoice and credit history with a coverage date. Percentages on the overview bars compare months with the highest month. Live D365 panels remain below. |
+| 02, 16 | `#/work` and `#/calendar` | Open the original queue with `?full=1` on Work. The guide accepts `?step=01.01`. Month, list, timeline and the existing sales queues are available alongside the weekly schedule. |
+| 03–06 | `#/companies`, customer detail, `#/field-visit`, `#/customer_samples` | Switch to the full tables for extended filters. Retain Customer 360 tabs, the visit draft, sample history and recorded trial outcomes. |
+| 07, 08, 13 | `#/catalog`, product detail and `#/machine_models` | Respect STEP and DRAFT labels. The harvester photo is illustrative. Only recorded applications confirm fitment. |
+| 09, 10, 14, 15 | `#/fulfillment`, order detail, `?tab=procurement` and `?tab=shipments` | Use the same records and order editor. Preserve the SO request queue, ERP view and distinction between dispatch, promise and recorded receipt. The map shows the customer province. |
+| 11, 12 | `#/deals` and `#/quotations/create` | Use the configured pipeline stages. Save a quotation with lines in the revision-checked workspace. Approval remains a separate action. |
+| 18 | `#/coverage` | Select a province, search customers or inspect unmatched records. Map counts reflect the customers visible to the user. |
+| 19, 20 | Open a case in `#/service_cases` or project in `#/dev_projects` | Use recorded evidence, milestones and risks. Existing edit forms and related records remain available. |
+| 21 | `#/settings` | Super admins can access account management, audit history and the latest read-only ERP health check. |
+| 22 | Signed-out root | The Worker serves the login panel with the supplied illustration. The optional remember setting stores only the employee ID on this browser. Password help points to the CRM administrator. |
+
+The login illustration and sidebar landscape are cropped from the supplied DDC mockups. Province shapes in `src/ddc/desktop/provinces.json` use [GeoThai, from OCHA COD-AB and the Royal Thai Survey Department](https://github.com/GeoThai/boundaries). Boundaries are simplified, projected and converted to compact paths for display. See [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) for the source geometry and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for GeoThai names and codes. No customer addresses are sent to a map service.
+
 ## Audit and decisions
 
 | Observed constraint | Decision | Trade-off and check |

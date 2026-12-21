@@ -12,6 +12,17 @@ import { ErrorBoundary } from "react-error-boundary";
 import { Link, useLocation, matchPath } from "react-router";
 import type { LucideIcon } from "lucide-react";
 import {
+  ChartColumn,
+  MapPinned,
+  Clock3,
+  MapPin,
+  CalendarDays,
+  Briefcase,
+  FlaskConical,
+  Columns3,
+  Ship,
+  PanelRightOpen,
+  ShoppingCart,
   ChevronDown,
   ChevronRight,
   BriefcaseBusiness,
@@ -96,6 +107,8 @@ import { CRM_SETTINGS_PATH } from "../features/settings/settingsLinks";
 import ddcLogo from "./ddc-logo.png";
 import "./fulfillment-shell.css";
 import "./enterprise-shell.css";
+import { useDesktop } from "../desktop/useDesktop";
+import "../desktop/agriculture.css";
 import {
   ERP_ENABLED,
   ERP_READ_ENABLED,
@@ -304,11 +317,52 @@ const custom: NavItem[] = workspacePages.map((page) => ({
   icon: LayoutDashboard,
   resource: "dashboard",
 }));
-const destinations = [
+const desktopExtras: NavItem[] = [
+  {
+    to: "/analytics",
+    label: { th: "วิเคราะห์ยอดขาย", en: "Sales analytics" },
+    resource: "dashboard",
+    icon: ChartColumn,
+  },
+  {
+    to: "/coverage",
+    label: { th: "แผนที่พื้นที่การขาย", en: "Market coverage" },
+    resource: "companies",
+    icon: MapPinned,
+  },
+  {
+    to: "/customer_samples",
+    label: { th: "ติดตามตัวอย่าง", en: "Sample tracking" },
+    resource: "customer_samples",
+    icon: FlaskConical,
+  },
+  {
+    to: "/deals",
+    label: { th: "โอกาสการขาย", en: "Sales pipeline" },
+    resource: "deals",
+    icon: Columns3,
+  },
+  {
+    to: "/fulfillment?tab=procurement",
+    label: { th: "จัดซื้อ", en: "Procurement" },
+    resource: "fulfillment",
+    icon: ShoppingCart,
+  },
+  {
+    to: "/fulfillment?tab=shipments",
+    label: { th: "ติดตามการจัดส่ง", en: "Shipments" },
+    resource: "fulfillment",
+    icon: Ship,
+  },
+];
+const baseDestinations = [
   ...roleItems,
   ...custom,
   ...modules.flatMap((m) => m.items),
 ].filter((item, i, all) => all.findIndex((o) => o.to === item.to) === i);
+const destinations = [...desktopExtras, ...baseDestinations].filter(
+  (item, i, all) => all.findIndex((other) => other.to === item.to) === i,
+);
 const resourcesFor = (action: string) => [
   ...new Set(
     destinations
@@ -330,6 +384,7 @@ function useNavigation() {
     resources: editResources,
     action: "edit",
   });
+  const desktop = useDesktop();
   const orders = useFulfillmentAccess();
   const { identity } = useGetIdentity();
   const roleKey = identity?.roleKey;
@@ -359,7 +414,7 @@ function useNavigation() {
         .filter((m) => m.items.length),
       roleKey,
     ),
-    destinations: destinations.filter(allowed),
+    destinations: (desktop ? destinations : baseDestinations).filter(allowed),
     orders,
   };
 }
@@ -369,15 +424,19 @@ const NavGroup = ({
   items,
   counts,
   single,
+  selectedPath,
 }: {
   title?: string;
   items: NavItem[];
   counts?: Record<string, number | undefined>;
   /** Highlight exactly one item, falling back to the base path. */
   single?: boolean;
+  selectedPath?: string;
 }) => {
   const { pathname, search } = useLocation();
-  const current = single ? activeNavKey(items, pathname, search) : undefined;
+  const current = single
+    ? (selectedPath ?? activeNavKey(items, pathname, search))
+    : undefined;
   return (
     <SidebarGroup>
       {title ? <SidebarGroupLabel>{title}</SidebarGroupLabel> : null}
@@ -451,9 +510,143 @@ function ModuleMenu({ nav }: { nav: Navigation }) {
     </div>
   );
 }
+function FieldNavigation({ nav }: { nav: Navigation }) {
+  const label = useLabel();
+  const { pathname, search } = useLocation();
+  const { open, setOpen } = useSidebar();
+  const paths = [
+    "/",
+    "/work",
+    "/fulfillment",
+    "/field-visit",
+    "/timeline",
+    "/companies",
+    "/catalog",
+    "/calendar",
+  ];
+  const titles: Record<string, [string, string, LucideIcon]> = {
+    "/work": ["งานของฉัน", "My work", Briefcase],
+    "/timeline": ["ประวัติการเข้าพบ", "Visit history", Clock3],
+    "/field-visit": ["บันทึกเข้าพบลูกค้า", "Log visit", MapPin],
+    "/catalog": ["แค็ตตาล็อกสินค้า", "Product catalog", Boxes],
+    "/calendar": ["ปฏิทินกิจกรรม", "Calendar", CalendarDays],
+  };
+  const available = (to: string) =>
+    nav.primary.find((i) => i.to === to) ??
+    nav.destinations.find((i) => i.to === to);
+  const links = paths.flatMap((to) => {
+    const item = available(to);
+    if (
+      !item ||
+      (!remoteWorkspaceEnabled && ["/work", "/fulfillment"].includes(to))
+    )
+      return [];
+    const name = titles[to];
+    return [
+      name
+        ? { ...item, label: { th: name[0], en: name[1] }, icon: name[2] }
+        : item,
+    ];
+  });
+  const requestQueue = nav.primary.find(
+    (i) => i.to === "/fulfillment?tab=requests",
+  );
+  if (requestQueue && remoteWorkspaceEnabled && !isSuperAdmin(nav.roleKey)) {
+    links.splice(2, 0, requestQueue);
+  }
+  const query = new URLSearchParams(search);
+  const tab = query.get("tab") ?? (query.has("request") ? "requests" : null);
+  const active =
+    pathname === "/fulfillment" &&
+    tab &&
+    ["procurement", "shipments", "requests"].includes(tab)
+      ? pathname + "?tab=" + tab
+      : pathname;
+  const secondary = [
+    "/analytics",
+    "/coverage",
+    "/fulfillment?tab=requests",
+    "/fulfillment?tab=procurement",
+    "/fulfillment?tab=shipments",
+    "/customer_samples",
+    "/deals",
+    "/quotations",
+    "/machine_models",
+    "/dev_projects",
+    "/service_cases",
+    "/settings",
+  ].flatMap((to) => {
+    const item = available(to);
+    if (
+      !item ||
+      links.some((link) => link.to === to) ||
+      (item.resource === "fulfillment" && !remoteWorkspaceEnabled) ||
+      (item.resource === "machine_models" && !isSuperAdmin(nav.roleKey))
+    )
+      return [];
+    return [item];
+  });
+  const current = secondary.find(
+    (i) => active === i.to || active.startsWith(i.to + "/"),
+  );
+  const [more, expand] = useState(false);
+  const primary = links.slice();
+  if (current && !more)
+    primary.splice(
+      current.to === "/analytics" ? 1 : primary.length,
+      0,
+      current,
+    );
+  const text = label({ th: "ระบบหลังบ้าน", en: "Back office" });
+  return (
+    <>
+      <NavGroup
+        title={label({ th: "งานขายภาคสนาม", en: "Field sales" })}
+        items={primary}
+        counts={nav.counts}
+        selectedPath={pathname === "/fulfillment" ? active : undefined}
+        single
+      />
+      <button
+        className="ag-more"
+        type="button"
+        aria-label={text}
+        title={text}
+        aria-expanded={more && open}
+        onClick={() => {
+          if (!open) setOpen(true);
+          expand(!more || !open);
+        }}
+      >
+        {open ? (
+          <>
+            <span>{text}</span>
+            {more ? <ChevronDown /> : <ChevronRight />}
+          </>
+        ) : (
+          <PanelRightOpen />
+        )}
+      </button>
+      {more && open && (
+        <>
+          <NavGroup
+            items={secondary}
+            counts={nav.counts}
+            selectedPath={pathname === "/fulfillment" ? active : undefined}
+            single
+          />
+          {!!nav.custom.length && <NavGroup items={nav.custom} />}
+          <ModuleMenu nav={nav} />
+        </>
+      )}
+      {open && !more && <div className="ag-landscape" aria-hidden="true" />}
+    </>
+  );
+}
 const DdcSidebar = ({ nav }: { nav: Navigation }) => {
   const label = useLabel();
   const translate = useTranslate();
+  const desktop = useDesktop();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="ddc-nav-brand">
@@ -466,29 +659,35 @@ const DdcSidebar = ({ nav }: { nav: Navigation }) => {
             <img src={ddcLogo} alt="" width={288} height={84} />
           </span>
           <span className="ddc-nav-brand-text group-data-[collapsible=icon]:hidden">
-            <strong>Agri CRM</strong>
+            <strong>{desktop ? "Agriculture CRM" : "Agri CRM"}</strong>
             <small>{label(ROLE_LABELS[roleKind(nav.roleKey)])}</small>
           </span>
         </Link>
       </SidebarHeader>
       <SidebarContent className="px-1.5 py-2">
-        <NavGroup
-          title={
-            remoteWorkspaceEnabled
-              ? label({ th: "งานประจำวัน", en: "Daily work" })
-              : translate("ddc.field.nav_section")
-          }
-          items={nav.primary}
-          counts={nav.counts}
-          single
-        />
-        {!!nav.custom.length && (
-          <NavGroup
-            title={label({ th: "หน้าเพิ่มเติม", en: "Workspace pages" })}
-            items={nav.custom}
-          />
+        {desktop ? (
+          <FieldNavigation nav={nav} />
+        ) : (
+          <>
+            <NavGroup
+              title={
+                remoteWorkspaceEnabled
+                  ? label({ th: "งานประจำวัน", en: "Daily work" })
+                  : translate("ddc.field.nav_section")
+              }
+              items={nav.primary}
+              counts={nav.counts}
+              single
+            />
+            {!!nav.custom.length && (
+              <NavGroup
+                title={label({ th: "หน้าเพิ่มเติม", en: "Workspace pages" })}
+                items={nav.custom}
+              />
+            )}
+            <ModuleMenu nav={nav} />
+          </>
         )}
-        <ModuleMenu nav={nav} />
       </SidebarContent>
     </Sidebar>
   );

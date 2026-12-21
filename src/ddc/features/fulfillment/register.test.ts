@@ -51,6 +51,25 @@ const tab = (patch: Partial<FulfillmentOrder>) =>
   nextAction(row(patch), (_, en) => en).tab;
 
 describe("Fulfillment register", () => {
+  it("distinguishes allocated orders awaiting dispatch from missing balances, holds and orders in transit", () => {
+    const lines = [{ ...line, allocatedQty: 15 }];
+    expect(matches("allocated", row())).toBe(false);
+    expect(matches("allocated", row({ lines }))).toBe(true);
+    expect(matches("allocated", row({ lines, stage: "on_hold" }))).toBe(false);
+    const shipments = [
+      {
+        id: "s",
+        lineId: "line",
+        quantity: 15,
+        reference: "DN",
+        shippedDate: "2026-01-03",
+        receivedDate: null,
+      },
+    ];
+    expect(matches("allocated", row({ lines, shipments }))).toBe(false);
+    expect(matches("purchasing", row({ prStatus: "ordered" }))).toBe(true);
+    expect(matches("purchasing", row({ prStatus: "received" }))).toBe(false);
+  });
   it("identifies imports by customer, contact and a genuine sales order or the order date", () => {
     const en = (_: string, text: string) => text;
     const name = "Test farm";

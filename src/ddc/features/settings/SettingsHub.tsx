@@ -1,3 +1,6 @@
+import { AdminCenter } from "../../desktop/AdminCenter";
+import { remoteWorkspaceEnabled } from "../../providers/remoteWorkspace";
+import { useDesktop } from "../../desktop/useDesktop";
 import { useGetIdentity } from "ra-core";
 import { Link } from "react-router";
 import { ChevronRight, ShieldAlert } from "lucide-react";
@@ -10,6 +13,7 @@ import { settingsSections } from "./settingsLinks";
 /** `#/settings`: super_admin hub for users, permissions, master data, D365. */
 export function SettingsHub() {
   const label = useLabel();
+  const desktop = useDesktop();
   const { identity, isPending } = useGetIdentity();
   if (isPending) return null;
   if (!isSuperAdmin(identity?.roleKey))
@@ -35,11 +39,19 @@ export function SettingsHub() {
     );
   return (
     <div className="flex flex-col gap-6 py-4">
+      {desktop && remoteWorkspaceEnabled && identity && (
+        <AdminCenter actor={identity.id} />
+      )}
       <h1 className="text-xl font-semibold">
         {label({ th: "ตั้งค่าระบบ", en: "System settings" })}
       </h1>
       {settingsSections({ lanAccounts: lanAccountsEnabled }).map((section) => (
-        <section key={section.key} className="flex flex-col gap-2">
+        <section
+          id={"settings-" + section.key}
+          tabIndex={-1}
+          key={section.key}
+          className="flex flex-col gap-2"
+        >
           <h2 className="text-sm font-semibold text-muted-foreground">
             {label(section.title)}
           </h2>

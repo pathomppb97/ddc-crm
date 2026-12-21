@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useGetList, useInput, useRecordContext } from "ra-core";
 import { Button } from "@/components/ui/button";
 import {
@@ -379,7 +379,7 @@ export function PartImagesForm() {
   );
 }
 
-export function PartImagesPanel() {
+export function PartImagesPanel({ details }: { details?: ReactNode } = {}) {
   const record = useRecordContext();
   const locale = useDdcLocale();
   const productId = record?.id;
@@ -475,7 +475,7 @@ export function PartImagesPanel() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className={details ? "fd-part-detail" : "space-y-4"}>
       <SectionCard
         title={
           locale === "th"
@@ -513,6 +513,7 @@ export function PartImagesPanel() {
           ))}
         </dl>
       </SectionCard>
+      {details}
       {render ? (
         <SectionCard
           title={locale === "th" ? "ภาพเรนเดอร์สินค้า" : "Product render"}

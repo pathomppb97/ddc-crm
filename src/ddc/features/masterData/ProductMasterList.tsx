@@ -27,6 +27,8 @@ import { PartImagesPanel } from "../PartImages";
 import { makeImportExportActions } from "../SpreadsheetImport";
 import { dateText, useText, type Translate } from "../fulfillment/presentation";
 import { productStatus, type ProductStatusView } from "./productStatus";
+import { useDesktop } from "../../desktop/useDesktop";
+import { FieldProduct } from "../../desktop/FieldProduct";
 
 const def = getResourceDef("products");
 const FILTER_FIELDS = (def?.fields ?? []).filter((field) => field.filter);
@@ -280,9 +282,14 @@ export function ProductStatusPanel() {
 }
 
 /** Product show panel: status line above the part images. */
-export const ProductShowPanel = () => (
-  <>
-    <ProductStatusPanel />
-    <PartImagesPanel />
-  </>
-);
+export const ProductShowPanel = () =>
+  useDesktop() ? (
+    <PartImagesPanel
+      details={<FieldProduct status={<ProductStatusPanel />} />}
+    />
+  ) : (
+    <>
+      <ProductStatusPanel />
+      <PartImagesPanel />
+    </>
+  );

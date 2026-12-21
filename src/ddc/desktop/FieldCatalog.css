@@ -1,0 +1,333 @@
+@media (min-width: 1024px) {
+  .field-workspace.field-catalog {
+    max-width: none;
+    gap: 14px;
+  }
+  .field-catalog .ag-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: clamp(30px, 2.6vw, 44px);
+  }
+  .field-catalog .ag-title svg {
+    width: 1.1em;
+    height: 1.1em;
+    color: var(--fd-green);
+  }
+  .field-catalog > div:first-child > div:first-child {
+    flex: 1 1 385px;
+  }
+  .field-catalog > div:first-child p {
+    display: inline;
+    font-size: 13px;
+    margin-right: 12px;
+  }
+  .field-catalog > div:first-child [data-slot="button"] {
+    height: 48px;
+    background: var(--card);
+    border: 1px solid var(--fd-line);
+    font-size: var(--fd-text);
+    border-radius: 11px;
+  }
+  .field-catalog .field-filters {
+    padding: 0;
+    box-shadow: none;
+    border: none;
+    background: none;
+    gap: 12px;
+  }
+  .field-catalog .field-filter-row {
+    display: contents;
+  }
+  .field-catalog .field-filters {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px 16px;
+  }
+  .field-catalog .field-filter-row > :first-child,
+  .field-catalog .field-chips,
+  .field-catalog .field-filters > p {
+    grid-column: 1/-1;
+  }
+  .field-catalog .field-filter-row > :first-child {
+    grid-row: 1;
+  }
+  .field-catalog .field-filter-row > :first-child svg {
+    left: 20px;
+    color: var(--fd-green);
+    width: 27px;
+    height: 27px;
+  }
+  .field-catalog .field-filter-row input[type="search"] {
+    height: 50px;
+    font-size: clamp(17px, 1.35vw, 22px);
+    border: 1px solid color-mix(in srgb, var(--fd-green) 60%, var(--fd-line));
+    background: var(--card);
+    padding-left: 60px;
+    border-radius: 11px;
+  }
+  .field-catalog .field-chips {
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+  .field-catalog .field-chips .ddc-chip {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    font-size: clamp(15px, 1.14vw, 19px);
+    padding-inline: 10px;
+    font-weight: 550;
+    cursor: pointer;
+    background: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--fd-line);
+    border-radius: 11px;
+  }
+  .field-catalog .field-chips .ddc-chip svg {
+    width: 1.3em;
+    height: 1.3em;
+    color: var(--fd-green);
+  }
+  .field-catalog .field-chips .ddc-chip:hover {
+    background: var(--fd-pale);
+  }
+  .field-catalog .field-chips .ddc-chip[aria-pressed="true"] {
+    background: linear-gradient(#00773c, #005726);
+    color: white;
+  }
+  .field-catalog .field-chips .ddc-chip[aria-pressed="true"] svg {
+    color: white;
+  }
+  .field-catalog .field-filters .ddc-select,
+  .field-catalog .field-results,
+  .field-catalog .field-check {
+    min-height: 34px;
+    height: auto;
+    font-size: 14px;
+  }
+  .field-catalog .field-filters .ddc-select {
+    background: var(--card);
+    max-width: 230px;
+  }
+  .field-catalog .field-filters .field-results {
+    justify-content: flex-end;
+  }
+  .field-catalog .field-products {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .field-catalog .field-products > [data-slot="card"] {
+    padding: 10px 8px 12px;
+    gap: 0;
+    border-radius: 16px;
+    border-color: var(--fd-line);
+  }
+  .field-catalog .field-products > [data-slot="card"]:hover {
+    border-color: var(--fd-green);
+  }
+  .field-catalog .field-products [data-slot="card-content"] {
+    padding-inline: 6px;
+    gap: 7px;
+  }
+  .field-catalog .field-products [data-slot="card-content"] > button {
+    height: clamp(125px, 10.5vw, 180px);
+    border: none;
+    border-radius: 8px;
+  }
+  .field-catalog .field-products [data-slot="card-content"] > button img {
+    background: #f9fafb;
+  }
+  .field-catalog .field-products [data-slot="card-content"] > button > span {
+    position: absolute;
+    top: 3px;
+    right: 5px;
+    width: auto;
+    border-radius: 6px;
+    font-size: 12px;
+    background: #ffffffdf;
+    gap: 8px;
+  }
+  .field-catalog .field-products [data-slot="card-content"] > div.flex-1 {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .field-catalog .field-products [data-slot="card-content"] > div.flex-1 > a {
+    order: -1;
+    margin: 0;
+    font-size: clamp(17px, 1.29vw, 22px);
+    line-height: 1.3;
+    font-weight: 700;
+  }
+  .field-catalog .field-products .font-mono {
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 650;
+    border-radius: 9px;
+    background: var(--fd-highlight);
+    padding: 2px 12px;
+  }
+  .field-catalog .field-products [data-slot="card-content"] > div:last-child {
+    padding-top: 0;
+    border: none;
+    gap: 4px;
+  }
+  .field-catalog .field-products [data-slot="card-content"] > div:last-child a {
+    min-height: 36px;
+    font-size: 14px;
+    padding-inline: 6px;
+    font-weight: 550;
+  }
+  .field-catalog
+    .field-products
+    [data-slot="card-content"]
+    > div:last-child
+    a:nth-child(2) {
+    background: linear-gradient(#00773c, #005726);
+    color: white;
+  }
+  .fd-part-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .fd-part-detail > [data-slot="card"]:first-child {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .fd-part-detail > :last-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .fd-part-detail > [data-slot="card"]:last-child {
+    padding: 16px;
+    gap: 0;
+  }
+  .fd-part-detail > [data-slot="card"]:last-child [data-slot="card-header"] {
+    padding: 0 6px 10px;
+  }
+  .fd-part-detail > [data-slot="card"]:last-child [data-slot="card-content"] {
+    padding: 0;
+  }
+  .fd-part-detail > [data-slot="card"]:last-child img {
+    background: #f9fafb;
+  }
+  .fd-part-detail > [data-slot="card"]:last-child figcaption {
+    text-align: center;
+  }
+  .fd-part-detail > [data-slot="card"]:last-child figure button {
+    height: clamp(320px, 29vw, 560px);
+    border: 0;
+  }
+  .fd-part-detail > [data-slot="card"]:first-child :is(dt, dd) {
+    font-size: 15px;
+  }
+  .fd-spec {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 20px;
+  }
+  .fd-spec {
+    overflow-wrap: anywhere;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .fd-spec .fd-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--fd-green);
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    align-self: flex-start;
+  }
+  .fd-spec .fd-back:hover {
+    text-decoration: underline;
+  }
+  .fd-spec > h3 {
+    font: 750 clamp(29px, 2.63vw, 45px)/1.15 var(--font-display);
+  }
+  .fd-spec > strong {
+    font-size: var(--fd-text);
+    font-weight: 550;
+  }
+  .fd-spec > h4 {
+    font-size: 1.24em;
+    font-weight: 700;
+  }
+  .fd-spec-tiles,
+  .fd-product-actions,
+  .fd-product-models {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .fd-spec-tiles > span,
+  .fd-product-actions > * {
+    flex: 1 1 auto;
+  }
+  .fd-spec-tiles > span {
+    display: grid;
+    grid-template-columns: 32px auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0 16px;
+    border-radius: 12px;
+    padding: 9px 16px;
+    background: var(--fd-pale);
+  }
+  .fd-spec-tiles svg {
+    grid-row: 1/3;
+    width: 32px;
+    height: 32px;
+    color: var(--fd-green);
+  }
+  .fd-spec-tiles b {
+    font-size: clamp(20px, 1.72vw, 30px);
+    line-height: 1.2;
+  }
+  .fd-spec dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--fd-line);
+  }
+  .fd-spec dt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .fd-spec dt svg {
+    width: 19px;
+    height: 19px;
+    color: var(--fd-green);
+  }
+  .fd-spec dd {
+    font-weight: 600;
+  }
+  .fd-product-actions {
+    margin-top: auto;
+  }
+  @media (max-width: 1290px) {
+    .field-catalog .field-products {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .field-catalog .field-filters .field-results {
+      height: auto;
+    }
+    .field-catalog .field-filters .field-check {
+      font-size: 13px;
+    }
+    .fd-part-detail {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}

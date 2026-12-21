@@ -1,0 +1,290 @@
+@media (min-width: 1024px) {
+  .sales-quote {
+    --sales-green: light-dark(#006d32, #76dfb0);
+    --sales-mint: color-mix(in srgb, var(--card), #6ce2a0 18%);
+    --sales-size: clamp(15px, 1.23vw, 21px);
+    font-size: var(--sales-size);
+  }
+  .sales-quote header,
+  .sales-quote-banner,
+  .sales-quote-banner > div:first-child,
+  .sales-contact span,
+  .sales-lines h2,
+  .sales-quote-total,
+  .sales-quote-actions,
+  .sales-plus {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .sales-quote header {
+    margin-bottom: 11px;
+  }
+  .sales-quote header a,
+  .sales-plus,
+  .sales-quote-actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--card);
+    padding: 10px 18px;
+    border: 1px solid var(--input);
+    border-radius: 10px;
+    min-height: 46px;
+    font-weight: 600;
+  }
+  .sales-quote header a {
+    padding: 11px;
+  }
+  .sales-quote header a:hover,
+  .sales-plus:hover,
+  .sales-quote-actions a:hover,
+  .sales-lines td button:hover {
+    background: var(--sales-mint);
+  }
+  .sales-quote .sales-quote-form fieldset {
+    display: grid;
+    gap: 9px;
+    min-width: 0;
+  }
+  .sales-quote .sales-quote-banner {
+    padding: 12px 20px;
+    min-height: 102px;
+    gap: clamp(12px, 1.85vw, 32px);
+  }
+  .sales-quote-banner > div:first-child {
+    font-size: 1.8em;
+    font-weight: 700;
+    padding-right: 2%;
+    border-right: 1px solid var(--border);
+  }
+  .sales-quote-banner > div:first-child svg {
+    width: 1.95em;
+    height: 1.95em;
+    background: var(--sales-mint);
+    padding: 0.4em;
+    color: var(--sales-green);
+    border-radius: 16px;
+  }
+  .sales-quote-banner > span b {
+    font-size: 1em;
+    display: block;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: var(--muted);
+    font-weight: 500;
+  }
+  .sales-quote-banner > div:nth-child(3) {
+    flex: 1;
+    min-width: 128px;
+  }
+  .sales-quote-banner > strong,
+  .sales-plus {
+    padding: 8px 16px;
+    border: 1px solid var(--sales-green);
+    border-radius: 10px;
+    color: var(--sales-green);
+  }
+  .sales-quote-parties,
+  .sales-quote-terms,
+  .sales-more > div {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .sales-quote-parties {
+    grid-template-columns: 1fr 2fr;
+  }
+  .sales-quote .sales-input {
+    position: relative;
+    min-width: 0;
+    padding: 11px 20px;
+  }
+  .sales-input > svg {
+    position: absolute;
+    top: 11px;
+    left: 20px;
+    color: var(--sales-green);
+    height: 1.4em;
+    width: 1.4em;
+  }
+  .sales-input [data-slot="form-label"] {
+    padding-left: 1.85em;
+  }
+  .sales-quote [data-slot="form-item"] {
+    min-width: 0;
+    gap: 8px;
+  }
+  .sales-quote [data-slot="form-label"] {
+    font-size: var(--sales-size);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .sales-quote-form :is(input, button[role="combobox"]),
+  .sales-lines select,
+  .sales-contact span {
+    width: 100%;
+    min-width: 0;
+    font-size: var(--sales-size);
+    min-height: 42px;
+    border: 1px solid var(--input);
+    border-radius: 8px;
+    background: var(--card);
+    padding: 5px 10px;
+  }
+  .sales-quote-form button[role="combobox"] > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sales-quote-parties > :last-child {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .sales-contact {
+    display: grid;
+    margin-top: calc(var(--sales-size) * 1.35 + 8px);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 12px;
+  }
+  .sales-contact span {
+    overflow-wrap: anywhere;
+    gap: 7px;
+    font-size: 0.85em;
+  }
+  .sales-contact svg {
+    color: var(--sales-green);
+    width: 1.2em;
+    height: 1.2em;
+    flex: none;
+  }
+  .sales-quote .sales-lines {
+    min-width: 0;
+    padding: 12px 18px;
+  }
+  .sales-lines h2 {
+    font-size: 1.4em;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .sales-lines h2 svg {
+    color: var(--sales-green);
+    width: 1.1em;
+    height: 1.1em;
+  }
+  .sales-lines-scroll {
+    overflow-x: auto;
+  }
+  .sales-lines table {
+    width: 100%;
+    min-width: 800px;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.95em;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .sales-lines table :is(td, th) {
+    text-align: center;
+    padding: 8px 5px;
+    border-right: 1px solid var(--border);
+  }
+  .sales-lines table th {
+    background: var(--sales-mint);
+  }
+  .sales-lines table td {
+    border-top: 1px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+  .sales-lines th:first-child {
+    width: 7%;
+  }
+  .sales-lines th:nth-child(2) {
+    width: 16%;
+  }
+  .sales-lines th:nth-child(3) {
+    width: 25%;
+  }
+  .sales-lines th:nth-child(4) {
+    width: 11%;
+  }
+  .sales-lines th:nth-child(5) {
+    width: 8%;
+  }
+  .sales-lines th:nth-child(6) {
+    width: 13%;
+  }
+  .sales-lines th:last-child {
+    width: 5%;
+  }
+  .sales-lines input[type="number"] {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .sales-lines td button {
+    cursor: pointer;
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 36px;
+    border-radius: 6px;
+  }
+  .sales-lines td button svg {
+    width: 20px;
+  }
+  .sales-lines .sales-plus {
+    margin: 10px 0;
+    padding: 6px 14px;
+    cursor: pointer;
+    min-height: 42px;
+    font-size: 1.05em;
+  }
+  .sales-quote-total {
+    padding-top: 9px;
+    border-top: 1px solid var(--border);
+    font-size: 1.25em;
+    justify-content: flex-end;
+    font-weight: 700;
+  }
+  .sales-quote-total strong {
+    background: #005b35;
+    color: white;
+    border-radius: 10px;
+    padding: 5px 20px;
+    min-width: 22%;
+    text-align: right;
+  }
+  .sales-quote .sales-more {
+    padding: 8px 20px;
+  }
+  .sales-more summary {
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 0.86em;
+  }
+  .sales-more > div {
+    margin-top: 10px;
+  }
+  .sales-quote-actions {
+    justify-content: flex-end;
+    padding: 8px 20px;
+    position: sticky;
+    bottom: 6px;
+    z-index: 2;
+  }
+  .sales-quote-actions > span {
+    font-size: 0.85em;
+    margin-right: auto;
+    color: var(--muted-foreground);
+  }
+  .sales-quote-actions button {
+    font-size: 1.1em;
+  }
+  .sales-quote-form [role="alert"] {
+    padding: 8px 16px;
+  }
+}

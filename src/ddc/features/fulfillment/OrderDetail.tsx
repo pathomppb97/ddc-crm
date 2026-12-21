@@ -2,8 +2,15 @@ import { useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Tabs } from "@base-ui/react/tabs";
+import { useDesktop } from "@/ddc/desktop/useDesktop";
+import { OrderExport } from "./OrderDesktop";
 import {
   ArrowLeft,
+  Clock3,
+  Factory,
+  Layers,
+  ShoppingCart,
+  Truck,
   FileText,
   Info,
   Package,
@@ -36,7 +43,7 @@ import {
 import { ErpBridge } from "../ErpBridge";
 import { OrderProgress } from "./OrderProgress";
 import { OrderStock } from "./OrderStock";
-import { orderQuantityText } from "./register";
+import { orderQuantityText, orderRow } from "./register";
 import "./order-detail.css";
 
 export type DetailTab = "stock" | "procurement" | "delivery" | "history";
@@ -113,6 +120,7 @@ export function OrderDetail({
 }) {
   const t = useText();
   const { data } = record;
+  const desktop = useDesktop();
   const imported = isImportedOrder(data.orderNo);
   const displayCompany =
     !company.trim() || /^(ลูกค้า|Customer) #\S+$/i.test(company)
@@ -126,7 +134,8 @@ export function OrderDetail({
   const deliveryTab = useRef<HTMLButtonElement>(null);
   const historyTab = useRef<HTMLButtonElement>(null);
   const procurementTab = useRef<HTMLButtonElement>(null);
-  const summary = summarizeFulfillment(data);
+  const row = orderRow(record);
+  const summary = row.summary;
   const [reason, setReason] = useState("");
   const [decision, setDecision] = useState<"approved" | "rejected" | null>(
     null,
@@ -201,7 +210,7 @@ export function OrderDetail({
         : null;
 
   return (
-    <div className="ff-detail">
+    <div className={desktop ? "ff-detail od-detail" : "ff-detail"}>
       <nav className="ff-crumb" aria-label={t("เส้นทางการนำทาง", "Breadcrumb")}>
         <button
           type="button"
@@ -209,16 +218,33 @@ export function OrderDetail({
           onClick={onBack}
         >
           <ArrowLeft aria-hidden="true" />
-          {t("ทะเบียนงาน", "Order register")}
+          {!desktop && t("ทะเบียนงาน", "Order register")}
         </button>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">
+        {!desktop && <span aria-hidden="true">/</span>}
+        <span aria-current="page" className={desktop ? "ag-title" : undefined}>
           {t("รายละเอียดออเดอร์", "Order details")}
         </span>
+        {desktop && (
+          <OrderExport
+            entries={data.lines.map((_, index) => ({ row, index }))}
+            print
+          />
+        )}
       </nav>
       <header className="ff-detail-title">
+        {desktop && (
+          <div className="od-factory">
+            <Factory aria-hidden="true" />
+          </div>
+        )}
         <div>
           <div className="ff-detail-reference">
+            {desktop && imported && (
+              <div className="od-detail-code">
+                <span>SO</span>
+                <strong>{confirmedSo || "—"}</strong>
+              </div>
+            )}
             <h1>
               {imported ? (
                 <Link to={customerLink}>{displayCompany}</Link>
@@ -226,6 +252,11 @@ export function OrderDetail({
                 data.orderNo
               )}
             </h1>
+            {desktop && !imported && (
+              <Link className="od-detail-customer" to={customerLink}>
+                {company}
+              </Link>
+            )}
             <span className="ff-job-status" data-status={summary.jobStatus}>
               {statusText(summary.jobStatus, t)}
             </span>
@@ -233,10 +264,12 @@ export function OrderDetail({
           {imported ? (
             <ProductLead data={data} />
           ) : (
-            <Link className="ff-order-company" to={customerLink}>
-              <Store aria-hidden="true" />
-              {company}
-            </Link>
+            !desktop && (
+              <Link className="ff-order-company" to={customerLink}>
+                <Store aria-hidden="true" />
+                {company}
+              </Link>
+            )
           )}
           {data.quotation && (
             <p>
@@ -280,7 +313,7 @@ export function OrderDetail({
                   {t("PO ลูกค้า", "Customer PO")} <strong>{customerPo}</strong>
                 </span>
               )}
-              {confirmedSo && (
+              {confirmedSo && !(desktop && imported) && (
                 <span>
                   <FileText aria-hidden="true" />
                   {t("เลขที่ SO ที่ยืนยันแล้ว", "Confirmed SO")}{" "}
@@ -297,7 +330,7 @@ export function OrderDetail({
           </Button>
         )}
       </header>
-      <OrderProgress data={data} summary={summary} />
+      <OrderProgress data={data} summary={summary} desktop={desktop} />
       <ErpBridge order={data} />
       {(onHold || nextStep || reviewStock) && (
         <div className="ff-attention">
@@ -356,20 +389,24 @@ export function OrderDetail({
           aria-label={t("รายละเอียดออเดอร์", "Order details")}
         >
           <Tabs.Tab value="stock">
+            {desktop && <Layers aria-hidden="true" />}
             {t("สินค้าและสต็อก", "Products & stock")} ({data.lines.length})
           </Tabs.Tab>
           <Tabs.Tab value="procurement" ref={procurementTab}>
+            {desktop && <ShoppingCart aria-hidden="true" />}
             {t("จัดซื้อ PR / PO", "Purchasing PR / PO")}
           </Tabs.Tab>
           <Tabs.Tab value="delivery" ref={deliveryTab}>
+            {desktop && <Truck aria-hidden="true" />}
             {t("การจัดส่ง", "Delivery")}
           </Tabs.Tab>
           <Tabs.Tab value="history" ref={historyTab}>
+            {desktop && <Clock3 aria-hidden="true" />}
             {t("บันทึกและประวัติ", "Notes & history")}
           </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="stock">
-          <OrderStock record={record} summary={summary} />
+          <OrderStock record={record} summary={summary} desktop={desktop} />
         </Tabs.Panel>
         <Tabs.Panel value="procurement">
           <Section
@@ -518,6 +555,18 @@ export function OrderDetail({
           </Section>
         </Tabs.Panel>
         <Tabs.Panel value="delivery">
+          {desktop && (
+            <Link
+              className="ff-primary od-track"
+              to={
+                "/fulfillment?tab=shipments&shipment=" +
+                encodeURIComponent(record.id)
+              }
+            >
+              <Truck aria-hidden="true" />
+              {t("ติดตามการจัดส่ง", "Track shipment")}
+            </Link>
+          )}
           <Section
             title={t(
               "ระยะเวลาถึงลูกค้า (Lead time)",

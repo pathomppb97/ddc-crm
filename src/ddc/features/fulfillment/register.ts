@@ -87,6 +87,8 @@ export function orderQuantityText(
 type View =
   | "all"
   | "open"
+  | "purchasing"
+  | "allocated"
   | "short"
   | "unchecked"
   | "approval"
@@ -125,6 +127,20 @@ export function matches(v: RegisterView, item: OrderRow) {
   switch (v) {
     case "open":
       return item.summary.jobStatus !== "delivered";
+    case "purchasing":
+      return (
+        item.summary.jobStatus !== "delivered" &&
+        ["draft", "submitted", "approved", "ordered"].includes(
+          item.record.data.prStatus,
+        )
+      );
+    case "allocated":
+      return (
+        item.summary.jobStatus !== "on_hold" &&
+        item.summary.lines.some((l) => l.toShipQty > 0) &&
+        !item.short &&
+        !item.unchecked
+      );
     case "stockMissing":
       return item.record.data.lines.some(
         (line) => line.onHandQty == null || !line.stockAsOf,

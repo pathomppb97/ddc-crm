@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Authenticated } from "ra-core";
@@ -83,7 +89,10 @@ type Feedback = { scope: FeedbackScope; error: boolean; text: string };
 
 function AccountSettings() {
   const locale = useDdcLocale();
-  const t = (th: string, en: string) => (locale === "en" ? en : th);
+  const t = useCallback(
+    (th: string, en: string) => (locale === "en" ? en : th),
+    [locale],
+  );
   const roleName = (key: string) =>
     roleLabels[key]?.[locale === "en" ? 1 : 0] ?? key;
   const roleOptions = roles.map((role) => (
@@ -266,7 +275,7 @@ function AccountSettings() {
     }
   }
 
-  async function loadAuditLogs() {
+  const loadAuditLogs = useCallback(async () => {
     if (loadingLogs) return;
     setLoadingLogs(true);
     setResult(undefined);
@@ -300,7 +309,36 @@ function AccountSettings() {
     } finally {
       setLoadingLogs(false);
     }
-  }
+  }, [loadingLogs, t]);
+
+  const auditHeading = useRef<HTMLHeadingElement>(null);
+  const auditOpened = useRef(false);
+  const focusAudit = params.get("audit") === "1";
+  useEffect(() => {
+    if (!focusAudit) {
+      auditOpened.current = false;
+      return;
+    }
+    if (
+      auditOpened.current ||
+      !isAdmin ||
+      !remoteWorkspaceEnabled ||
+      profile.isPending ||
+      accounts.isPending ||
+      !auditHeading.current
+    )
+      return;
+    auditOpened.current = true;
+    auditHeading.current.focus({ preventScroll: true });
+    auditHeading.current.scrollIntoView({ block: "center" });
+    void loadAuditLogs();
+  }, [
+    isAdmin,
+    focusAudit,
+    profile.isPending,
+    accounts.isPending,
+    loadAuditLogs,
+  ]);
 
   async function mutate(
     action: Exclude<FeedbackScope, "backup">,
@@ -1032,7 +1070,7 @@ function AccountSettings() {
       )}
       {isAdmin && remoteWorkspaceEnabled && (
         <section className="aa-card">
-          <h2>
+          <h2 ref={auditHeading} tabIndex={-1}>
             <Database />
             {t(
               "สำรองข้อมูลและประวัติการแก้ไข",

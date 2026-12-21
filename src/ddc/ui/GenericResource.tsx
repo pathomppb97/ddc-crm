@@ -1,6 +1,10 @@
+import { useDesktop } from "../desktop/useDesktop";
+import { SalesCase, SalesProject } from "../desktop/SalesDetails";
+import { SalesQuote } from "../desktop/SalesQuote";
 import {
   createContext,
   useContext,
+  useState,
   type ComponentType,
   type ReactNode,
 } from "react";
@@ -31,7 +35,12 @@ import { FieldInput } from "./FieldInput";
 import { FieldValue } from "./FieldValue";
 import { makeGenericList } from "./GenericList";
 import { useLabel, useDdcLocale, customerHeading } from "./labels";
-import { canvasTarget, DesignHeading, blockSize } from "../pages/pageDesign";
+import {
+  isDesignPreview,
+  canvasTarget,
+  DesignHeading,
+  blockSize,
+} from "../pages/pageDesign";
 import { useDesignedFields } from "./useDesignedFields";
 
 export { makeGenericList };
@@ -122,18 +131,25 @@ export const makeGenericCreate = (
   def: ResourceDef,
   ext: ResourceExtensions = {},
 ) => {
-  const GenericCreate = () => (
-    <Create redirect={parentRedirect(def)}>
-      <SimpleForm
-        defaultValues={defaultValuesOf(def)}
-        className="ddc-record-form max-w-5xl"
-        toolbar={<FormToolbar className="ddc-save-bar" />}
-      >
-        <FormFields def={def} mode="create" />
-        {ext.formExtras ? <ext.formExtras /> : null}
-      </SimpleForm>
-    </Create>
-  );
+  const GenericCreate = () => {
+    // Keep an open form mounted across viewport changes to preserve unsaved lines.
+    const isWide = useDesktop();
+    const [desktopEditor] = useState(isWide);
+    return desktopEditor && !isDesignPreview && def.name === "quotations" ? (
+      <SalesQuote def={def} />
+    ) : (
+      <Create redirect={parentRedirect(def)}>
+        <SimpleForm
+          defaultValues={defaultValuesOf(def)}
+          className="ddc-record-form max-w-5xl"
+          toolbar={<FormToolbar className="ddc-save-bar" />}
+        >
+          <FormFields def={def} mode="create" />
+          {ext.formExtras ? <ext.formExtras /> : null}
+        </SimpleForm>
+      </Create>
+    );
+  };
   return GenericCreate;
 };
 
@@ -234,9 +250,12 @@ const ShowBody = ({
   const label = useLabel();
   const record = useRecordContext();
   const locked = Boolean(record && ext.isLocked?.(record));
+  const desktop = useDesktop();
   return (
     <ParentLockedContext.Provider value={locked}>
       <div className="flex flex-col gap-4">
+        {desktop && record && def.name === "service_cases" && <SalesCase />}
+        {desktop && record && def.name === "dev_projects" && <SalesProject />}
         {ext.showPanel ? <ext.showPanel /> : null}
         <ChildSections
           def={def}
@@ -275,16 +294,39 @@ export const makeGenericShow = (
   def: ResourceDef,
   ext: ResourceExtensions = {},
 ) => {
-  const GenericShow = () => (
-    <Show
-      title={
-        def.name === "companies" ? <FormRecordTitle def={def} /> : undefined
-      }
-      actions={<ShowActions def={def} ext={ext} />}
-    >
-      <ShowBody def={def} ext={ext} />
-    </Show>
-  );
+  const GenericShow = () => {
+    const desktop = useDesktop(),
+      label = useLabel();
+    const field = desktop && ["companies", "products"].includes(def.name);
+    const title =
+      def.name === "service_cases"
+        ? label({ th: "บริการและข้อร้องเรียน", en: "Service & claims" })
+        : def.name === "dev_projects"
+          ? label({ th: "โครงการพัฒนาสินค้า", en: "Product development" })
+          : null;
+    return (
+      <Show
+        disableBreadcrumb={field || Boolean(desktop && title)}
+        className={field ? "fd-show-heading" : undefined}
+        title={
+          field ? (
+            def.name === "companies" ? (
+              "Customer 360°"
+            ) : (
+              label({ th: "รายละเอียดสินค้า", en: "Product details" })
+            )
+          ) : desktop && title ? (
+            <span className="ag-title">{title}</span>
+          ) : def.name === "companies" ? (
+            <FormRecordTitle def={def} />
+          ) : undefined
+        }
+        actions={<ShowActions def={def} ext={ext} />}
+      >
+        <ShowBody def={def} ext={ext} />
+      </Show>
+    );
+  };
   return GenericShow;
 };
 

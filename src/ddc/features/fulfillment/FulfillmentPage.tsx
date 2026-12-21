@@ -5,6 +5,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetIdentity, useGetMany } from "ra-core";
 import { useLocation, useSearchParams } from "react-router";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useDesktop } from "@/ddc/desktop/useDesktop";
+import { OrderRange } from "./OrderDesktop";
+import { OrderProcurement } from "./OrderProcurement";
+import { OrderShipments } from "./OrderShipments";
 import type { SourceOrderDraft } from "../DashboardHistory";
 import {
   Boxes,
@@ -13,10 +17,14 @@ import {
   ClipboardList,
   Clock,
   FileText,
+  Layers,
   Package,
   Plus,
   RefreshCw,
   Search,
+  ShoppingCart,
+  Truck,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import {
@@ -49,6 +57,7 @@ import { ForecastPanel } from "./ForecastPanel";
 import { requestRoute } from "./requests/route";
 import { StockByPart } from "./StockByPart";
 import { dateText, errorText, statusText, useText } from "./presentation";
+import "./orders-desktop.css";
 
 const pageSize = 5;
 const metrics = [
@@ -57,10 +66,19 @@ const metrics = [
   ["approval", FileText, "prUnknown"],
   ["late", Clock, "promiseMissing"],
 ] as const;
+const desktopMetrics = [
+  ["open", Layers, "hold"],
+  ["purchasing", ShoppingCart, "approval", "prUnknown"],
+  ["allocated", Package, "short", "unchecked"],
+  ["late", TriangleAlert, "promiseMissing"],
+] as const;
 
 export function FulfillmentPage() {
   const t = useText();
   const mobile = useIsMobile();
+  const desktop = useDesktop();
+  const [part, setPart] = useState("");
+  const [range, setRange] = useState({ from: "", to: "" });
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const {
@@ -81,6 +99,7 @@ export function FulfillmentPage() {
   const [editor, setEditor] = useState<{
     initial?: FulfillmentRecord;
     focusStock?: boolean;
+    focusSection?: "procurement" | "delivery";
     source?: SourceOrderDraft;
   } | null>(() => {
     const source = location.state?.sourceOrder as SourceOrderDraft | undefined;
@@ -188,6 +207,10 @@ export function FulfillmentPage() {
   ].includes(String(identity?.roleKey));
   const requestLink = requestRoute(params);
   const requestsView = requestLink.view;
+  const board = desktop && !erpView && !requestsView ? params.get("tab") : null;
+  const purchasing = board === "procurement";
+  const shipments = board === "shipments";
+  const desktopOrders = desktop && !requestsView && !erpView;
   const requestCompany = requestLink.company;
   function navigateRequests(change: {
     request?: string | null;
@@ -287,6 +310,8 @@ export function FulfillmentPage() {
     approvalGranted: t("อนุมัติ PR แล้วหรือขั้นถัดไป", "PR approved or later"),
     dispatched: t("มีการส่งออกแล้ว", "With a dispatch"),
     open: t("งานเปิด", "Open orders"),
+    purchasing: t("รอจัดซื้อ", "Purchasing"),
+    allocated: t("จัดสรรครบ รอส่ง", "Allocated, awaiting dispatch"),
     short: t("จัดสรรไม่ครบ", "Allocation shortage"),
     unchecked: t("รอยืนยันยอดจัดสรร", "Allocation unknown"),
     approval: t("รออนุมัติ PR", "Pending PR approval"),
@@ -306,13 +331,20 @@ export function FulfillmentPage() {
   const view: RegisterView = Object.hasOwn(views, statusParam)
     ? (statusParam as RegisterView)
     : "all";
-  const isFiltered = view !== "all" || !!q;
+  const isFiltered =
+    view !== "all" || !!q || (desktop && !!(part || range.from || range.to));
   const count = (key: RegisterView) =>
     scoped.filter((row) => matches(key, row)).length;
   const filtered = scoped.filter((item) => {
     const data = item.record.data;
     return (
       matches(view, item) &&
+      (!desktop ||
+        ((!part || data.lines.some((line) => line.partNumber === part)) &&
+          (!range.from ||
+            (!!data.promisedDate && data.promisedDate >= range.from)) &&
+          (!range.to ||
+            (!!data.promisedDate && data.promisedDate <= range.to)))) &&
       (!q ||
         matchesOrderReference(data, customer(data.companyId), q) ||
         data.lines.some((line) =>
@@ -353,6 +385,7 @@ export function FulfillmentPage() {
           key={editor.initial?.id ?? "create"}
           initial={editor.initial}
           focusStock={editor.focusStock}
+          focusSection={editor.focusSection}
           source={editor.source}
           companyId={companyFilter ?? undefined}
           companyName={
@@ -397,12 +430,34 @@ export function FulfillmentPage() {
             {t("กลับทะเบียนงาน", "Back to register")}
           </Button>
         </div>
+      ) : purchasing ? (
+        <OrderProcurement
+          rows={scoped}
+          customer={customer}
+          onOpen={open}
+          onEdit={(initial) =>
+            setEditor({ initial, focusSection: "procurement" })
+          }
+        />
+      ) : shipments ? (
+        <OrderShipments
+          rows={scoped}
+          customer={customer}
+          companies={customers.data ?? []}
+          onOpen={open}
+          onEdit={(initial) => setEditor({ initial, focusSection: "delivery" })}
+        />
       ) : (
-        <div className="ff-register">
+        <div
+          className={desktopOrders ? "ff-register od-register" : "ff-register"}
+        >
           {!requestsView && (
             <header className="ff-heading">
               <div>
-                <h1>{heading}</h1>
+                <h1>
+                  {desktopOrders && <Truck aria-hidden="true" />}
+                  {heading}
+                </h1>
                 <p>
                   {t("อัปเดตล่าสุด", "Last updated")}{" "}
                   {register.dataUpdatedAt ? (
@@ -442,7 +497,9 @@ export function FulfillmentPage() {
                     }
                     aria-hidden="true"
                   />
-                  {t("รีเฟรช", "Refresh")}
+                  <span className={desktopOrders ? "sr-only" : ""}>
+                    {t("รีเฟรช", "Refresh")}
+                  </span>
                 </button>
                 {!erpView &&
                   !requestsView &&
@@ -530,7 +587,7 @@ export function FulfillmentPage() {
             />
           ) : (
             <>
-              <div className="my-3 flex flex-wrap items-center gap-3 text-sm">
+              <div className="ff-scope my-3 flex flex-wrap items-center gap-3 text-sm">
                 <label>
                   {t(
                     "ตรวจ LINE ตามวันที่รับออเดอร์ ถึง",
@@ -627,38 +684,49 @@ export function FulfillmentPage() {
                 </details>
               )}
               <div className="ff-metrics">
-                {metrics.map(([key, Icon, related]) => (
-                  <div className="ff-panel ff-metric-card" key={key}>
-                    <button
-                      type="button"
-                      className="ff-metric"
-                      data-metric={key}
-                      aria-pressed={view === key}
-                      onClick={() => setView(view === key ? "all" : key)}
-                    >
-                      <span className="ff-metric-icon">
-                        <Icon aria-hidden="true" />
-                      </span>
-                      <span>
-                        {views[key]}
-                        <strong>{count(key)}</strong>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="ff-related"
-                      data-metric={related}
-                      aria-pressed={view === related}
-                      onClick={() =>
-                        setView(view === related ? "all" : related)
-                      }
-                    >
-                      <span>{views[related]}</span>
-                      <strong>{count(related)}</strong>
-                      <ChevronRight aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
+                {(desktop ? desktopMetrics : metrics).map(
+                  ([key, Icon, ...related]) => (
+                    <div className="ff-panel ff-metric-card" key={key}>
+                      <button
+                        type="button"
+                        className="ff-metric"
+                        data-metric={key}
+                        aria-pressed={view === key}
+                        onClick={() => setView(view === key ? "all" : key)}
+                      >
+                        <span className="ff-metric-icon">
+                          <Icon aria-hidden="true" />
+                        </span>
+                        <span>
+                          {views[key]}
+                          <strong>{count(key)}</strong>
+                        </span>
+                      </button>
+                      <div className="od-related">
+                        {related.map((relatedKey) => (
+                          <button
+                            key={relatedKey}
+                            type="button"
+                            className="ff-related"
+                            data-metric={relatedKey}
+                            aria-pressed={view === relatedKey}
+                            onClick={() =>
+                              setView(view === relatedKey ? "all" : relatedKey)
+                            }
+                          >
+                            <span>
+                              {desktop && relatedKey === "unchecked"
+                                ? t("รอยืนยัน", "Unknown")
+                                : views[relatedKey]}
+                            </span>
+                            <strong>{count(relatedKey)}</strong>
+                            <ChevronRight aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ),
+                )}
               </div>
               <section
                 className="ff-panel ff-list"
@@ -684,6 +752,8 @@ export function FulfillmentPage() {
                           className="ff-clear"
                           onClick={() => {
                             setSearch("");
+                            setPart("");
+                            setRange({ from: "", to: "" });
                             setView("all");
                             listHeading.current?.focus({ preventScroll: true });
                           }}
@@ -723,16 +793,33 @@ export function FulfillmentPage() {
                         type="search"
                         aria-label={t("ค้นหางาน", "Search orders")}
                         value={search}
-                        placeholder={t(
-                          "ลูกค้า สินค้า เลข SO หรือเลขคำร้อง",
-                          "Customer, part, SO or request",
-                        )}
+                        placeholder={
+                          desktop
+                            ? t(
+                                "ค้นหา SO, ลูกค้า หรือสินค้า",
+                                "SO, customer or part",
+                              )
+                            : t(
+                                "ลูกค้า สินค้า เลข SO หรือเลขคำร้อง",
+                                "Customer, part, SO or request",
+                              )
+                        }
                         onChange={(e) => {
                           setSearch(e.target.value);
                           setPage(1);
                         }}
                       />
                     </div>
+                    {desktop && (
+                      <OrderRange
+                        range={range}
+                        label={t("ช่วงส่งตามสัญญา", "Promised dates")}
+                        onChange={(value) => {
+                          setRange(value);
+                          setPage(1);
+                        }}
+                      />
+                    )}
                     <div>
                       <select
                         aria-label={t("กรองตามสถานะ", "Filter status")}
@@ -742,14 +829,51 @@ export function FulfillmentPage() {
                           setView(e.target.value as RegisterView)
                         }
                       >
-                        {(Object.keys(views) as RegisterView[]).map((v) => (
-                          <option key={v} value={v}>
-                            {views[v]}
-                          </option>
-                        ))}
+                        {(Object.keys(views) as RegisterView[])
+                          .filter(
+                            (v) =>
+                              desktop ||
+                              view === v ||
+                              !["allocated", "purchasing"].includes(v),
+                          )
+                          .map((v) => (
+                            <option key={v} value={v}>
+                              {views[v]}
+                            </option>
+                          ))}
                       </select>
                       <ChevronDown aria-hidden="true" />
                     </div>
+                    {desktop && (
+                      <div>
+                        <select
+                          aria-label={t("กรองตามสินค้า", "Filter by part")}
+                          value={part}
+                          onChange={(e) => {
+                            setPart(e.target.value);
+                            setPage(1);
+                          }}
+                        >
+                          <option value="">
+                            {t("ทุกสินค้า", "All products")}
+                          </option>
+                          {[
+                            ...new Set(
+                              records.flatMap(({ data }) =>
+                                data.lines.map((line) => line.partNumber),
+                              ),
+                            ),
+                          ]
+                            .sort((a, b) => a.localeCompare(b, "th"))
+                            .map((item) => (
+                              <option key={item} value={item}>
+                                {item}
+                              </option>
+                            ))}
+                        </select>
+                        <ChevronDown aria-hidden="true" />
+                      </div>
+                    )}
                     <div>
                       <select
                         aria-label={t("เรียงลำดับ", "Sort orders")}
@@ -801,6 +925,7 @@ export function FulfillmentPage() {
                 ) : (
                   <>
                     <OrderTable
+                      desktop={desktop}
                       rows={filtered.slice(offset, offset + pageSize)}
                       customer={customer}
                       onOpen={open}

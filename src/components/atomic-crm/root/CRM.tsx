@@ -46,6 +46,7 @@ import { ddcI18nProvider as defaulti18nProvider } from "@/ddc/i18n/i18nProvider"
 import { StartPage } from "../login/StartPage.tsx";
 import { DdcLayout } from "@/ddc/layout/DdcLayout";
 import { WorkCenter } from "@/ddc/features/WorkCenter";
+import { Coverage } from "@/ddc/desktop/Coverage";
 import { DdcDashboard } from "@/ddc/features/DdcDashboard";
 import { FieldVisitPage } from "@/ddc/features/field/FieldVisitPage";
 import { PartCatalogPage } from "@/ddc/features/field/PartCatalogPage";
@@ -284,6 +285,8 @@ const DesktopAdmin = (
         {lanAccountsEnabled && (
           <Route path="/lan-account" element={<LanAccountsPage />} />
         )}
+        <Route path="/coverage" element={<Coverage />} />
+        <Route path="/analytics" element={<DdcDashboard />} />
         <Route path={FieldVisitPage.path} element={<FieldVisitPage />} />
         <Route
           path="/timeline"

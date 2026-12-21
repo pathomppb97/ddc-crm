@@ -1,0 +1,183 @@
+@media (min-width: 1024px) {
+  .sales-pipeline {
+    min-width: 0;
+    max-width: 100%;
+    --sales-mint: color-mix(in srgb, var(--card), #54d590 18%);
+    --sales-green: light-dark(#00733c, #75e0a4);
+  }
+  .sales-pipeline > div:first-child {
+    align-items: center;
+    margin: 0 0 14px;
+  }
+  .sales-pipeline > div:first-child h2 {
+    margin: 0;
+  }
+  .sales-tools :is(button, a, select) {
+    min-height: 46px;
+    font-size: clamp(14px, 1.1vw, 18px);
+    background: var(--card);
+    border-radius: 10px;
+  }
+  .sales-tools a[href*="/deals/create"] {
+    color: white;
+    font-weight: 600;
+    background: linear-gradient(#00732e, #005c2c);
+    border-color: #006332;
+    padding-inline: 18px;
+  }
+  .sales-tools a[href*="/deals/create"]:hover {
+    background: #004d28;
+  }
+  .sales-pipeline .sales-board {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 1px 12px;
+  }
+  .sales-board > div {
+    flex: 1 1 0;
+    min-width: 181px;
+    padding: 0 8px 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    --deal-tone: #a9efaa;
+    display: flex;
+    flex-direction: column;
+  }
+  @media (max-width: 1350px) {
+    .sales-board > div {
+      min-width: 163px;
+      padding-inline: 6px;
+    }
+    .sales-board .sales-stage h3 {
+      font-size: 16px;
+    }
+  }
+  .sales-board > div:nth-child(2) {
+    --deal-tone: #ffeb96;
+  }
+  .sales-board > div:nth-child(3) {
+    --deal-tone: #bce1ff;
+  }
+  .sales-board > div:nth-child(4) {
+    --deal-tone: #ffcce0;
+  }
+  .sales-board > div:nth-child(5) {
+    --deal-tone: #99ef8f;
+  }
+  .sales-board > div:nth-child(6) {
+    --deal-tone: #ffb6a2;
+  }
+  .sales-board > div > [data-rfd-droppable-id] {
+    flex: 1 1 auto;
+    min-height: 210px;
+    margin-top: 22px;
+    gap: 16px;
+  }
+  .sales-board:has(.sales-deal) > div {
+    min-height: 65vh;
+  }
+  .sales-stage {
+    text-align: center;
+    padding: 18px 2px 0;
+  }
+  .sales-stage h3 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-size: clamp(17px, 1.32vw, 24px);
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .sales-stage h3 svg {
+    width: 1.25em;
+    height: 1.25em;
+    color: var(--sales-green);
+    stroke-width: 1.7;
+    flex: none;
+  }
+  .sales-stage p {
+    margin: 6px 0 15px;
+    font-size: 15px;
+  }
+  .sales-stage > div {
+    display: flex;
+    justify-content: space-evenly;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: clamp(13px, 1.02vw, 18px);
+    background: var(--sales-mint);
+    padding: 8px 3px;
+    border-radius: 12px;
+    gap: 4px;
+  }
+  .sales-stage strong {
+    padding-inline-start: 8px;
+    border-inline-start: 1px solid var(--sales-green);
+    overflow-wrap: anywhere;
+  }
+  .sales-deal {
+    display: grid;
+    gap: 8px;
+    padding: 14px 10px;
+    border: 1px solid var(--border);
+    border-top: 7px solid var(--deal-tone);
+    border-radius: 14px;
+    box-shadow: 0 2px 3px #123e231c;
+    background: var(--card);
+    font-size: clamp(14px, 1vw, 18px);
+    overflow-wrap: anywhere;
+  }
+  .sales-deal:hover {
+    border-color: var(--sales-green);
+  }
+  .sales-deal svg {
+    width: 1.2em;
+    height: 1.2em;
+    flex: none;
+    stroke-width: 1.8;
+  }
+  .sales-deal strong,
+  .sales-deal > div:not(.sales-deal-identity),
+  .sales-deal-identity > span {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .sales-deal-identity {
+    font-size: 0;
+  }
+  .sales-deal-identity > span {
+    font-size: clamp(14px, 1.05vw, 19px);
+  }
+  .sales-deal-identity > span:first-child {
+    font-weight: 700;
+    font-size: clamp(15px, 1.15vw, 21px);
+    margin-bottom: 7px;
+  }
+  .sales-deal-identity svg:first-child {
+    color: var(--sales-green);
+  }
+  .sales-deal strong {
+    font-size: 1.13em;
+  }
+  .sales-owner {
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+  .sales-owner b {
+    display: grid;
+    place-items: center;
+    flex: none;
+    height: 32px;
+    width: 32px;
+    border-radius: 50%;
+    background: var(--deal-tone);
+    color: #064935;
+  }
+}

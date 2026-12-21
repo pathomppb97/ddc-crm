@@ -1,0 +1,289 @@
+@media (min-width: 1024px) {
+  .fd-show-heading {
+    align-items: center;
+    min-height: 60px;
+    margin: 0 0 16px;
+    gap: 12px;
+  }
+  .fd-show-heading > h2 {
+    font: 750 clamp(30px, 2.65vw, 44px)/1.35 var(--font-display);
+    letter-spacing: -0.025em;
+  }
+  .fd-show-heading [data-slot="button"] {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .c360.field-customer {
+    --c360-line: var(--fd-line);
+    --c360-ground: var(--fd-pale);
+    --c360-green-soft: var(--fd-highlight);
+    --c360-green-deep: var(--fd-green);
+  }
+  .c360 > header.c360-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 18px;
+  }
+  .c360 > header.c360-card > * {
+    margin: 0;
+  }
+  .c360 > header.c360-card > details {
+    padding: 6px 10px;
+    color: var(--fd-green);
+    font-size: 15px;
+  }
+  .fd-assign summary {
+    cursor: pointer;
+  }
+  .fd-customer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 14px 16px;
+    flex: 1 0 100%;
+    order: -1;
+  }
+  .fd-customer-grid > div:first-child {
+    align-items: center;
+    gap: 18px;
+  }
+  .fd-customer-grid .c360-title {
+    font-size: clamp(24px, 2.15vw, 36px);
+    line-height: 1.25;
+  }
+  .fd-customer-grid .c360-chip {
+    font-size: 14px;
+    font-family: inherit;
+  }
+  .fd-customer-grid .c360-avatar--lg {
+    width: clamp(88px, 8.5vw, 155px);
+    height: clamp(88px, 8.5vw, 155px);
+    border-radius: 50%;
+    font-size: clamp(30px, 3.3vw, 55px);
+    border: 6px solid var(--card);
+    outline: 1px solid var(--fd-line);
+  }
+  .fd-customer-grid .c360-btn,
+  .fd-customer-grid > div:nth-child(2) > * {
+    min-height: 38px;
+    padding: 5px 9px;
+    font-size: 14px;
+  }
+  .fd-customer-metrics {
+    grid-column: 2;
+    grid-row: 1/3;
+    display: grid;
+    align-self: stretch;
+    grid-template-columns: 1.6fr 1fr 1fr;
+    gap: 12px;
+    border-left: 1px solid var(--fd-line);
+    padding-left: 16px;
+  }
+  .fd-customer-metrics section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    background: var(--card);
+    padding: 8px 4px;
+    border: 1px solid var(--fd-line);
+    border-radius: 16px;
+    text-align: center;
+  }
+  .fd-customer-metrics h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: clamp(16px, 1.3vw, 22px);
+    line-height: 1.4;
+    font-weight: 650;
+    padding: 6px;
+  }
+  .fd-customer-metrics h3 svg {
+    color: var(--fd-green);
+    width: 1.3em;
+    height: 1.3em;
+  }
+  .fd-customer-metrics span {
+    font-size: var(--fd-text);
+    margin-bottom: 12px;
+  }
+  .fd-customer-metrics b {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    font-size: clamp(38px, 3.6vw, 60px);
+    line-height: 1.1;
+  }
+  .fd-customer-metrics .ag-hero {
+    flex: 1;
+    display: grid;
+    align-content: center;
+    gap: 4px;
+    min-height: 110px;
+    width: 100%;
+    padding: 8px;
+  }
+  .fd-customer-metrics strong {
+    font-size: clamp(17px, 1.58vw, 27px);
+    line-height: 1.2;
+    font-weight: 700;
+  }
+  .fd-customer-metrics small {
+    font-size: 12px;
+  }
+  .fd-account-tabs {
+    display: flex;
+    flex-direction: column;
+  }
+  .fd-account-tabs > section.c360-card {
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+  .fd-account-tabs > section.c360-card > [data-slot="tabs"] {
+    padding: 0;
+    gap: 16px;
+  }
+  .fd-account-tabs .c360-tabs {
+    padding: 5px;
+    border: 1px solid var(--fd-line);
+    border-radius: 16px;
+    background: var(--card);
+    width: 100%;
+    height: auto;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: stretch;
+  }
+  .fd-account-tabs .c360-tab {
+    min-height: 46px;
+    flex: 1 0 auto;
+    padding-inline: 10px;
+    font-size: clamp(14px, 1.05vw, 18px);
+    border-radius: 10px;
+    color: var(--foreground);
+    cursor: pointer;
+  }
+  .fd-account-tabs .c360-tab svg {
+    color: var(--fd-green);
+    width: 22px;
+    height: 22px;
+  }
+  .fd-account-tabs .c360-tab:hover {
+    background: var(--fd-pale);
+  }
+  .fd-account-tabs .c360-tab[data-active],
+  .fd-account-tabs .c360-tab[data-state="active"] {
+    background: linear-gradient(#006b35, #005630);
+    color: white;
+    box-shadow: none;
+  }
+  .fd-account-tabs .c360-tab:is([data-active], [data-state="active"]) svg {
+    color: white;
+  }
+  .fd-account-tabs
+    [data-slot="tabs-content"]:not([data-value="overview"]):not(
+      :has(.fd-account-overview)
+    ) {
+    padding: 18px;
+    border: 1px solid var(--fd-line);
+    border-radius: 16px;
+    background: var(--card);
+  }
+  .fd-account-tabs > aside {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    width: 100%;
+    gap: 14px;
+  }
+  .fd-account-tabs > aside > * {
+    margin: 0;
+  }
+  .fd-account-overview {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+  .fd-account-overview > section {
+    padding: 22px;
+    min-height: 300px;
+    max-height: 430px;
+    overflow: auto;
+  }
+  .fd-account-overview > section > h2 {
+    margin-bottom: 16px;
+  }
+  .fd-account-overview > section > button:not(.fd-control),
+  .fd-account-bar,
+  .fd-account-need {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) 1.65fr auto;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--fd-line);
+    font-size: var(--fd-text);
+  }
+  .fd-account-bar > div {
+    height: 24px;
+    background: var(--fd-pale);
+    border-radius: 0 6px 6px 0;
+    overflow: hidden;
+  }
+  .fd-account-bar span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(to right, #005a2e, #12874b);
+    border-radius: 0 6px 6px 0;
+  }
+  .fd-account-bar span[data-negative="true"] {
+    background: var(--destructive);
+  }
+  .fd-account-overview > section > button:not(.fd-control) {
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    grid-template-columns: 50px 1fr minmax(0, 25%);
+  }
+  .fd-account-overview > section > button:hover {
+    background: var(--fd-pale);
+  }
+  .fd-account-overview small,
+  .fd-account-overview time {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 15px;
+  }
+  .fd-account-overview button svg {
+    width: 50px;
+    height: 50px;
+    color: var(--fd-green);
+    background: var(--fd-pale);
+    border-radius: 12px;
+    padding: 10px;
+  }
+  .fd-account-overview .fd-control {
+    margin-top: 16px;
+  }
+  @media (max-width: 1260px) {
+    .fd-customer-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fd-customer-metrics {
+      grid-column: 1;
+      grid-row: auto;
+      border: 0;
+      padding: 0;
+    }
+    .fd-account-overview {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+}

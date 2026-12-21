@@ -5,6 +5,8 @@ import type { Deal } from "../types";
 import { findDealLabel } from "./dealUtils";
 import { DealCard } from "./DealCard";
 import { useDealStages } from "@/ddc/features/pipelineStages";
+import { useDesktop } from "@/ddc/desktop/useDesktop";
+import { SalesStage } from "@/ddc/desktop/SalesPipeline";
 
 export const DealColumn = ({
   stage,
@@ -17,22 +19,31 @@ export const DealColumn = ({
   const totalAmount = deals.reduce((sum, deal) => sum + (deal.amount ?? 0), 0);
   const { currency } = useConfigurationContext();
   const dealStages = useDealStages();
+  const desktop = useDesktop();
   return (
     <div className="flex-1 pb-8">
-      <div className="flex flex-col items-center">
-        <h3 className="text-base font-medium">
-          {findDealLabel(dealStages, stage)}
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          {totalAmount.toLocaleString("en-US", {
-            notation: "compact",
-            style: "currency",
-            currency,
-            currencyDisplay: "narrowSymbol",
-            minimumSignificantDigits: 3,
-          })}
-        </p>
-      </div>
+      {desktop ? (
+        <SalesStage
+          stage={stage}
+          name={findDealLabel(dealStages, stage) ?? stage}
+          deals={deals}
+        />
+      ) : (
+        <div className="flex flex-col items-center">
+          <h3 className="text-base font-medium">
+            {findDealLabel(dealStages, stage)}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {totalAmount.toLocaleString("en-US", {
+              notation: "compact",
+              style: "currency",
+              currency,
+              currencyDisplay: "narrowSymbol",
+              minimumSignificantDigits: 3,
+            })}
+          </p>
+        </div>
+      )}
       <Droppable droppableId={stage}>
         {(droppableProvided, snapshot) => (
           <div

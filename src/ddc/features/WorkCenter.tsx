@@ -1,3 +1,5 @@
+import { DailyDesk } from "../desktop/DailyDesk";
+import { useDesktop } from "../desktop/useDesktop";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useCanAccess, useGetIdentity } from "ra-core";
 import { useQuery } from "@tanstack/react-query";
@@ -200,6 +202,7 @@ type Entry = {
 };
 const symbols = { request: ClipboardCheck, order: Truck, task: CalendarDays };
 function InboxPage() {
+  const desktop = useDesktop();
   const t = useText(),
     today = useBangkokDate();
   const { identity } = useGetIdentity(),
@@ -388,6 +391,18 @@ function InboxPage() {
     enabled && board.isError && labels.request,
     canTasks && tasks.isError && labels.task,
   ].filter(Boolean);
+  if (desktop && !params.has("queue") && !params.has("full"))
+    return (
+      <DailyDesk
+        entries={entries}
+        today={today}
+        loading={loading}
+        errors={failed.map(String)}
+        canRequest={
+          !!register.data?.permissions.create && role !== "sales_manager"
+        }
+      />
+    );
   if (role === "sales" || role === "sales_engineer")
     return (
       <SalesHome

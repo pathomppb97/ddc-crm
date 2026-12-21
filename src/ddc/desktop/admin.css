@@ -1,0 +1,135 @@
+@media (min-width: 1024px) {
+  .ag-admin .ag-head {
+    margin-bottom: 0;
+  }
+  .ag-admin-row {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 16px;
+  }
+  .ag-admin .ag-card {
+    padding: 18px;
+  }
+  .ag-admin-tools {
+    margin-top: 18px;
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .ag-admin-tools > * {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    flex-direction: column;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    min-height: clamp(102px, 8.6vw, 144px);
+    font-size: clamp(16px, 1.38vw, 23px);
+    font-weight: 650;
+  }
+  .ag-admin-tools > *:hover {
+    background: var(--muted);
+  }
+  .ag-admin-tools svg {
+    width: clamp(30px, 3vw, 47px);
+    height: auto;
+    stroke-width: 1.65;
+    color: var(--color-brand);
+    margin-bottom: 6px;
+  }
+  .ag-admin small {
+    display: block;
+    font-size: clamp(12px, 1vw, 17px);
+    font-weight: 400;
+  }
+  .ag-admin-quality,
+  .ag-admin-erp,
+  .ag-admin-quality a,
+  .ag-admin-erp strong {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .ag-admin-quality {
+    padding: 16px 0;
+    min-height: clamp(76px, 6.55vw, 109px);
+    font-size: clamp(16px, 1.34vw, 22px);
+    font-weight: 600;
+  }
+  .ag-admin-quality + .ag-admin-quality {
+    border-top: 1px solid var(--border);
+  }
+  .ag-admin-quality > svg {
+    width: 46px;
+    height: 46px;
+    padding: 8px;
+    background: var(--color-error-soft);
+    color: var(--color-error);
+    border-radius: 10px;
+  }
+  .ag-admin-quality:nth-child(3) > svg,
+  .ag-admin-quality b {
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+  .ag-admin-quality:nth-child(4) > svg {
+    background: #ede6ff;
+    color: #743abd;
+  }
+  .ag-admin-quality b {
+    border-radius: 10px;
+    padding: 3px 16px;
+    margin-left: auto;
+  }
+  .ag-admin-quality a {
+    border-radius: 9px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    padding: 9px 12px;
+    font-size: clamp(14px, 1.1vw, 18px);
+    gap: 8px;
+  }
+  .ag-admin-erp {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    font-size: clamp(16px, 1.2vw, 20px);
+  }
+  .ag-admin-erp strong {
+    background: var(--muted);
+    color: var(--color-brand);
+    padding: 10px 16px;
+    border-radius: 10px;
+  }
+  .ag-admin table {
+    margin-top: 16px;
+    overflow-wrap: anywhere;
+  }
+  .ag-admin section p {
+    padding: 24px 0;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+  .ag-admin .ag-flex a,
+  .ag-admin table a {
+    color: var(--color-brand);
+    font-weight: 600;
+  }
+  .ag-admin td {
+    font-size: clamp(14px, 1vw, 16px);
+  }
+  @media (max-width: 1250px) {
+    .ag-admin-quality {
+      gap: 8px;
+    }
+    .ag-admin-quality b {
+      padding-inline: 8px;
+    }
+    .ag-admin-quality a {
+      padding: 7px;
+    }
+    .ag-admin .ag-card {
+      padding: 14px;
+    }
+  }
+}

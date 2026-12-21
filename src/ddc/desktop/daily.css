@@ -1,0 +1,301 @@
+@media (min-width: 1024px) {
+  .day-desk .ag-head {
+    margin: 0;
+  }
+  .day-tiles {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .day-tiles > * {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    text-align: left;
+    line-height: 1.25;
+    padding: 18px 22px;
+    font-size: clamp(16px, 1.4vw, 22px);
+    font-weight: 600;
+  }
+  .day-tiles strong {
+    display: block;
+    font-size: clamp(30px, 3.2vw, 54px);
+    line-height: 1.1;
+    margin-top: 6px;
+  }
+  .day-tiles svg {
+    width: 46px;
+    height: 46px;
+    padding: 6px;
+    color: var(--color-brand);
+    background: var(--muted);
+    border-radius: 11px;
+  }
+  .day-tiles > :nth-child(2) svg,
+  .day-task[data-late="true"] b {
+    color: var(--color-error);
+    background: var(--color-error-soft);
+  }
+  .day-tiles > :nth-child(4) svg {
+    color: var(--color-warning);
+    background: var(--color-warning-soft);
+  }
+  .day-middle {
+    display: grid;
+    grid-template-columns: 1.53fr 1fr;
+    gap: 14px;
+  }
+  .day-desk section.ag-card {
+    padding: 16px 20px;
+  }
+  .day-scroll {
+    margin-top: 14px;
+    max-height: clamp(310px, 40vh, 440px);
+    min-height: clamp(265px, 38vh, 400px);
+    overflow-y: auto;
+  }
+  .day-tabs {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .day-tabs > * {
+    padding: 7px 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 8px;
+    font-size: clamp(13px, 1vw, 16px);
+    font-weight: 600;
+  }
+  .day-tabs svg {
+    width: 19px;
+  }
+  .day-tabs a:hover,
+  .day-tabs button:hover,
+  .day-links a:hover,
+  .day-task:hover,
+  .day-tiles a:hover,
+  .day-tiles button:hover {
+    background: var(--muted);
+  }
+  .day-tabs [aria-pressed="true"],
+  .day-tabs [aria-current="page"] {
+    background: var(--color-brand);
+    color: var(--primary-foreground);
+  }
+  .day-task {
+    display: grid;
+    grid-template-columns: 28px 1fr auto 23px;
+    gap: 13px;
+    align-items: center;
+    min-height: 65px;
+    border-bottom: 1px solid var(--border);
+    font-size: clamp(15px, 1.15vw, 19px);
+  }
+  .day-task > svg:first-child,
+  .day-links svg {
+    color: var(--color-brand);
+  }
+  .day-task[data-late="true"] > svg:first-child {
+    color: var(--color-error);
+  }
+  .day-task small,
+  .day-task strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .day-task > span {
+    min-width: 0;
+  }
+  .day-task b {
+    border-radius: 9px;
+    padding: 4px 10px;
+    background: var(--muted);
+    font-size: 0.8em;
+    max-width: 170px;
+    text-align: center;
+  }
+  .day-slot {
+    display: grid;
+    grid-template-columns: 76px 1fr;
+    gap: 16px;
+    align-items: center;
+    min-height: 66px;
+  }
+  .day-slot time {
+    height: 100%;
+    border-right: 2px solid var(--color-brand);
+    padding-top: 11px;
+    font-weight: 700;
+    font-size: 18px;
+    position: relative;
+  }
+  .day-slot time:after {
+    content: "";
+    position: absolute;
+    top: 19px;
+    right: -7px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--color-brand);
+    border-radius: 50%;
+    background: var(--card);
+  }
+  .day-event {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--muted);
+    font-size: clamp(14px, 1vw, 17px);
+    margin: 3px 0;
+    overflow-wrap: anywhere;
+  }
+  .day-event > svg {
+    flex: none;
+  }
+  .day-event small,
+  .day-event strong,
+  .week-grid small {
+    display: block;
+  }
+  .day-desk [data-kind="visit"] {
+    background: #ddf8dd;
+    color: #113e29;
+  }
+  .day-desk [data-kind="call"] {
+    background: #eee4ff;
+    color: #39265a;
+  }
+  .day-desk [data-kind="shipping"] {
+    background: #fff3c9;
+    color: #513d10;
+  }
+  .day-event[data-cancelled="true"] {
+    opacity: 0.75;
+    text-decoration: line-through;
+  }
+  .day-event:hover {
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+  .day-message {
+    color: var(--muted-foreground);
+    text-align: center;
+    padding: 42px 12px;
+  }
+  .day-links {
+    display: flex;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .day-links a {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 6px;
+    gap: 7px;
+    font-size: clamp(15px, 1.2vw, 20px);
+    font-weight: 600;
+  }
+  .day-links svg {
+    width: 32px;
+    height: 32px;
+  }
+  .week-filters > div + div {
+    border-top: 1px solid var(--border);
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+  .week-filters [data-kind] {
+    padding: 7px 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+  .week-filters .day-tabs > * {
+    padding: 9px clamp(10px, 1.32vw, 23px);
+    font-size: clamp(15px, 1.22vw, 20px);
+  }
+  .week-grid {
+    overflow: hidden;
+    padding: 6px;
+  }
+  .week-grid table {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .week-grid th,
+  .week-grid td {
+    border: 1px solid var(--border);
+    padding: 4px;
+    height: clamp(59px, 7.16vh, 78px);
+    vertical-align: top;
+  }
+  .week-grid th {
+    font-size: clamp(16px, 1.32vw, 22px);
+    padding: 12px 2px 4px;
+  }
+  .week-grid thead th {
+    background: var(--muted);
+  }
+  .week-grid th:first-child {
+    width: 7%;
+  }
+  .week-grid th svg {
+    margin: auto;
+  }
+  .week-grid [data-current="true"] {
+    background: var(--color-brand-soft);
+  }
+  .week-grid td .day-event {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .week-grid small {
+    font-weight: 500;
+  }
+  @media (max-width: 1300px) {
+    .day-middle {
+      grid-template-columns: 1.3fr 1fr;
+    }
+    .day-tiles > * {
+      padding: 14px;
+      gap: 10px;
+    }
+    .day-desk section.ag-card {
+      padding: 12px;
+    }
+    .day-task {
+      grid-template-columns: 24px 1fr auto 15px;
+      gap: 6px;
+    }
+    .day-task b {
+      max-width: 130px;
+    }
+    .day-links {
+      flex-wrap: wrap;
+    }
+    .day-links a {
+      min-width: 130px;
+    }
+    .week-grid td .day-event svg {
+      display: none;
+    }
+  }
+}

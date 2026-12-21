@@ -1,3 +1,5 @@
+import { loginArt } from "./loginArt.ts";
+
 const hex = (bytes: Uint8Array): string =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -72,6 +74,40 @@ button:disabled{opacity:.72;cursor:wait}
 @media(max-height:650px){
   .brand{margin-bottom:18px}.scene{display:none}main{grid-template-columns:minmax(0,1fr);max-width:460px}.panel{padding-block:22px}.footer{margin-top:16px;padding-top:14px}.hint{margin-bottom:16px}form{gap:14px}
 }
+.desktop{display:none}
+@media(min-width:1024px){
+  :root{--accent:#005d32;--hover:#003e23;--on-accent:#fff;--ink:#080e11;--muted:#33463c;--edge:#97a3a9;--canvas:#e8f3ef;--rule:#cdd8d3;--paper:white;color-scheme:light}
+  .mobile{display:none}
+  .desktop{display:flex}
+  body{padding:0;font-family:"Leelawadee UI",Tahoma,system-ui,sans-serif}
+  main{width:100%;min-height:100svh;grid-template-columns:55.45fr 44.55fr;max-width:none;border:none;border-radius:0;box-shadow:none;background:#375636}
+  .panel{position:relative;z-index:1;background:var(--paper);padding:clamp(22px,4svh,52px) clamp(38px,4vw,88px);border-radius:30px 0 0 30px;grid-area:1/2;grid-template-rows:auto auto auto 1fr auto;align-content:start}
+  .scene{display:block;grid-area:1/1;margin:0 -34px 0 0;border-radius:0;filter:none;background:#375636 url("${loginArt}") left center/cover no-repeat}
+  .scene svg{display:none}
+  #welcome{justify-content:center}
+  .brand{flex-direction:column;margin:0 0 clamp(14px,3vh,32px);gap:6px;font-size:clamp(26px,3.95svh,44px);color:#0e1110}
+  .brand svg{width:clamp(135px,20svh,210px);fill:#ed1319}
+  .brand span{border:0;padding:0}
+  h1{text-align:center;font-weight:800;font-size:clamp(40px,6.35svh,68px);margin:0 0 clamp(14px,2.5vh,34px)}
+  form{gap:clamp(12px,2.2vh,25px)}
+  label{display:flex;align-items:center;gap:14px;font-size:clamp(17px,2.32svh,24px);font-weight:700}
+  input{font-size:clamp(18px,2.45svh,25px);min-height:clamp(46px,5.8svh,60px);border-width:1.5px;padding-inline:22px}
+  #reveal{height:calc(100% - 4px);width:54px;color:var(--ink)}
+  button[type=submit]{margin:4px 0 0;font-size:clamp(23px,3.1svh,33px);min-height:clamp(52px,6.5svh,70px);border-radius:14px;font-weight:700;flex-direction:row-reverse;background:linear-gradient(#006733,#004d2f)}
+  button[type=submit]:hover{background:var(--hover)}
+  button[type=submit] svg{width:1.1em;height:1.1em}
+  .help{font-size:clamp(16px,2svh,21px);display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:-6px}
+  .help button{color:var(--accent);text-decoration:underline;background:none;font-weight:600;min-height:32px;padding:0}
+  .help label{font-size:inherit;font-weight:500;cursor:pointer;gap:10px}
+  .help input{width:24px;min-height:24px;accent-color:var(--accent);margin:0;padding:0}
+  .languages{align-self:end;gap:12px;justify-content:center;margin:clamp(18px,4vh,44px) 0 0}
+  .languages button{background:var(--paper);color:var(--ink);min-height:42px;min-width:84px;border:1px solid var(--edge);border-radius:80px;font-size:18px;font-weight:600}
+  .languages button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+  .footer{margin-top:clamp(18px,3vh,35px);text-align:center;font-size:clamp(15px,1.1vw,19px)}
+  .support{border:1px solid var(--edge);border-radius:15px;background:#f0faf5;color:#075532;margin-top:12px;text-align:center;padding:14px}
+  .desktop[hidden]{display:none}
+  @media(max-height:760px){.panel{padding-block:18px}.brand svg{width:119px}.brand{font-size:25px;margin-bottom:8px}h1{font-size:38px;margin-bottom:10px}.languages{margin-top:18px}.footer{padding-top:14px;margin-top:14px}form{gap:12px}}
+}
 </style>
 </head>
 <body>
@@ -87,15 +123,15 @@ button:disabled{opacity:.72;cursor:wait}
       </svg>
       <span>Agriculture CRM</span>
     </div>
-    <h1 id="heading">เข้าสู่ระบบ</h1>
-    <p class="hint">ใช้บัญชีพนักงานที่ผู้ดูแลระบบกำหนดให้</p>
+    <h1 id="heading"><span class="mobile">เข้าสู่ระบบ</span><span class="desktop" id="welcome">ยินดีต้อนรับ</span></h1>
+    <p class="hint mobile">ใช้บัญชีพนักงานที่ผู้ดูแลระบบกำหนดให้</p>
     <form id="login" method="post" action="/api/lan-accounts/login">
       <div class="field">
-        <label for="username">ชื่อผู้ใช้ / รหัสพนักงาน</label>
+        <label for="username"><svg class="desktop" aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="20" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1" fill="white"/><circle cx="8" cy="12" r="2"/><path d="M4 18q4-6 8 0M14 11h5m-5 4h4"/></svg><span class="mobile">ชื่อผู้ใช้ / รหัสพนักงาน</span><span class="desktop" id="user-label">รหัสพนักงาน (Employee ID)</span></label>
         <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32">
       </div>
       <div class="field">
-        <label for="password">รหัสผ่าน</label>
+        <label for="password"><svg class="desktop" aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg><span class="mobile">รหัสผ่าน</span><span class="desktop" id="pass-label">รหัสผ่าน (Password)</span></label>
         <div class="password">
           <input id="password" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required maxlength="128">
           <button type="button" id="reveal" aria-label="แสดงรหัสผ่าน" aria-controls="password" aria-pressed="false">
@@ -105,12 +141,15 @@ button:disabled{opacity:.72;cursor:wait}
           </button>
         </div>
       </div>
+      <div class="desktop help"><label><input type="checkbox" id="remember"><span id="remember-label">จำรหัสพนักงาน</span></label><button type="button" id="forgot" aria-expanded="false" aria-controls="help">ลืมรหัสผ่าน?</button></div>
+      <div id="help" class="desktop support" hidden>ติดต่อผู้ดูแลระบบ CRM เพื่อขอตั้งรหัสผ่านใหม่</div>
       <p id="error" role="alert" hidden></p>
       <button type="submit"><span aria-live="polite">เข้าสู่ระบบ</span>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
       </button>
     </form>
-    <p class="footer">หากลืมรหัสผ่านหรือต้องการขอบัญชี กรุณาติดต่อผู้ดูแลระบบ</p>
+    <nav class="desktop languages" aria-label="Language"><button type="button" id="th" aria-pressed="true">TH</button><button type="button" id="en" aria-pressed="false">EN</button></nav>
+    <p class="footer" id="footer">หากลืมรหัสผ่านหรือต้องการขอบัญชี กรุณาติดต่อผู้ดูแลระบบ</p>
   </section>
   <div class="scene" aria-hidden="true">
     <svg viewBox="0 0 520 620" preserveAspectRatio="xMidYMid slice">
@@ -185,17 +224,43 @@ const button = form.querySelector('button[type="submit"]');
 const status = button.querySelector("span");
 const password = document.getElementById("password");
 const reveal = document.getElementById("reveal");
+const byId = id => document.getElementById(id);
+const savedIdKey="ddc.crm.rememberedEmployee";
+const desktop=window.matchMedia("(min-width:1024px)");
+const tr=(th,en)=>document.documentElement.lang==="en"?en:th;
+if(desktop.matches)try {
+  const id=localStorage.getItem(savedIdKey);
+  if(id){byId("username").value=id;byId("remember").checked=true;}
+} catch { /* The form remains usable without browser storage. */ }
+byId("remember").onchange=()=>{if(!byId("remember").checked)try{localStorage.removeItem(savedIdKey)}catch{}};
+byId("forgot").onclick=()=>{
+ byId("help").hidden=!byId("help").hidden;
+ byId("forgot").setAttribute("aria-expanded",String(!byId("help").hidden));
+};
+for(const lang of ["th","en"]) byId(lang).onclick=()=>{
+ document.documentElement.lang=lang;
+ for(const key of ["th","en"])byId(key).setAttribute("aria-pressed",String(key===lang));
+ byId("welcome").textContent=tr("ยินดีต้อนรับ","Welcome");
+ byId("user-label").textContent=tr("รหัสพนักงาน (Employee ID)","Employee ID");
+ byId("pass-label").textContent=tr("รหัสผ่าน (Password)","Password");
+ byId("remember-label").textContent=tr("จำรหัสพนักงาน","Remember employee ID");
+ byId("forgot").textContent=tr("ลืมรหัสผ่าน?","Forgot password?");
+ byId("help").textContent=tr("ติดต่อผู้ดูแลระบบ CRM เพื่อขอตั้งรหัสผ่านใหม่","Contact your CRM administrator to reset your password.");
+ byId("footer").textContent=tr("หากลืมรหัสผ่านหรือต้องการขอบัญชี กรุณาติดต่อผู้ดูแลระบบ","For access and account assistance, contact your CRM administrator.");
+ status.textContent=tr("เข้าสู่ระบบ","Sign in");
+ setPasswordVisible(password.type==="text");
+};
 function setPasswordVisible(visible) {
   password.type = visible ? "text" : "password";
   reveal.setAttribute("aria-pressed", String(visible));
-  reveal.setAttribute("aria-label", visible ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน");
+  reveal.setAttribute("aria-label", visible ? tr("ซ่อนรหัสผ่าน","Hide password") : tr("แสดงรหัสผ่าน","Show password"));
 }
 reveal.addEventListener("click", () => setPasswordVisible(password.type === "password"));
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (button.disabled) return;
   button.disabled = true;
-  status.textContent = "กำลังเข้าสู่ระบบ…";
+  status.textContent = tr("กำลังเข้าสู่ระบบ…","Signing in…");
   setPasswordVisible(false);
   error.hidden = true;
   try {
@@ -207,10 +272,10 @@ form.addEventListener("submit", async (event) => {
     });
     if (!response.ok) {
       error.textContent = response.status === 401
-        ? "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"
+        ? tr("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง","Incorrect username or password")
         : response.status === 429
-          ? "ลองเข้าสู่ระบบใหม่ในอีกสักครู่"
-          : "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่";
+          ? tr("ลองเข้าสู่ระบบใหม่ในอีกสักครู่","Please try again later")
+          : tr("เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่","Could not sign in. Try again.");
       error.hidden = false;
       if (response.status === 401) {
         password.focus();
@@ -218,16 +283,17 @@ form.addEventListener("submit", async (event) => {
       }
       return;
     }
+    if(desktop.matches && byId("remember").checked)try{localStorage.setItem(savedIdKey,byId("username").value)}catch{}
     const orderLink = location.hash === "#/fulfillment" || location.hash.startsWith("#/fulfillment?");
     const dashboardPeriod = /^#[/][?]from=[0-9]{4}-[0-9]{2}-[0-9]{2}&to=[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(location.hash);
     const destination = orderLink || dashboardPeriod || (location.hash === "#/work" || location.hash.startsWith("#/work?")) ? "/" + location.hash : "/#/work";
     history.replaceState(null, "", destination);
     location.reload();
   } catch {
-    error.textContent = "เชื่อมต่อไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองใหม่";
+    error.textContent = tr("เชื่อมต่อไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองใหม่","Check your network and try again.");
     error.hidden = false;
   } finally {
-    status.textContent = "เข้าสู่ระบบ";
+    status.textContent = tr("เข้าสู่ระบบ","Sign in");
     button.disabled = false;
   }
 });
@@ -243,7 +309,7 @@ form.addEventListener("submit", async (event) => {
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "strict-origin-when-cross-origin",
-      "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      "Content-Security-Policy": `default-src 'none'; img-src data:; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
     },
   });
 }

@@ -1,5 +1,9 @@
 # DDC Agriculture CRM — Enterprise Changelog
 
+## 2026-12-21 — Agriculture CRM desktop
+
+Implemented the [22 desktop views](ddc/brand-spec.md#desktop-screens-21-december-2026) in the existing CRM. Back office includes sales analysis, province coverage, procurement and shipment views. Existing records, in-app sign-in, approval rules, data services and smaller-screen workflows remain in use. No schema migration is required.
+
 ## 2026-12-15 — Data quality and sales development
 
 Added filtered quality checks, manager batch assignments with review, ownership history and audited quality exports. Demand groups, seasonal evidence and recorded sales paths now use the existing calendar and customer activity history. See [usage](ddc/MODULES.md#data-quality-and-sales-development) and [acceptance checks](ddc/PHASE234_UAT.md).

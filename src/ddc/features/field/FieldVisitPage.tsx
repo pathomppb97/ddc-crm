@@ -20,8 +20,12 @@ import {
 import { useNavigate, useSearchParams } from "react-router";
 import {
   AlertTriangle,
+  CalendarDays,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -32,6 +36,7 @@ import {
   MessageCircle,
   Minus,
   Phone,
+  Package,
   Plus,
   RotateCcw,
   Save,
@@ -82,6 +87,8 @@ import { visitDraftKey } from "./visitPersistence";
 import { saveWorkspaceChanges } from "../../providers/workspaceTransaction";
 import { bangkokToday } from "../../domain/bangkokDay";
 import "./field-workspace.css";
+import { useDesktop } from "../../desktop/useDesktop";
+import "../../desktop/FieldVisit.css";
 
 interface SelectedPartLine {
   key: string;
@@ -265,6 +272,8 @@ const FieldVisitForm = ({
   const dataProvider = useDataProvider();
   const workspaceProvider = useContext(DataProviderContext);
   const [searchParams] = useSearchParams();
+  const desktop = useDesktop();
+  const [activeSection, setActiveSection] = useState(0);
   const { groups, byCode, resolveForCompany } = useCustomerGroupOptions();
 
   const [draft, setDraft] = useState<FieldVisitDraft>(() => {
@@ -277,7 +286,9 @@ const FieldVisitForm = ({
     } catch {
       // Ignore corrupt local draft
     }
-    return emptyDraft();
+    return searchParams.get("sample") === "1"
+      ? { ...emptyDraft(), activityTypeCode: "sample_delivery" }
+      : emptyDraft();
   });
   const [restoredDraft, setRestoredDraft] = useState<boolean>(() => {
     try {
@@ -1391,6 +1402,7 @@ const FieldVisitForm = ({
         "Review & save",
       ];
   const goToSection = (index: number) => {
+    if (desktop) setActiveSection(index);
     const section = document.getElementById("visit-section-" + (index + 1));
     section?.focus({ preventScroll: true });
     section?.scrollIntoView({ block: "start" });
@@ -1399,6 +1411,52 @@ const FieldVisitForm = ({
   const selectedGroupResolution = selectedCompany
     ? resolveForCompany(selectedCompany)
     : null;
+
+  const participants = [
+    ...companyContacts
+      .filter((c) => draft.selectedContactIds.includes(String(c.id)))
+      .map((c) => [c.first_name, c.last_name].filter(Boolean).join(" ")),
+    ...draft.pendingContacts.map((c) => c.name),
+  ];
+  const type = QUICK_ACTIVITY_TYPES.find(
+    (item) => item.code === draft.activityTypeCode,
+  );
+  const sectionIcons = [
+    Users,
+    MapPin,
+    UserPlus,
+    Package,
+    Tractor,
+    Camera,
+    ClipboardList,
+  ];
+  useEffect(() => {
+    if (!desktop) return;
+    const cards = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        ".field-visit [id^=visit-section-]",
+      ),
+    );
+    let frame = 0;
+    const updateActive = () => {
+      const current = cards.filter(
+        (card) =>
+          card.getBoundingClientRect().top <=
+          Math.max(220, window.innerHeight * 0.35),
+      ).length;
+      setActiveSection(Math.max(0, current - 1));
+      frame = 0;
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateActive);
+    };
+    document.addEventListener("scroll", schedule, true);
+    schedule();
+    return () => {
+      document.removeEventListener("scroll", schedule, true);
+      cancelAnimationFrame(frame);
+    };
+  }, [desktop]);
 
   return (
     <div
@@ -1409,7 +1467,17 @@ const FieldVisitForm = ({
       {/* Top Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1>{translate("ddc.field.quick_visit")}</h1>
+          <h1>
+            {desktop ? (
+              <>
+                <MapPin />
+                {th ? "บันทึกเข้าพบลูกค้า" : "Field visit"}
+                {th && <small>Field Visit</small>}
+              </>
+            ) : (
+              translate("ddc.field.quick_visit")
+            )}
+          </h1>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
             <Clock className="size-3.5" aria-hidden="true" />
             <span>
@@ -1466,19 +1534,26 @@ const FieldVisitForm = ({
             </option>
           ))}
         </select>
-        {sections.map((section, index) => (
-          <button
-            key={section}
-            type="button"
-            onClick={() => goToSection(index)}
-            data-complete={completed[index]}
-          >
-            <span aria-hidden="true">
-              {completed[index] ? <Check className="size-4" /> : index + 1}
-            </span>
-            {section}
-          </button>
-        ))}
+        {sections.map((section, index) => {
+          const Icon = sectionIcons[index];
+          return (
+            <button
+              key={section}
+              type="button"
+              onClick={() => goToSection(index)}
+              data-complete={completed[index]}
+              aria-current={
+                desktop && activeSection === index ? "step" : undefined
+              }
+            >
+              {desktop && <Icon aria-hidden="true" />}
+              <span aria-hidden="true">
+                {completed[index] ? <Check className="size-4" /> : index + 1}
+              </span>
+              {section}
+            </button>
+          );
+        })}
       </nav>
       {draftLocalError && (
         <p role="alert" className="ddc-banner-warning rounded-lg p-3 text-sm">
@@ -3376,6 +3451,119 @@ const FieldVisitForm = ({
         </CardContent>
       </Card>
 
+      {desktop && (
+        <aside className="fd-visit-summary ag-card">
+          <h2 className="ag-caption">
+            <ClipboardList />
+            {th ? "สรุปการเข้าพบ" : "Visit summary"}
+          </h2>
+          <dl>
+            <div>
+              <dt>
+                <Users />
+                {th ? "ลูกค้า" : "Customer"}
+              </dt>
+              <dd>
+                {selectedCompany?.name ||
+                  (draft.creatingNewCustomer && draft.newCustomerName) ||
+                  "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <MapPin />
+                {th ? "พื้นที่" : "Province"}
+              </dt>
+              <dd>
+                {selectedCompany?.province ||
+                  (draft.creatingNewCustomer && draft.newCustomerProvince) ||
+                  draft.locationText ||
+                  "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <Clock />
+                {th ? "เวลาปัจจุบัน" : "Current time"}
+              </dt>
+              <dd>{nowText}</dd>
+            </div>
+            <div>
+              <dt>
+                <Users />
+                {th ? "ผู้เข้าพบ" : "Attendees"}
+              </dt>
+              <dd>{participants.join(", ") || "—"}</dd>
+            </div>
+            <div>
+              <dt>
+                <CalendarDays />
+                {th ? "กิจกรรม" : "Activity"}
+              </dt>
+              <dd>{type?.[locale] || "—"}</dd>
+            </div>
+            <div>
+              <dt>
+                <Package />
+                {th ? "สินค้า" : "Products"}
+              </dt>
+              <dd>
+                {draft.partLines.length
+                  ? draft.partLines.map((line) => (
+                      <p key={line.key}>
+                        {line.partNumber || line.name} × {line.quantity}{" "}
+                        {line.uom}
+                      </p>
+                    ))
+                  : "—"}
+              </dd>
+            </div>
+            {draft.summary && (
+              <div>
+                <dt>
+                  <MessageCircle />
+                  {th ? "รายละเอียด" : "Notes"}
+                </dt>
+                <dd>{draft.summary}</dd>
+              </div>
+            )}
+          </dl>
+          <div className="fd-visit-actions">
+            <button
+              type="button"
+              className="fd-control"
+              onClick={() => goToSection(activeSection - 1)}
+              disabled={!activeSection}
+            >
+              <ChevronLeft />
+              {th ? "กลับ" : "Back"}
+            </button>
+            {activeSection < 6 && (
+              <button
+                type="button"
+                className="ag-primary"
+                onClick={() => goToSection(activeSection + 1)}
+              >
+                {activeSection === 5
+                  ? th
+                    ? "สรุปและบันทึก"
+                    : "Review & save"
+                  : th
+                    ? "ถัดไป"
+                    : "Next"}
+                <ChevronRight />
+              </button>
+            )}
+          </div>
+          {!draftLocalError && (
+            <small>
+              {th
+                ? "เก็บแบบร่างอัตโนมัติในเครื่องนี้"
+                : "Draft saved automatically on this device"}
+            </small>
+          )}
+        </aside>
+      )}
       {/* Photo Lightbox */}
       {lightboxPhoto && (
         <Dialog open onOpenChange={(open) => !open && setLightboxPhoto(null)}>

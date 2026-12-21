@@ -1,3 +1,5 @@
+import { Executive } from "../desktop/Executive";
+import { useDesktop } from "../desktop/useDesktop";
 import { DesignSlots } from "@/ddc/pages/pageDesign";
 import { ERP_ENABLED, ERP_READ_ENABLED } from "../featureFlags";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -220,6 +222,7 @@ const useOptions = (resource: string, filter: Record<string, unknown> = {}) => {
 };
 
 export const DdcDashboard = () => {
+  const desktop = useDesktop();
   const translate = useTranslate();
   const locale = useDdcLocale();
   const dataProvider = useDdcDataProvider();
@@ -711,53 +714,123 @@ export const DdcDashboard = () => {
 
   return (
     <div className="ddc-dashboard sales-dashboard">
-      <header className="sales-header">
-        <div className="min-w-0">
-          <h1>{translate("ddc.dashboard.title")}</h1>
-          <p>
-            {t("ภาพรวมยอดขายและการติดตามลูกค้า", "Sales and customer activity")}
-          </p>
-        </div>
-        <div className="sales-actions">
-          {ERP_READ_ENABLED && (
-            <CanAccess resource="erp_integration" action="list">
+      {desktop ? (
+        <Executive
+          model={historyModel}
+          demand={demand}
+          report={evidence.data}
+          customers={kpis && canRead("companies") ? kpis.customers : undefined}
+          customerLink={listLink(
+            "companies",
+            kpis && kpis.customers !== data?.companies.length
+              ? recordFilter(kpis.records.companies)
+              : {},
+          )}
+          groupLink={listLink(
+            "companies",
+            recordFilter(fieldSummary.ungrouped),
+          )}
+          ungrouped={
+            !companiesPending &&
+            !groupsPending &&
+            !companiesError &&
+            canRead("companies")
+              ? fieldSummary.ungrouped.length
+              : undefined
+          }
+          overdue={
+            canRead("action_items")
+              ? (evidence.data?.metrics.find((m) => m.key === "actionsOverdue")
+                  ?.value ?? kpis?.records.overdueActions.length)
+              : undefined
+          }
+          taskCount={
+            canRead("action_items")
+              ? data?.actionItems.filter((r) =>
+                  ["open", "in_progress"].includes(r.status),
+                ).length
+              : undefined
+          }
+          onExport={
+            (!kpis && !historyModel && !evidence.data) ||
+            (remoteWorkspaceEnabled &&
+              (history.isPending || evidence.isPending))
+              ? undefined
+              : () => void exportSummary()
+          }
+          showInvoices={() => showSales("invoices")}
+          showSurvey={() => showDemand("survey")}
+          onPeriod={(from, to) => {
+            const next = new URLSearchParams(params);
+            next.set("from", from);
+            next.set("to", to);
+            setSelectedDemand(null);
+            setSelectedMeasure(null);
+            setParams(next, { replace: true });
+          }}
+        />
+      ) : (
+        <header className="sales-header">
+          <div className="min-w-0">
+            <h1>{translate("ddc.dashboard.title")}</h1>
+            <p>
+              {t(
+                "ภาพรวมยอดขายและการติดตามลูกค้า",
+                "Sales and customer activity",
+              )}
+            </p>
+          </div>
+          <div className="sales-actions">
+            {ERP_READ_ENABLED && (
+              <CanAccess resource="erp_integration" action="list">
+                <Link
+                  to="/erp-integration"
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  {locale === "th" ? "แดชบอร์ด ERP สด" : "ERP live dashboard"}
+                </Link>
+              </CanAccess>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              disabled={
+                (!kpis && !historyModel && !evidence.data) ||
+                (remoteWorkspaceEnabled &&
+                  (history.isPending || evidence.isPending))
+              }
+              onClick={() => void exportSummary()}
+            >
+              <FileSpreadsheet className="size-4" aria-hidden="true" />
+              {locale === "th" ? "ส่งออก Excel" : "Export Excel"}
+            </Button>
+            <CanAccess resource="activities" action="create">
               <Link
-                to="/erp-integration"
-                className={buttonVariants({ variant: "outline" })}
+                to="/field-visit"
+                className={buttonVariants({
+                  variant: "default",
+                  size: "default",
+                  className: "font-semibold",
+                })}
               >
-                {locale === "th" ? "แดชบอร์ด ERP สด" : "ERP live dashboard"}
+                <Plus className="size-4" aria-hidden="true" />
+                {translate("ddc.field.quick_visit")}
               </Link>
             </CanAccess>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="default"
-            disabled={
-              (!kpis && !historyModel && !evidence.data) ||
-              (remoteWorkspaceEnabled &&
-                (history.isPending || evidence.isPending))
-            }
-            onClick={() => void exportSummary()}
+          </div>
+        </header>
+      )}
+      {desktop && ERP_READ_ENABLED && (
+        <CanAccess resource="erp_integration" action="list">
+          <Link
+            to="/erp-integration"
+            className="justify-self-start font-semibold text-primary underline"
           >
-            <FileSpreadsheet className="size-4" aria-hidden="true" />
-            {locale === "th" ? "ส่งออก Excel" : "Export Excel"}
-          </Button>
-          <CanAccess resource="activities" action="create">
-            <Link
-              to="/field-visit"
-              className={buttonVariants({
-                variant: "default",
-                size: "default",
-                className: "font-semibold",
-              })}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              {translate("ddc.field.quick_visit")}
-            </Link>
-          </CanAccess>
-        </div>
-      </header>
+            {t("แดชบอร์ด ERP สด", "ERP live dashboard")}
+          </Link>
+        </CanAccess>
+      )}
 
       {remoteWorkspaceEnabled && identity && canReadOrders && (
         <ManagerHome

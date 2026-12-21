@@ -1,4 +1,7 @@
 import { DesignSlots } from "@/ddc/pages/pageDesign";
+import { useDesktop } from "@/ddc/desktop/useDesktop";
+import { useText } from "@/ddc/features/fulfillment/presentation";
+import "@/ddc/desktop/SalesPipeline.css";
 import type { ReactNode } from "react";
 import type { InputProps } from "ra-core";
 import {
@@ -36,6 +39,8 @@ import {
 } from "@/ddc/features/pipelineStages";
 
 const DealList = () => {
+  const desktop = useDesktop();
+  const t = useText();
   const { identity } = useGetIdentity();
   const { dealCategories } = useConfigurationContext();
   const translate = useTranslate();
@@ -88,24 +93,35 @@ const DealList = () => {
 
   return (
     <PipelineStagesProvider pipelineId={pipelineId}>
-      <List
-        perPage={100}
-        filter={{
-          "archived_at@is": null,
-          ...(pipelineId ? { pipeline_id: pipelineId } : {}),
-        }}
-        sort={{ field: "index", order: "DESC" }}
-        filters={dealFilters}
-        actions={<DealActions />}
-        pagination={null}
-      >
-        <DealLayout />
-      </List>
+      <section className={desktop ? "sales-pipeline" : "contents"}>
+        <List
+          disableBreadcrumb={desktop}
+          title={
+            desktop ? (
+              <span className="ag-title">
+                {t("โอกาสการขาย", "Sales pipeline")}
+              </span>
+            ) : undefined
+          }
+          perPage={100}
+          filter={{
+            "archived_at@is": null,
+            ...(pipelineId ? { pipeline_id: pipelineId } : {}),
+          }}
+          sort={{ field: "index", order: "DESC" }}
+          filters={dealFilters}
+          actions={<DealActions />}
+          pagination={null}
+        >
+          <DealLayout />
+        </List>
+      </section>
     </PipelineStagesProvider>
   );
 };
 
 const DealLayout = () => {
+  const desktop = useDesktop();
   const location = useLocation();
   const matchCreate = matchPath("/deals/create", location.pathname);
   const matchShow = matchPath("/deals/:id/show", location.pathname);
@@ -115,7 +131,7 @@ const DealLayout = () => {
   const hasFilters = filterValues && Object.keys(filterValues).length > 0;
 
   if (isPending) return null;
-  if (!data?.length && !hasFilters)
+  if (!data?.length && !hasFilters && !desktop)
     return (
       <>
         <DealEmpty>
@@ -131,6 +147,7 @@ const DealLayout = () => {
         <DealListContent />
         <DealArchivedList />
       </DesignSlots>
+      {desktop && !data?.length && !hasFilters && !matchCreate && <DealEmpty />}
       <DealCreate open={!!matchCreate} />
       <DealEdit open={!!matchEdit && !matchCreate} id={matchEdit?.params.id} />
       <DealShow open={!!matchShow} id={matchShow?.params.id} />
@@ -139,7 +156,7 @@ const DealLayout = () => {
 };
 
 const DealActions = () => (
-  <TopToolbar>
+  <TopToolbar className="sales-tools">
     <PipelineSelector />
     <FilterButton />
     <CanAccess resource="deals" action="import">

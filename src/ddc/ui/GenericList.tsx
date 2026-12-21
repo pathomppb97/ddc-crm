@@ -1,3 +1,6 @@
+import { useDesktop } from "../desktop/useDesktop";
+import { FieldRegister } from "../desktop/FieldRegister";
+import { SalesRegister } from "../desktop/SalesDetails";
 import { useEffect, useState } from "react";
 import {
   ListBase,
@@ -237,6 +240,16 @@ export const makeGenericList = (
   ext: ResourceExtensions = {},
 ) => {
   const GenericList = () => {
+    const desktop = useDesktop();
+    const pageSizes: Record<string, number> = {
+      companies: 7,
+      customer_samples: 8,
+      machine_models: 5,
+    };
+    const perPage =
+      desktop && !isDesignPreview ? (pageSizes[def.name] ?? 25) : 25;
+    const Register =
+      def.name === "dev_projects" ? SalesRegister : FieldRegister;
     const label = useLabel();
     const hint =
       def.name === "companies"
@@ -247,18 +260,20 @@ export const makeGenericList = (
         : label({ th: "ค้นหาในรายการ", en: "Search this list" });
     return (
       <section className="ddc-resource-list">
-        <ListBase sort={def.sort} perPage={25}>
-          {isDesignPreview && <PreviewRecord resource={def.name} />}
-          <GenericListHeader def={def} importResource={ext.importResource} />
-          <GenericListFilters
-            def={def}
-            hint={hint}
-            chips={ext.statusChips !== false}
-          />
-          <div className="my-2 min-w-0">
-            <GenericListBody def={def} ext={ext} />
-          </div>
-          <ListPagination />
+        <ListBase sort={def.sort} perPage={perPage}>
+          <Register def={def}>
+            {isDesignPreview && <PreviewRecord resource={def.name} />}
+            <GenericListHeader def={def} importResource={ext.importResource} />
+            <GenericListFilters
+              def={def}
+              hint={hint}
+              chips={ext.statusChips !== false}
+            />
+            <div className="my-2 min-w-0">
+              <GenericListBody def={def} ext={ext} />
+            </div>
+            <ListPagination />
+          </Register>
         </ListBase>
       </section>
     );

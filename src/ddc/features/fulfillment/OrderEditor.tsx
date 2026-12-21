@@ -73,6 +73,7 @@ const columns = "ff-editor-grid";
 export function OrderEditor({
   initial,
   focusStock = false,
+  focusSection,
   source,
   companyId,
   companyName,
@@ -82,6 +83,7 @@ export function OrderEditor({
 }: {
   initial?: FulfillmentRecord;
   focusStock?: boolean;
+  focusSection?: "procurement" | "delivery";
   source?: SourceOrderDraft;
   companyId?: string;
   companyName?: string;
@@ -696,6 +698,7 @@ export function OrderEditor({
           <div className={columns}>
             <Field label={t("สถานะ PR", "PR status")}>
               <select
+                autoFocus={focusSection === "procurement"}
                 className={selectStyle}
                 value={draft.prStatus}
                 onChange={(e) => set("prStatus", e.target.value as PrStatus)}
@@ -748,6 +751,7 @@ export function OrderEditor({
               variant="outline"
               size="sm"
               type="button"
+              autoFocus={focusSection === "delivery"}
               onClick={() =>
                 set("shipments", [
                   ...draft.shipments,

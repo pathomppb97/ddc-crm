@@ -1,4 +1,6 @@
 import { QuickContact, ReviewEvidence } from "../QuickContact";
+import { useDesktop } from "../../desktop/useDesktop";
+import { CustomerMetrics, CustomerOverview } from "../../desktop/FieldCustomer";
 import { remoteWorkspaceEnabled } from "../../providers/remoteWorkspace";
 import { canCreateSoRequest } from "../../layout/navAccess";
 import { useMemo, useState } from "react";
@@ -27,6 +29,7 @@ import { RequestsTab } from "./customer360/RequestsTab";
 import { PurchasesTab } from "./customer360/PurchasesTab";
 import { FleetTab, RequirementsTab, SamplesTab } from "./customer360/ExcelTabs";
 import {
+  BarChart3,
   Check,
   Clock,
   MessageCircle,
@@ -59,6 +62,7 @@ import {
 } from "./CustomerGroupBadge";
 
 export const Customer360Panel = () => {
+  const desktop = useDesktop();
   const [searchParams, setSearchParams] = useSearchParams();
   const record = useRecordContext<Record<string, any>>();
   const locale = useDdcLocale();
@@ -161,7 +165,7 @@ export const Customer360Panel = () => {
     },
     { enabled: companyId != null },
   );
-  const { data: samples = [] } = useGetList(
+  const { data: samples = [], isSuccess: samplesLoaded } = useGetList(
     "customer_samples",
     {
       filter: { company_id: companyId },
@@ -213,9 +217,27 @@ export const Customer360Panel = () => {
     [activities],
   );
 
-  const tabs = availableTabs(canReadOrders);
-  const activeTab = tabFromParams(searchParams, tabs);
-  const selectTab = (tab: C360Tab) =>
+  const visible = availableTabs(canReadOrders);
+  const priority: C360Tab[] = [
+    "contacts",
+    "fleet",
+    "requirements",
+    "samples",
+    "requests",
+  ];
+  const tabs = desktop
+    ? [
+        ...priority.filter((tab) => visible.includes(tab)),
+        ...visible.filter((tab) => !priority.includes(tab)),
+      ]
+    : visible;
+  const activeTab =
+    desktop &&
+    (!searchParams.has(C360_PARAM) ||
+      searchParams.get(C360_PARAM) === "overview")
+      ? "overview"
+      : tabFromParams(searchParams, tabs);
+  const selectTab = (tab: C360Tab | "overview") =>
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -331,6 +353,18 @@ export const Customer360Panel = () => {
   return (
     <div className="field-customer c360 space-y-4">
       <C360Header
+        metrics={
+          desktop ? (
+            <CustomerMetrics
+              companyId={record.id}
+              fleet={
+                latestCap?.total_vehicles ??
+                (latestFleets.length ? capVehicles : null)
+              }
+              samples={samplesLoaded ? samples.length : undefined}
+            />
+          ) : null
+        }
         record={record}
         locale={locale}
         group={
@@ -377,7 +411,7 @@ export const Customer360Panel = () => {
         )}
       </C360Header>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="fd-account-tabs grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="c360-card min-w-0 p-3 sm:p-4">
           {/* Customer 360° workspace; active tab kept in the URL */}
           <Tabs
@@ -389,6 +423,12 @@ export const Customer360Panel = () => {
               aria-label={locale === "th" ? "ข้อมูลลูกค้า" : "Customer details"}
               className="c360-tabs h-auto! w-full justify-start rounded-none bg-transparent p-0"
             >
+              {desktop && (
+                <TabsTrigger value="overview" className="c360-tab">
+                  <BarChart3 />
+                  {locale === "th" ? "ภาพรวม" : "Overview"}
+                </TabsTrigger>
+              )}
               {tabs.map((tab) => {
                 const meta = C360_TAB_META[tab];
                 const count = tabCounts[tab];
@@ -406,6 +446,16 @@ export const Customer360Panel = () => {
               })}
             </TabsList>
 
+            {desktop && (
+              <TabsContent value="overview">
+                <CustomerOverview
+                  companyId={record.id}
+                  activities={canReadVisits ? sortedActivities : []}
+                  requirements={excelReqs}
+                  openTimeline={() => selectTab("timeline")}
+                />
+              </TabsContent>
+            )}
             {canReadOrders && (
               <>
                 <TabsContent value="requests" className="mt-3">

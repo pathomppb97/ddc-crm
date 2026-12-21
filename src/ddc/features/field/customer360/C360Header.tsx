@@ -31,6 +31,7 @@ export type C360HeaderProps = {
   roleKey?: string | null;
   canVisit: boolean;
   canReadOrders: boolean;
+  metrics?: ReactNode;
   /** Group assignment strip and tab bar rendered under the title row. */
   children?: ReactNode;
 };
@@ -57,7 +58,7 @@ export function C360Header(props: C360HeaderProps) {
         <ArrowLeft className="size-4" aria-hidden="true" />
         {th ? "ลูกค้าทั้งหมด" : "All customers"}
       </Link>
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="fd-customer-grid flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
           <div aria-hidden="true" className="c360-avatar c360-avatar--lg">
             {customerInitials(record.name)}
@@ -153,9 +154,19 @@ export function C360Header(props: C360HeaderProps) {
             </Link>
           )}
         </div>
+        {props.metrics}
       </div>
       {master?.customer_account && <D365Master record={record} th={th} />}
-      {props.children}
+      {props.metrics && props.children ? (
+        <details className="fd-assign">
+          <summary>
+            {th ? "ยืนยันกลุ่มลูกค้า" : "Assign customer group"}
+          </summary>
+          {props.children}
+        </details>
+      ) : (
+        props.children
+      )}
     </header>
   );
 }

@@ -1,3 +1,5 @@
+import { useDesktop } from "../../desktop/useDesktop";
+import { WeeklySchedule } from "../../desktop/DailyDesk";
 import { useSearchParams } from "react-router";
 import { CalendarDays, History, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,10 +29,18 @@ export const VisitsHub = ({ defaultView = "calendar" }: VisitsHubProps) => {
   const locale = useDdcLocale();
   const [params, setParams] = useSearchParams();
   const view = parseView(params.get(VISITS_MODE_PARAM), defaultView);
+  const desktop = useDesktop();
   const today = useBangkokDate();
   const from = startOfDay(shiftDate(today, -7));
   const to = startOfDay(shiftDate(today, 31));
 
+  if (
+    desktop &&
+    view === "calendar" &&
+    !params.has("view") &&
+    params.get("period") !== "month"
+  )
+    return <WeeklySchedule today={today} />;
   return (
     <div className="py-2">
       <div
@@ -38,6 +48,15 @@ export const VisitsHub = ({ defaultView = "calendar" }: VisitsHubProps) => {
         aria-label={locale === "th" ? "มุมมองการเข้าพบ" : "Visit views"}
         className="flex flex-wrap gap-1.5"
       >
+        {desktop && (
+          <Button
+            variant="ghost"
+            className="min-h-11"
+            onClick={() => setParams({ mode: "calendar" })}
+          >
+            {locale === "th" ? "สัปดาห์" : "Week"}
+          </Button>
+        )}
         {VIEWS.map(({ id, th, en, icon: Icon }) => (
           <Button
             key={id}
@@ -49,13 +68,20 @@ export const VisitsHub = ({ defaultView = "calendar" }: VisitsHubProps) => {
             onClick={() => {
               const next = new URLSearchParams(params);
               next.set(VISITS_MODE_PARAM, id);
+              if (desktop && id === "calendar") next.set("period", "month");
               // Calendar sales queues (?view=) only apply to the calendar view.
               if (id !== "calendar") next.delete("view");
               setParams(next, { replace: true });
             }}
           >
             <Icon className="size-4" />
-            {locale === "th" ? th : en}
+            {desktop && id === "calendar"
+              ? locale === "th"
+                ? "เดือน"
+                : "Month"
+              : locale === "th"
+                ? th
+                : en}
           </Button>
         ))}
       </div>
