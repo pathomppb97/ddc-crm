@@ -195,7 +195,7 @@ export function DdcSearch({
   }
   const mobile = useIsMobile();
   const hint = mobile
-    ? t("ค้นหาใน CRM", "Search CRM")
+    ? t("ค้นหา", "Search")
     : t(
         "ค้นหาลูกค้า ออเดอร์ สินค้า หรือเมนู",
         "Search customers, orders, products or menus",
