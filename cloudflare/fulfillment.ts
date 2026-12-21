@@ -397,7 +397,16 @@ export async function handleFulfillmentApi(
     )
       return forbidden();
     const { listMirrored } = await import("./salesOrderMirror.ts");
-    return listMirrored(db, url);
+    const { isFieldSales, salesAccounts } = await import("./salesScope.ts");
+    const customer = url.searchParams.get("companyId");
+    const allowed = isFieldSales(account.role_key)
+      ? new Map(
+          [...(await salesAccounts(db, account.id))].filter(
+            ([, ids]) => customer === null || ids.has(customer),
+          ),
+        )
+      : null;
+    return listMirrored(db, url, allowed);
   }
   if (id === "forecast-actual" && segments.length === 1) {
     const { handleForecastActual } = await import("./forecastActual.ts");

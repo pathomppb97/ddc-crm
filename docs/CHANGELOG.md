@@ -1,5 +1,10 @@
 # DDC Agriculture CRM — Enterprise Changelog
 
+## 2026-12-21 — Sales history
+
+Customer 360 reads all years for assigned Sales customers. Scoped recent register and dashboard history. Protected CRM assignments and D365 mappings.
+
+
 ## 2026-12-21 — In-place details across the 22 desktop screens
 
 Added [per-screen actions](ddc/brand-spec.md#desktop-action-review-21-december-2026), related record previews, dialog navigation, keyboard search previews, filtered reports and password help. Customer 360 can now read [older D365 sales orders](ddc/ERP-INTEGRATION.md#customer-360-order-history) on demand, show lines and reconcile the billing history with invoice and credit documents. The rolling register sync, access grants, CRM schema and ERP writes are unchanged.

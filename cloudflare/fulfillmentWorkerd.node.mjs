@@ -632,6 +632,7 @@ test("Isolated production contract: explicit approval, mapped customer, separate
       JSON.stringify([
         {
           id: 21,
+          sales_id: 1000009,
           custom_fields: {
             d365_master: {
               environment: "production",

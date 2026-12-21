@@ -292,7 +292,8 @@ test("live LINE orders expose only chart fields and preserve the separate histor
   await grant({});
   assert.equal((await load("seller")).lineOrders, null);
   await grant({ sales_orders: "own" });
-  assert.deepEqual(await orderIds(), ["line-1", "LINE-2"]);
+  // Sales must also own the customer even with a broad customer grant.
+  assert.deepEqual(await orderIds(), ["line-1"]);
   await grant({ sales_orders: "all", customers: "own" });
   assert.deepEqual(await orderIds(), ["line-1", "LINE-3"]);
   await grant({ sales_orders: "all", reports: "own" });

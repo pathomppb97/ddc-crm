@@ -57,6 +57,7 @@ type Page = {
   sync?: { since?: string };
 };
 export function useCompanyErpOrders(
+  companyId: string | number,
   account: string | null | undefined,
   enabled: boolean,
 ) {
@@ -64,42 +65,51 @@ export function useCompanyErpOrders(
   const q = (account ?? "").trim();
   const active = enabled && !!q && identity != null;
   const live = useInfiniteQuery({
-    queryKey: ["customer-orders", identity?.id, q],
+    queryKey: ["customer-orders", identity?.id, companyId, q],
     initialPageParam: 0,
     queryFn: ({ signal, pageParam }) =>
       erpRequest<Page>(
-        `bridge?${new URLSearchParams({ domain: "customer-orders", ref: q, offset: String(pageParam) })}`,
+        `bridge?${new URLSearchParams({ domain: "customer-orders", companyId: String(companyId), ref: q, offset: String(pageParam) })}`,
         { signal },
       ),
     getNextPageParam: (last, _, offset) =>
       last.more ? offset + last.rows.length : undefined,
     enabled: active && ERP_READ_ENABLED,
-    staleTime: 60_000,
+    staleTime: 0,
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
     meta: { persist: false },
   });
-  const fallback = !ERP_READ_ENABLED || (live.isError && !live.data);
+  const unassigned =
+    live.error instanceof ErpRequestError &&
+    live.error.code === "customer_not_assigned";
+  const fallback =
+    !ERP_READ_ENABLED || (live.isError && !live.data && !unassigned);
   const recent = useInfiniteQuery({
-    queryKey: ["customer-orders-recent", identity?.id, q],
+    queryKey: ["customer-orders-recent", identity?.id, companyId, q],
     initialPageParam: 0,
     queryFn: ({ signal, pageParam }) =>
       fulfillmentRequest<Page>(
-        "/erp-orders?" + new URLSearchParams({ q, offset: String(pageParam) }),
+        "/erp-orders?" +
+          new URLSearchParams({
+            q,
+            companyId: String(companyId),
+            offset: String(pageParam),
+          }),
         { signal },
       ),
     getNextPageParam: (last, _, offset) =>
       last.more ? offset + last.rows.length : undefined,
     enabled: active && fallback,
-    staleTime: 60_000,
+    staleTime: 0,
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
     meta: { persist: false },
   });
   const source = fallback ? recent : live;
-  const pages = source.data?.pages;
+  const pages = unassigned ? undefined : source.data?.pages;
   const rows = [
     ...new Map(
       pages?.flatMap((page) => page.rows).map((row) => [row.so, row]),
@@ -108,6 +118,7 @@ export function useCompanyErpOrders(
   return {
     rows,
     fallback,
+    unassigned,
     denied: live.error instanceof ErpRequestError && live.error.status === 403,
     page: pages?.[0],
     isPending: source.isPending,

@@ -6,6 +6,7 @@ import { fulfillmentRequest } from "./client";
 import { useText } from "./presentation";
 type Row = {
   so: string;
+  companyId?: string;
   account: string;
   customer: string;
   reference: string;
@@ -135,6 +136,13 @@ export function ErpOrderRegister({
                   })}
                 </p>
                 <div className="flex flex-wrap gap-4 text-primary underline">
+                  {r.companyId && (
+                    <Link
+                      to={`/companies/${encodeURIComponent(r.companyId)}/show?c360=purchases`}
+                    >
+                      {t("ประวัติ D365 ทุกปี", "All years in D365")}
+                    </Link>
+                  )}
                   {r.forecast_id && (
                     <Link
                       to={

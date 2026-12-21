@@ -1,3 +1,4 @@
+import { isFieldSales } from "./salesScope.ts";
 import {
   dashboardScope,
   loadDashboardReadGrants,
@@ -126,7 +127,10 @@ export async function handleDashboardHistory(
   const read = (resource: string) =>
     restricted.has(resource) ? undefined : dashboardScope(grants, resource);
   const reportScope = read("reports");
-  const customers = read("customers");
+  const customers =
+    isFieldSales(account.role_key) && read("customers")
+      ? "own"
+      : read("customers");
   const orderScope = read("sales_orders");
   const orders = intersect(reportScope, customers, orderScope);
   const invoices = intersect(reportScope, customers, read("erp_documents"));

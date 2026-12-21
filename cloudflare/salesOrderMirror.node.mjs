@@ -10,6 +10,7 @@ test("D365 orders are scoped to mapped customers and one D365 number never creat
       JSON.stringify([
         {
           id: 21,
+          sales_id: 1000001,
           custom_fields: {
             d365_master: {
               environment: "production",
@@ -50,7 +51,20 @@ test("D365 orders are scoped to mapped customers and one D365 number never creat
   await request(null, "GET", path, null, 401);
   await request("viewer", "GET", path, null, 403);
   const a = await request("seller", "GET", path + "?q=SSO1", null, 200);
+  assert.equal(
+    (await request("other", "GET", path + "?q=SSO1", null, 200)).rows.length,
+    0,
+  );
   assert.equal(a.rows.length, 1);
+  assert.equal(a.rows[0].companyId, "21");
+  const wrong = await request(
+    "seller",
+    "GET",
+    path + "?companyId=22",
+    null,
+    200,
+  );
+  assert.equal(wrong.rows.length, 0);
   assert.equal(a.rows[0].status, "Invoiced");
   assert.equal(a.rows[0].customer, "Farm");
   assert.equal(

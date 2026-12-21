@@ -309,7 +309,7 @@ test("authorized CRM accounts use the application's credential; ERP denials do n
 test("customer history reads mapped accounts beyond the register window and enforces scope", async (t) => {
   const { db, route, configure, grantRole, crmSession } = fixture(t, true);
   configure();
-  const role = "sales_engineer";
+  const role = "system_admin";
   const user = crmSession(role);
   const req = (query = "ref=QA0001") =>
     route("/api/erp/bridge?domain=customer-orders&" + query, user);
@@ -380,4 +380,73 @@ test("customer history reads mapped accounts beyond the register window and enfo
   assert.equal(reads[0][1], "GET");
   mismatch = true;
   assert.equal((await req()).status, 502);
+});
+
+test("field sales order history checks current ownership and the SO account on every read", async (t) => {
+  const { db, route, configure, grantRole, crmSession } = fixture(t, true);
+  configure();
+  const alice = crmSession("sales_rep"),
+    bob = crmSession("sales_engineer");
+  grantRole("sales_rep", [["customers"], ["sales_orders"]]);
+  const assign = (id) =>
+    db
+      .prepare(
+        "INSERT OR REPLACE INTO crm_collections(name,body,updated_at) VALUES ('companies',?,0)",
+      )
+      .run(
+        JSON.stringify([
+          {
+            id: 21,
+            sales_id: id ? 1000000 + id : null,
+            custom_fields: {
+              d365_master: {
+                company: "ddc",
+                environment: "production",
+                customer_account: "C1",
+              },
+            },
+          },
+        ]),
+      );
+  const req = (user, domain = "customer-orders&ref=C1", id = 21) =>
+    route("/api/erp/bridge?companyId=" + id + "&domain=" + domain, user);
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const target = new URL(url);
+    if (target.hostname === "login.microsoftonline.com")
+      return Response.json({
+        token_type: "Bearer",
+        access_token: random(),
+        expires_in: 3600,
+      });
+    calls++;
+    const wrong = target.searchParams.get("$filter").includes("OTHER");
+    return Response.json({
+      value: [
+        {
+          dataAreaId: "ddc",
+          SalesOrderNumber: wrong ? "OTHER" : "OLD",
+          OrderingCustomerAccountNumber: wrong ? "C2" : "C1",
+          OrderCreationDateTime: "2018-01-02T00:00:00Z",
+          SalesOrderStatus: "Invoiced",
+          LineNumber: 1,
+          ItemNumber: "ABC",
+        },
+      ],
+    });
+  });
+  assign(null);
+  assert.equal((await req(alice)).status, 403);
+  assign(alice.id);
+  assert.equal((await req(bob)).status, 403);
+  assert.equal((await req(alice, undefined, 22)).status, 403);
+  assert.equal((await req(alice, "customer-orders&ref=C2")).status, 403);
+  assert.equal(calls, 0);
+  assert.equal((await (await req(alice)).json()).rows[0].so, "OLD");
+  assert.equal((await req(alice, "lines&account=C1&ref=OTHER")).status, 403);
+  assert.equal((await req(alice, "lines&account=C1&ref=OLD")).status, 200);
+  assert.equal((await req(alice, "chain&ref=OLD")).status, 403);
+  assign(bob.id);
+  assert.equal((await req(alice)).status, 403);
+  assert.equal((await req(bob)).status, 200);
 });

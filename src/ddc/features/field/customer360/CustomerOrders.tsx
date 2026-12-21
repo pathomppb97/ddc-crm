@@ -39,7 +39,7 @@ function OrderLines({
     queryKey: ["customer-order-lines", identity?.id, order.account, order.so],
     queryFn: ({ signal }) =>
       erpRequest<{ result: { lines: Line[] } }>(
-        `bridge?domain=lines&ref=${encodeURIComponent(order.so)}`,
+        `bridge?domain=lines&companyId=${encodeURIComponent(companyId)}&account=${encodeURIComponent(order.account)}&ref=${encodeURIComponent(order.so)}`,
         { signal },
       ),
     enabled: !!identity && ERP_READ_ENABLED,
@@ -128,7 +128,7 @@ export function CustomerOrders({
   compact = false,
 }: Company & { account?: string | null; compact?: boolean }) {
   const t = useText();
-  const erp = useCompanyErpOrders(account, true);
+  const erp = useCompanyErpOrders(companyId, account, true);
   const [selected, setSelected] = useState<ErpOrder>();
   const [expanded, expand] = useState(false);
   const { d365 } = purchaseHistory(erp.rows, account, []);
@@ -139,6 +139,15 @@ export function CustomerOrders({
     return (
       <p className="c360-card p-4">
         {t("ยังไม่ได้ผูกรหัสลูกค้า D365", "No D365 customer account linked")}
+      </p>
+    );
+  if (erp.unassigned)
+    return (
+      <p className="c360-card p-4" role="status">
+        {t(
+          "ดูประวัติได้เฉพาะลูกค้าที่ได้รับมอบหมายใน CRM กรุณาติดต่อผู้จัดการเพื่อตรวจสอบผู้รับผิดชอบ",
+          "Order history is limited to assigned customers. Ask your manager to check ownership.",
+        )}
       </p>
     );
   const limit = compact ? 5 : 10;

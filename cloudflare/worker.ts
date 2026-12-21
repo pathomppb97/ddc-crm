@@ -1278,6 +1278,35 @@ async function handleWorkspaceApi(
     const serializedEntries: Array<[string, string]> = [];
     const changesForAudit: Change[] = [];
     for (const [name, rows] of entries) {
+      if (name === "companies" && isFieldSales(account.role_key)) {
+        const before = new Map(
+          (stored.get(name) ?? []).map((r) => [String(r.id), r]),
+        );
+        const master = (r?: Record<string, unknown>) =>
+          JSON.stringify(
+            (r?.custom_fields as Record<string, unknown> | undefined)
+              ?.d365_master ?? null,
+          );
+        for (const row of rows as Rows) {
+          const old = before.get(String(row.id));
+          if (
+            master(old) !== master(row) ||
+            (old && String(old.sales_id ?? "") !== String(row.sales_id ?? ""))
+          )
+            return jsonResponse(403, {
+              error: "Customer assignment and ERP mapping require a manager",
+            });
+        }
+        const ids = new Set((rows as Rows).map((r) => String(r.id)));
+        if (
+          [...before].some(
+            ([id, row]) => master(row) !== "null" && !ids.has(id),
+          )
+        )
+          return jsonResponse(403, {
+            error: "Mapped customer removal requires a manager",
+          });
+      }
       const evaluated = evaluatePatch(
         subject,
         name,
@@ -1556,6 +1585,7 @@ async function erpReadGrants(
   return new Set(results.map((row) => row.resource));
 }
 
+import { isFieldSales, salesAccounts } from "./salesScope.ts";
 async function handleErpApi(
   request: Request,
   url: URL,
@@ -1591,7 +1621,42 @@ async function handleErpApi(
     account.role_key === "super_admin"
       ? null
       : await erpReadGrants(env, account.role_key);
-  if (grants && !grants.has("erp_integration")) {
+  const fieldSales = isFieldSales(account.role_key);
+  const domainName = url.searchParams.get("domain");
+  const historyRead =
+    fieldSales &&
+    action === "bridge" &&
+    (domainName === "customer-orders" || domainName === "lines");
+  if (fieldSales && action === "bridge" && !historyRead)
+    return jsonResponse(403, { error: "Restricted ERP data" });
+  if (historyRead) {
+    const { loadDashboardReadGrants, restrictedDashboardResources } =
+      await import("./dashboardAccess.ts");
+    const permissions = await loadDashboardReadGrants(env.DB, account);
+    const restricted = await restrictedDashboardResources(env.DB, account);
+    if (
+      ["customers", "sales_orders"].some(
+        (key) =>
+          restricted.has(key) ||
+          (account.role_key === "sales_rep" && !permissions.has(key)),
+      )
+    )
+      return jsonResponse(403, { error: "CRM read permission required" });
+    const code =
+      (domainName === "lines"
+        ? url.searchParams.get("account")
+        : url.searchParams.get("ref")) ?? "";
+    const companyId = url.searchParams.get("companyId") ?? "";
+    if (
+      !validRef(code) ||
+      !(await salesAccounts(env.DB, account.id)).get(code)?.has(companyId)
+    )
+      return jsonResponse(403, {
+        code: "customer_not_assigned",
+        error: "Customer is not assigned to you",
+      });
+  }
+  if (!historyRead && grants && !grants.has("erp_integration")) {
     return jsonResponse(403, {
       code: "crm_erp_read_denied",
       error: "บทบาท CRM ของคุณยังไม่มีสิทธิ์อ่าน ERP",
@@ -1609,7 +1674,11 @@ async function handleErpApi(
       return jsonResponse(200, { health: health ? JSON.parse(health) : null });
     }
     if (domain === "customer-orders") {
-      if (grants && (!grants.has("sales_orders") || !grants.has("customers")))
+      if (
+        !historyRead &&
+        grants &&
+        (!grants.has("sales_orders") || !grants.has("customers"))
+      )
         return jsonResponse(403, { error: "CRM read permission required" });
       const offset = Number(url.searchParams.get("offset") ?? 0);
       if (
@@ -1661,7 +1730,7 @@ async function handleErpApi(
       domain === "chain"
         ? ["sales_orders", "products", "customers", "erp_documents"]
         : [sources[domain as Domain][3]];
-    if (grants && required.some((r) => !grants.has(r)))
+    if (!historyRead && grants && required.some((r) => !grants.has(r)))
       return jsonResponse(403, { error: "CRM read permission required" });
     const signal = AbortSignal.any([
       request.signal,
@@ -1669,6 +1738,15 @@ async function handleErpApi(
     ]);
     try {
       const token = await getErpServiceToken(env, ctx);
+      if (historyRead) {
+        const header = await readDomain(token, signal, "so", ref);
+        if (
+          header.length !== 1 ||
+          header[0].OrderingCustomerAccountNumber !==
+            url.searchParams.get("account")
+        )
+          return jsonResponse(403, { error: "Order outside assigned account" });
+      }
       const data =
         domain === "chain"
           ? await readChain(token, ref, signal)

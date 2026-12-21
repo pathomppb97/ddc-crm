@@ -143,7 +143,12 @@ export async function syncSalesOrders(
     await db.batch(values.slice(i, i + 50).map((h) => mirrorStatement(db, h)));
   return { accounts: accounts.length, orders: values.length, since };
 }
-export async function listMirrored(db: D1Database, url: URL) {
+export async function listMirrored(
+  db: D1Database,
+  url: URL,
+  owners: Map<string, Set<string>> | null = null,
+) {
+  const accounts = owners ? [...owners.keys()] : null;
   const q = (url.searchParams.get("q") || "").trim().toUpperCase(),
     offset = Number(url.searchParams.get("offset") ?? 0);
   if (q.length > 100 || !Number.isSafeInteger(offset) || offset < 0)
@@ -154,16 +159,24 @@ export async function listMirrored(db: D1Database, url: URL) {
 SELECT s.*,n.customer,r.forecast_id,o.id AS tracking_id FROM crm_erp_sales_orders s JOIN names n ON n.code=s.account
 LEFT JOIN crm_so_requests r ON r.id=s.request_id
 LEFT JOIN crm_fulfillment_orders o ON o.id=(SELECT id FROM crm_fulfillment_orders WHERE upper(json_extract(body,'$.customerOrder.salesOrderNo'))=s.so OR order_no_key=s.so LIMIT 1)
-WHERE instr(upper(s.so||' '||s.account||' '||s.reference||' '||coalesce(n.customer,'')),?)>0 ORDER BY s.created_at DESC,s.so LIMIT 51 OFFSET ?`,
+WHERE (? IS NULL OR s.account IN (SELECT value FROM json_each(?))) AND instr(upper(s.so||' '||s.account||' '||s.reference||' '||coalesce(n.customer,'')),?)>0 ORDER BY s.created_at DESC,s.so LIMIT 51 OFFSET ?`,
     )
-    .bind(q, offset)
+    .bind(
+      accounts ? JSON.stringify(accounts) : null,
+      JSON.stringify(accounts),
+      q,
+      offset,
+    )
     .all();
   const health = await db
     .prepare("SELECT value FROM crm_meta WHERE key='inventory_bridge_health'")
     .first<string>("value");
   const h = health ? JSON.parse(health) : {};
   return jsonResponse(200, {
-    rows: rows.results.slice(0, 50),
+    rows: rows.results.slice(0, 50).map((row) => {
+      const ids = owners?.get(String(row.account));
+      return ids?.size === 1 ? { ...row, companyId: [...ids][0] } : row;
+    }),
     more: rows.results.length > 50,
     lastRun: h.started,
     sync: h.salesMirror ?? null,
