@@ -1,12 +1,12 @@
 /* SO request queue (Clean Enterprise): work-first list + right detail panel. */
 .rq-queue {
-  --rq-ground: #f4f2ee;
-  --rq-rule: #e6e2da;
-  --rq-ink: #1c1b19;
-  --rq-muted: #6b675f;
-  --rq-primary: #1f7a4d;
-  --rq-primary-hover: #0b5d3b;
-  --rq-dark: #13201a;
+  --rq-ground: #f6f6f4;
+  --rq-rule: #e5e6e1;
+  --rq-ink: #141619;
+  --rq-muted: #717885;
+  --rq-primary: #c8102e;
+  --rq-primary-hover: #a90d26;
+  --rq-dark: #141619;
   display: grid;
   gap: 16px;
   color: var(--rq-ink);
@@ -46,7 +46,7 @@
 .rq-detail {
   background: #fff;
   border: 1px solid var(--rq-rule);
-  border-radius: 16px;
+  border-radius: 10px;
 }
 .rq-kpi {
   display: grid;

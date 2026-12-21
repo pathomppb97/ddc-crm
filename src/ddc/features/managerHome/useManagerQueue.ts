@@ -37,14 +37,14 @@ export function useManagerQueue(actor: string | number | undefined) {
     refetchInterval: 30_000,
     retry: false,
   });
-  const pending = useMemo(
+  const allGroups = useMemo(
     () =>
-      pendingCoChecks(
-        buildGroups(forecasts.data?.plans ?? [], requests.data?.requests ?? []),
-      ),
+      buildGroups(forecasts.data?.plans ?? [], requests.data?.requests ?? []),
     [forecasts.data, requests.data],
   );
+  const pending = useMemo(() => pendingCoChecks(allGroups), [allGroups]);
   return {
+    allGroups,
     pending,
     queue: requests.data,
     isManager: Boolean(requests.data?.manager),

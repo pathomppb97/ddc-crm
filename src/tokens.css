@@ -70,23 +70,23 @@
   --tracking-display: -0.02em;
   --display-weight: 600;
 
-  /* The same intent colors are shared by forms, tables and navigation. */
-  --color-paper: #f4f2ee;
-  --color-paper-2: #efece6;
-  --color-paper-3: #e6e2da;
+  /* Industrial Precision — Warm off-white paper, deep charcoal ink, restrained DDC Red brand anchor */
+  --color-paper: #f6f6f4;
+  --color-paper-2: #f0f0ec;
+  --color-paper-3: #e7e7e2;
   --color-cotton: #ffffff;
-  --color-ink: #1a1a17;
-  --color-ink-2: #3a3833;
-  --color-ink-muted: #6b675f;
-  --color-rule: #e6e2da;
-  --color-rule-2: #d6d1c6;
-  --color-field-edge: #cfc9bd;
-  --color-brand: #1f7a4d;
-  --color-brand-hover: #0b5d3b;
-  --color-brand-ink: white;
-  --color-brand-soft: #e3f2e8;
-  --color-brand-soft-ink: #0b5d3b;
-  --color-focus: #1f7a4d;
+  --color-ink: #141619;
+  --color-ink-2: #4a4f59;
+  --color-ink-muted: #717885;
+  --color-rule: #e5e6e1;
+  --color-rule-2: #cfd2cc;
+  --color-field-edge: #cfd2cc;
+  --color-brand: #c8102e;
+  --color-brand-hover: #a90d26;
+  --color-brand-ink: #ffffff;
+  --color-brand-soft: #fdf2f4;
+  --color-brand-soft-ink: #a90d26;
+  --color-focus: #c8102e;
 
   /* Semantic states (OKLCH, high contrast) */
   --color-success: #0b5d3b;
@@ -135,10 +135,10 @@
   --group-farm-fg: oklch(35% 0.08 158);
   --group-farm-bd: oklch(83.5% 0.048 156);
 
-  /* Radii & quiet tactile light-mode card elevation */
-  --radius: 0.75rem;
-  --radius-card: 16px;
-  --radius-input: 12px;
+  /* Radii & crisp industrial borders */
+  --radius: 0.5rem;
+  --radius-card: 10px;
+  --radius-input: 6px;
   --radius-pill: 999px;
   --rule-hair: 1px;
   --shadow-card: none;
@@ -166,14 +166,14 @@
   --input: var(--color-field-edge);
   --ring: var(--color-focus);
 
-  /* Navigation */
-  --sidebar: #13201a;
-  --sidebar-foreground: #c9d6ce;
-  --sidebar-primary: var(--color-brand);
-  --sidebar-primary-foreground: var(--color-brand-ink);
-  --sidebar-accent: rgb(255 255 255 / 0.07);
+  /* Navigation — Deep Charcoal Industrial Sidebar */
+  --sidebar: #141619;
+  --sidebar-foreground: #d1d5db;
+  --sidebar-primary: #262a31;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1e2126;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-border: #282c34;
   --sidebar-ring: var(--color-focus);
 
   /* Data-viz restrained ramp: quiet stone context -> mid sage -> DDC Emerald emphasis */

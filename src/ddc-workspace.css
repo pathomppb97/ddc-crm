@@ -85,7 +85,7 @@
   background: var(--sidebar-primary);
   color: var(--sidebar-primary-foreground);
   font-weight: 600;
-  box-shadow: none;
+  box-shadow: inset 3px 0 0 var(--color-brand);
 }
 
 [data-slot="sidebar-menu-button"][data-active] svg,
