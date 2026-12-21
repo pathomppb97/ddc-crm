@@ -1,0 +1,155 @@
+/* Customer 360 + customer list rows (Clean Enterprise). Scoped tokens; dark mode falls back to theme tokens. */
+.c360,
+.c360-row {
+  --c360-line: #e6e2da;
+  --c360-ground: #f4f2ee;
+  --c360-card: #fff;
+  --c360-ink: #13201a;
+  --c360-muted: #6b675f;
+  --c360-green: #1f7a4d;
+  --c360-green-deep: #0b5d3b;
+  --c360-green-soft: #e3f2e8;
+  --c360-amber-bg: #fff4dc;
+  --c360-amber-fg: #7a4b00;
+  --c360-track: #e6e2da;
+}
+.dark .c360,
+.dark .c360-row {
+  --c360-line: var(--border);
+  --c360-ground: var(--muted);
+  --c360-card: var(--card);
+  --c360-ink: var(--foreground);
+  --c360-muted: var(--muted-foreground);
+  --c360-green-soft: color-mix(in oklab, var(--primary) 22%, transparent);
+  --c360-green-deep: var(--primary);
+  --c360-amber-bg: color-mix(in oklab, #f2b544 22%, transparent);
+  --c360-amber-fg: #f2b544;
+  --c360-track: var(--border);
+}
+
+.c360-card {
+  background: var(--c360-card);
+  border: 1px solid var(--c360-line);
+  border-radius: 16px;
+}
+.c360-title {
+  color: var(--c360-ink);
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 700;
+}
+.c360-section {
+  color: var(--c360-ink);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.c360-muted {
+  color: var(--c360-muted);
+}
+.c360-link {
+  color: var(--c360-green-deep);
+}
+.c360-link:hover {
+  color: var(--c360-green);
+}
+.c360 a:focus-visible,
+.c360 button:focus-visible,
+.c360 summary:focus-visible,
+.c360-row a:focus-visible {
+  outline: 2px solid var(--c360-green);
+  outline-offset: 2px;
+}
+
+.c360-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--c360-green-soft);
+  color: var(--c360-green-deep);
+  font-weight: 700;
+}
+.c360-avatar--lg {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  font-size: 18px;
+}
+.c360-avatar--sm {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.c360-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--c360-line);
+  background: var(--c360-ground);
+  color: var(--c360-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.c360-chip--warn {
+  border-color: transparent;
+  background: var(--c360-amber-bg);
+  color: var(--c360-amber-fg);
+}
+.c360-chip--mono {
+  font-family: var(--font-mono);
+}
+
+/* Underline tab bar */
+.c360-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--c360-line);
+  scrollbar-width: thin;
+}
+.c360-tab {
+  min-height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--c360-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.c360-tab[data-state="active"] {
+  color: var(--c360-green-deep);
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--c360-green);
+  background: transparent;
+}
+
+.c360-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--c360-track);
+  overflow: hidden;
+}
+.c360-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c360-green);
+}
+
+.c360-excel {
+  border: 1px dashed var(--c360-line);
+  border-radius: 16px;
+  background: var(--c360-ground);
+}
+
+.c360-btn {
+  border: 1px solid var(--c360-line);
+  background: var(--c360-card);
+}

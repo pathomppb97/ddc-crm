@@ -1,7 +1,6 @@
 import { QuickContact, ReviewEvidence } from "../QuickContact";
 import { remoteWorkspaceEnabled } from "../../providers/remoteWorkspace";
-import { customerHeading } from "../../ui/labels";
-import { canCreateSoRequest, soRequestLink } from "../../layout/navAccess";
+import { canCreateSoRequest } from "../../layout/navAccess";
 import { useMemo, useState } from "react";
 import {
   useCanAccess,
@@ -13,6 +12,9 @@ import {
   useRefresh,
 } from "ra-core";
 import { Link, useSearchParams } from "react-router";
+import { C360Header } from "./customer360/C360Header";
+import { C360Aside } from "./customer360/C360Aside";
+import { customerPhone, salesName } from "./customer360/c360View";
 import { ForecastActualPanel } from "../forecastActual/ForecastActualPanel";
 import { C360_TAB_META } from "./customer360/tabMeta";
 import {
@@ -26,19 +28,13 @@ import { PurchasesTab } from "./customer360/PurchasesTab";
 import { FleetTab, RequirementsTab, SamplesTab } from "./customer360/ExcelTabs";
 import {
   Check,
-  ClipboardPlus,
   Clock,
-  ExternalLink,
-  MapPin,
   MessageCircle,
   Package,
   Phone,
-  Plus,
-  Truck,
   UserPlus,
 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -58,7 +54,6 @@ import { useDdcLocale } from "../../ui/labels";
 import { useFulfillmentAccess } from "../../providers/useFulfillmentAccess";
 import "./field-workspace.css";
 import {
-  CustomerGroupBadge,
   CustomerGroupIcon,
   useCustomerGroupOptions,
 } from "./CustomerGroupBadge";
@@ -334,179 +329,56 @@ export const Customer360Panel = () => {
   };
 
   return (
-    <div className="field-customer space-y-4">
-      {/* Customer 360 Header Card */}
-      <Card>
-        <CardContent className="space-y-3 pt-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                {record.customer_code && (
-                  <span className="rounded bg-secondary px-2 py-0.5 font-mono text-xs font-semibold">
-                    {record.customer_code}
+    <div className="field-customer c360 space-y-4">
+      <C360Header
+        record={record}
+        locale={locale}
+        group={
+          groupRes.group
+            ? { code: groupRes.group.code, inferred: groupRes.inferred }
+            : null
+        }
+        ownerName={salesName(
+          record.sales_id != null
+            ? salesById.get(String(record.sales_id))
+            : undefined,
+        )}
+        phone={customerPhone(record, contacts)}
+        mapsUrl={mapsUrl || null}
+        coords={parsedCoords ?? null}
+        roleKey={identity?.roleKey}
+        canVisit={Boolean(canVisit)}
+        canReadOrders={canReadOrders}
+      >
+        {/* 1-tap group assignment for legacy records without explicit group */}
+        {record.customer_group_id == null && (
+          <div className="rounded-xl border border-dashed bg-muted/20 p-2.5">
+            <p className="mb-1.5 text-xs text-muted-foreground">
+              {locale === "th"
+                ? "ยืนยันกลุ่มลูกค้า (1–5):"
+                : "Assign customer group (1–5):"}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {groups.map((g) => (
+                <button
+                  key={g.code}
+                  type="button"
+                  onClick={() => handleAssignGroup(g.code)}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-xs font-medium hover:bg-secondary"
+                >
+                  <CustomerGroupIcon code={g.code} className="size-3.5" />
+                  <span>
+                    {g.order}. {locale === "en" ? g.labelEn : g.labelTh}
                   </span>
-                )}
-                {groupRes.group && (
-                  <CustomerGroupBadge
-                    code={groupRes.group.code}
-                    inferred={groupRes.inferred}
-                  />
-                )}
-              </div>
-              <h2 className="text-xl font-bold">
-                {customerHeading(record.name, locale)}
-              </h2>
-              {master?.customer_account ? (
-                <div className="my-2 space-y-1 rounded-lg border bg-muted/40 p-3 text-sm">
-                  <strong>D365 Production · DDC · {master.checked_on}</strong>
-                  <p>
-                    Customer Account: <b>{master.customer_account}</b> ·{" "}
-                    {master.customer_name}
-                  </p>
-                  <p>
-                    Invoice Account: <b>{master.invoice_account || "—"}</b>{" "}
-                    {master.invoice_name}
-                  </p>
-                  <p>Company Chain: {master.company_chain || "—"}</p>
-                  {String(master.primary_crm_id) !== String(record.id) && (
-                    <p>
-                      {locale === "th"
-                        ? "ใช้บัญชี D365 ร่วมกับ"
-                        : "Shared D365 account with"}{" "}
-                      <Link
-                        className="underline"
-                        to={"/companies/" + master.primary_crm_id + "/show"}
-                      >
-                        CRM #{master.primary_crm_id}
-                      </Link>
-                    </p>
-                  )}
-                  {(master.original_name !== record.name ||
-                    master.original_code !== record.customer_code) && (
-                    <p>
-                      {locale === "th" ? "ข้อมูลเดิม" : "Previous CRM entry"}:{" "}
-                      {master.original_code} · {master.original_name}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs text-amber-700">
-                  {locale === "th"
-                    ? "ยังไม่ยืนยันบัญชีลูกค้า D365"
-                    : "D365 account not verified"}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="size-3.5" />
-                  {[
-                    record.city ? `อ.${record.city}` : null,
-                    record.province && !/^unknown$/i.test(record.province)
-                      ? `จ.${record.province}`
-                      : null,
-                    record.location_note,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") ||
-                    (locale === "th" ? "ยังไม่ระบุที่ตั้ง" : "No location")}
-                </span>
-                {parsedCoords && (
-                  <span className="font-mono">
-                    ({parsedCoords.lat.toFixed(4)},{" "}
-                    {parsedCoords.lng.toFixed(4)})
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="field-customer-actions">
-              {canVisit && remoteWorkspaceEnabled && (
-                <QuickContact company={{ ...record, id: record.id }} />
-              )}
-              {mapsUrl && (
-                <a
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "sm",
-                    className: "h-10",
-                  })}
-                  href={mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <ExternalLink className="size-4" aria-hidden="true" />
-                  Google Maps
-                </a>
-              )}
-              {canVisit && (
-                <Link
-                  className={buttonVariants({
-                    size: "sm",
-                    className: "h-10 font-semibold",
-                  })}
-                  to={`/field-visit?companyId=${encodeURIComponent(record.id)}`}
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  {locale === "th" ? "บันทึกเข้าพบรายนี้" : "Log visit"}
-                </Link>
-              )}
-              {canReadOrders && (
-                <Link
-                  className={buttonVariants({
-                    size: "sm",
-                    variant: "outline",
-                    className: "h-10",
-                  })}
-                  to={`/fulfillment?companyId=${encodeURIComponent(record.id)}`}
-                >
-                  <Truck className="size-4" aria-hidden="true" />
-                  {locale === "th"
-                    ? "ติดตามออเดอร์ลูกค้ารายนี้"
-                    : "Track customer orders"}
-                </Link>
-              )}
-              {canReadOrders && canCreateSoRequest(identity?.roleKey) && (
-                <Link
-                  className={buttonVariants({
-                    size: "sm",
-                    variant: "outline",
-                    className: "h-10",
-                  })}
-                  to={soRequestLink({ company: record.id })}
-                >
-                  <ClipboardPlus className="size-4" aria-hidden="true" />
-                  {locale === "th" ? "ขอเปิด SO" : "Request SO"}
-                </Link>
-              )}
+                </button>
+              ))}
             </div>
           </div>
+        )}
+      </C360Header>
 
-          {/* 1-tap group assignment for legacy records without explicit group */}
-          {record.customer_group_id == null && (
-            <div className="rounded-xl border border-dashed bg-muted/20 p-2.5">
-              <p className="mb-1.5 text-xs text-muted-foreground">
-                {locale === "th"
-                  ? "ยืนยันกลุ่มลูกค้า (1–5):"
-                  : "Assign customer group (1–5):"}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {groups.map((g) => (
-                  <button
-                    key={g.code}
-                    type="button"
-                    onClick={() => handleAssignGroup(g.code)}
-                    className="inline-flex min-h-8 items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-xs font-medium hover:bg-secondary"
-                  >
-                    <CustomerGroupIcon code={g.code} className="size-3.5" />
-                    <span>
-                      {g.order}. {locale === "en" ? g.labelEn : g.labelTh}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="c360-card min-w-0 p-3 sm:p-4">
           {/* Customer 360° workspace; active tab kept in the URL */}
           <Tabs
             value={activeTab}
@@ -515,7 +387,7 @@ export const Customer360Panel = () => {
           >
             <TabsList
               aria-label={locale === "th" ? "ข้อมูลลูกค้า" : "Customer details"}
-              className="field-customer-tabs grid h-auto! w-full grid-cols-2 gap-1 p-1 sm:grid-cols-4"
+              className="c360-tabs h-auto! w-full justify-start rounded-none bg-transparent p-0"
             >
               {tabs.map((tab) => {
                 const meta = C360_TAB_META[tab];
@@ -524,9 +396,9 @@ export const Customer360Panel = () => {
                   <TabsTrigger
                     key={tab}
                     value={tab}
-                    className="min-h-11 gap-1.5 text-xs"
+                    className="c360-tab flex-none gap-1.5"
                   >
-                    <meta.icon className="size-3.5" aria-hidden="true" />
+                    <meta.icon className="size-4" aria-hidden="true" />
                     {locale === "th" ? meta.th : meta.en}
                     {count != null ? ` (${count})` : ""}
                   </TabsTrigger>
@@ -1063,8 +935,15 @@ export const Customer360Panel = () => {
               )}
             </TabsContent>
           </Tabs>
-        </CardContent>
-      </Card>
+        </section>
+        <C360Aside
+          companyId={record.id}
+          canReadOrders={canReadOrders}
+          contacts={contacts}
+          latestCapacity={capacities[0]}
+          excelFleets={excelFleets}
+        />
+      </div>
 
       {lightbox && (
         <Dialog open onOpenChange={(open) => !open && setLightbox(null)}>

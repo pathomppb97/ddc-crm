@@ -20,10 +20,11 @@ import {
   isDesignPreview,
   reportPreviewRecord,
 } from "../pages/pageDesign";
+import { CustomerListName } from "../features/field/CustomerListName";
 import { FieldValue } from "./FieldValue";
 import { GenericListFilters, GenericListHeader } from "./GenericListHeader";
 import type { ResourceExtensions } from "./GenericResource";
-import { customerHeading, useDdcLocale, useLabel } from "./labels";
+import { useLabel } from "./labels";
 import { hasFilters } from "./listFilters";
 import { resourcePurpose } from "./resourcePurpose";
 import { ResponsiveList, type ListColumn } from "./ResponsiveList";
@@ -48,26 +49,6 @@ function CustomerProvince({ field }: { field: FieldDef }) {
     </span>
   ) : (
     <FieldValue field={field} />
-  );
-}
-
-function CustomerName() {
-  const row = useRecordContext();
-  const locale = useDdcLocale();
-  if (!row) return null;
-  const name = String(row.name ?? "");
-  return (
-    <div className="ddc-contact-name">
-      <strong>{customerHeading(name, locale)}</strong>
-      {row.custom_fields?.d365_master?.customer_account &&
-        row.custom_fields.d365_master.customer_account !==
-          row.customer_code && (
-          <small>D365: {row.custom_fields.d365_master.customer_account}</small>
-        )}
-      {(row.customer_code || /^ERP_Code_/i.test(name)) && (
-        <small>{row.customer_code || name.replace(/^ERP_Code_/i, "")}</small>
-      )}
-    </div>
   );
 }
 
@@ -185,7 +166,7 @@ function GenericListBody({
     isEmpty: (row) => row[f.source] == null || row[f.source] === "",
     render: () =>
       compact && !expanded && f.source === "name" ? (
-        <CustomerName />
+        <CustomerListName />
       ) : def.name === "companies" && f.source === "province" ? (
         <CustomerProvince field={f} />
       ) : (
