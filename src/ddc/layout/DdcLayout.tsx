@@ -69,6 +69,7 @@ import { NotificationsBell } from "../features/NotificationsBell";
 import { GROUP_LABELS, RESOURCE_DEFS } from "../resources/registry";
 import type { Label, ResourceGroup } from "../resources/schema";
 import { useLabel } from "../ui/labels";
+import { DemoEnvironmentBadge } from "../ui/EnvironmentBadge";
 import { DdcSearch } from "./DdcSearch";
 import { WorkspaceSync } from "./WorkspaceSync";
 import {
@@ -77,11 +78,15 @@ import {
   isSuperAdmin,
   QUOTES_LABEL,
 } from "./navAccess";
+import { useNavCounts } from "./useNavCounts";
 import {
+  activeNavKey,
   bottomItemsFor,
   isNavActive,
   mainItemsFor,
   NAV_ITEMS,
+  ROLE_LABELS,
+  roleKind,
   roleNavFor,
   SETTINGS_PATH,
 } from "./roleNav";
@@ -90,6 +95,7 @@ import { useRoleLanding } from "./useRoleLanding";
 import { CRM_SETTINGS_PATH } from "../features/settings/settingsLinks";
 import ddcLogo from "./ddc-logo.png";
 import "./fulfillment-shell.css";
+import "./enterprise-shell.css";
 import {
   ERP_ENABLED,
   ERP_READ_ENABLED,
@@ -240,11 +246,19 @@ const itemsOf = (group: ResourceGroup): NavItem[] => [
     })),
 ];
 
-const NavItemLink = ({ item }: { item: NavItem }) => {
+const NavItemLink = ({
+  item,
+  active,
+  count,
+}: {
+  item: NavItem;
+  active?: boolean;
+  count?: number;
+}) => {
   const label = useLabel();
   const { setOpenMobile } = useSidebar();
   const { pathname, search } = useLocation();
-  const match = isNavActive(item.to, pathname, search);
+  const match = active ?? isNavActive(item.to, pathname, search);
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
@@ -260,6 +274,7 @@ const NavItemLink = ({ item }: { item: NavItem }) => {
       >
         {createElement(item.icon)}
         <span>{label(item.label)}</span>
+        {count ? <b className="ddc-nav-count">{count}</b> : null}
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
@@ -318,6 +333,7 @@ function useNavigation() {
   const orders = useFulfillmentAccess();
   const { identity } = useGetIdentity();
   const roleKey = identity?.roleKey;
+  const navCounts = useNavCounts(roleKey, orders);
   const { canAccess: createVisit } = useCanAccess({
     resource: "activities",
     action: "create",
@@ -332,6 +348,7 @@ function useNavigation() {
           : (item.action === "edit" ? edit : read)?.[item.resource];
   return {
     roleKey,
+    counts: navCounts,
     primary: mainItemsFor(roleKey).filter(allowed),
     bottom: bottomItemsFor(roleKey).filter(allowed),
     fab: roleNavFor(roleKey).fab && orders && canCreateSoRequest(roleKey),
@@ -347,18 +364,38 @@ function useNavigation() {
   };
 }
 type Navigation = ReturnType<typeof useNavigation>;
-const NavGroup = ({ title, items }: { title?: string; items: NavItem[] }) => (
-  <SidebarGroup>
-    {title ? <SidebarGroupLabel>{title}</SidebarGroupLabel> : null}
-    <SidebarGroupContent>
-      <SidebarMenu>
-        {items.map((item) => (
-          <NavItemLink key={item.to} item={item} />
-        ))}
-      </SidebarMenu>
-    </SidebarGroupContent>
-  </SidebarGroup>
-);
+const NavGroup = ({
+  title,
+  items,
+  counts,
+  single,
+}: {
+  title?: string;
+  items: NavItem[];
+  counts?: Record<string, number | undefined>;
+  /** Highlight exactly one item, falling back to the base path. */
+  single?: boolean;
+}) => {
+  const { pathname, search } = useLocation();
+  const current = single ? activeNavKey(items, pathname, search) : undefined;
+  return (
+    <SidebarGroup>
+      {title ? <SidebarGroupLabel>{title}</SidebarGroupLabel> : null}
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {items.map((item) => (
+            <NavItemLink
+              key={item.to + ("key" in item ? String(item.key) : "")}
+              item={item}
+              active={single ? current === item.to : undefined}
+              count={"key" in item ? counts?.[String(item.key)] : undefined}
+            />
+          ))}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
+};
 
 function ModuleMenu({ nav }: { nav: Navigation }) {
   const label = useLabel();
@@ -425,19 +462,12 @@ const DdcSidebar = ({ nav }: { nav: Navigation }) => {
           aria-label="DDC Agriculture CRM"
           className="ddc-nav-brand-link group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
-          <img
-            src={ddcLogo}
-            alt=""
-            width={288}
-            height={84}
-            className="h-5 w-auto shrink-0 object-contain group-data-[collapsible=icon]:h-3.5"
-          />
-          <span
-            aria-hidden="true"
-            className="ddc-nav-brand-divider group-data-[collapsible=icon]:hidden"
-          />
-          <span className="ddc-nav-brand-sub group-data-[collapsible=icon]:hidden">
-            Agriculture CRM
+          <span className="ddc-nav-brand-tile" aria-hidden="true">
+            <img src={ddcLogo} alt="" width={288} height={84} />
+          </span>
+          <span className="ddc-nav-brand-text group-data-[collapsible=icon]:hidden">
+            <strong>Agri CRM</strong>
+            <small>{label(ROLE_LABELS[roleKind(nav.roleKey)])}</small>
           </span>
         </Link>
       </SidebarHeader>
@@ -449,6 +479,8 @@ const DdcSidebar = ({ nav }: { nav: Navigation }) => {
               : translate("ddc.field.nav_section")
           }
           items={nav.primary}
+          counts={nav.counts}
+          single
         />
         {!!nav.custom.length && (
           <NavGroup
@@ -548,6 +580,7 @@ const Header = ({ nav }: { nav: Navigation }) => {
       </div>
       {remoteWorkspaceEnabled && <WorkspaceSync />}
       <div className="ddc-header-actions flex items-center gap-1">
+        <DemoEnvironmentBadge />
         <NotificationsBell />
         {import.meta.env.DEV &&
           canAccess &&

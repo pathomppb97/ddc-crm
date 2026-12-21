@@ -1,0 +1,153 @@
+/* Clean Enterprise look for the shared page blocks (approved design).
+   Loaded by shared-ui.css; later rules here win over the base layout. */
+
+.ddc-page-header__title {
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+.ddc-page-header__meta {
+  font-size: 13px;
+  color: var(--color-ink-muted);
+}
+.ddc-page-header__actions :is(a, button) {
+  min-height: var(--control-h, 44px);
+  border-radius: 12px;
+}
+.ddc-page-header__count {
+  border-color: var(--color-rule);
+  background: var(--color-paper-2);
+  color: var(--color-ink-2);
+}
+
+/* KPI tiles: white card, 16px radius, large bold figure */
+.ddc-kpi-tile {
+  background: var(--card);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card, 16px);
+  padding: 16px;
+  box-shadow: none;
+}
+.ddc-kpi-tile:is(a):hover {
+  border-color: var(--color-rule-2);
+  background: #fffefb;
+}
+.ddc-kpi__label {
+  color: var(--color-ink-muted);
+  font-size: 12px;
+}
+.ddc-kpi-tile__value {
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+.ddc-kpi-tile--alert {
+  border-color: #f5dfa8;
+  background: var(--state-attention-bg);
+}
+.ddc-kpi-tile--alert .ddc-kpi__hint {
+  color: var(--state-attention-fg);
+}
+
+/* Filter chips: 40px pill, selected = dark filled */
+.ddc-chip {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #e1dcd2;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ddc-chip:hover {
+  border-color: var(--color-rule-2);
+}
+.ddc-chip:is([aria-pressed="true"], [data-active="true"]) {
+  border-color: #13201a;
+  background: #13201a;
+  color: #ffffff;
+}
+.ddc-filter-bar__search input {
+  min-height: var(--control-h, 44px);
+  border-radius: 12px;
+  border-color: #e1dcd2;
+  background: #faf9f6;
+}
+
+/* Lists: cards on mobile, white rounded table on desktop */
+.ddc-responsive-table {
+  background: var(--card);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card, 16px);
+  overflow: hidden;
+}
+.ddc-responsive-table th {
+  background: #faf9f6;
+  color: var(--color-ink-muted);
+}
+.ddc-responsive-table tbody tr:hover {
+  background: #faf9f6;
+}
+.ddc-record-cards > li > :is(a, article) {
+  border-radius: var(--radius-card, 16px);
+  border-color: var(--color-rule);
+  background: var(--card);
+}
+
+/* Empty / error states */
+.ddc-state {
+  border: 1px dashed var(--color-rule-2);
+  border-radius: var(--radius-card, 16px);
+  background: var(--card);
+}
+.ddc-state > svg {
+  color: var(--color-brand);
+}
+
+/* Request stepper: 4 bars */
+.ddc-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.ddc-stepper li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ddc-stepper__bar {
+  height: 6px;
+  border-radius: 99px;
+  background: #e6e2da;
+}
+.ddc-stepper [data-state="done"] .ddc-stepper__bar {
+  background: #1f7a4d;
+}
+.ddc-stepper [data-state="current"] .ddc-stepper__bar {
+  background: #f2b544;
+}
+.ddc-stepper__label {
+  margin-top: 6px;
+  color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
+}
+.ddc-stepper
+  :is([data-state="done"], [data-state="current"])
+  .ddc-stepper__label {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.ddc-stepper__note {
+  color: var(--color-ink-muted);
+}
+.ddc-stepper [data-state="current"] .ddc-stepper__note {
+  color: var(--state-attention-fg);
+}

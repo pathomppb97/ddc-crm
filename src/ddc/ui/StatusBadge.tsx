@@ -21,15 +21,16 @@ export type StatusTone =
   | "returned"
   | "danger";
 
+// Approved Clean Enterprise state pairs (see tokens.css --state-*).
 const TONE_CLASS: Record<StatusTone, string> = {
-  neutral: "bg-slate-100 text-slate-800 border-slate-200",
+  neutral: "bg-[#EFECE6] text-[#3A3833] border-[#E6E2DA]",
   info: "bg-sky-50 text-sky-900 border-sky-200",
-  review: "bg-violet-50 text-violet-900 border-violet-200",
-  progress: "bg-blue-50 text-blue-900 border-blue-200",
-  success: "bg-emerald-50 text-emerald-900 border-emerald-200",
-  warning: "bg-amber-50 text-amber-900 border-amber-200",
-  returned: "bg-orange-50 text-orange-900 border-orange-200",
-  danger: "bg-red-50 text-red-900 border-red-200",
+  review: "bg-[#EFEAFB] text-[#4B3A99] border-[#DCD3F5]",
+  progress: "bg-[#FFF4DC] text-[#7A4B00] border-[#F5DFA8]",
+  success: "bg-[#E3F2E8] text-[#0B5D3B] border-[#C3E3CF]",
+  warning: "bg-[#FFF4DC] text-[#7A4B00] border-[#F5DFA8]",
+  returned: "bg-[#FDE7E4] text-[#9B2C1F] border-[#F6C9C2]",
+  danger: "bg-[#FDE7E4] text-[#9B2C1F] border-[#F6C9C2]",
 };
 
 const TONE_ICON: Record<StatusTone, LucideIcon> = {
@@ -60,7 +61,7 @@ export function StatusBadge({
     <span
       data-tone={tone}
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+        "inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold whitespace-nowrap",
         TONE_CLASS[tone],
         className,
       )}

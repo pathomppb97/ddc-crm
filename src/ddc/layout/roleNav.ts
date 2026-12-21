@@ -256,7 +256,38 @@ export function isNavActive(to: string, pathname: string, search: string) {
   if (path !== "/" && pathname !== path && pathname[path.length] !== "/")
     return false;
   const want = new URLSearchParams(query).get("tab");
-  const have = new URLSearchParams(search).get("tab");
+  const params = new URLSearchParams(search);
+  // A deep link to one SO request belongs to the request queue tab.
+  const have = params.get("tab") ?? (params.has("request") ? "requests" : null);
   if (want) return want === have;
   return path !== ORDERS_PATH || have !== "requests";
+}
+
+/** Role name shown under the sidebar logo. */
+export const ROLE_LABELS: Record<RoleKind, Label> = {
+  sales: l("ฝ่ายขาย", "Sales"),
+  sales_admin: l("Sales Admin", "Sales Admin"),
+  manager: l("ผู้จัดการฝ่ายขาย", "Sales manager"),
+  admin: l("ผู้ดูแลระบบ", "Administrator"),
+  other: l("ผู้ใช้งาน", "User"),
+};
+
+/**
+ * The single highlighted item for the current route. Exact matches win;
+ * otherwise any item on the same base path (e.g. `/fulfillment/...` or
+ * `/fulfillment?request=` for a role without the order register) is used.
+ */
+export function activeNavKey(
+  items: Pick<RoleNavItem, "to">[],
+  pathname: string,
+  search: string,
+): string | undefined {
+  const exact = items.find((i) => isNavActive(i.to, pathname, search));
+  if (exact) return exact.to;
+  const base = (to: string) => to.split("?")[0];
+  return items.find(
+    (i) =>
+      base(i.to) !== "/" &&
+      (pathname === base(i.to) || pathname.startsWith(base(i.to) + "/")),
+  )?.to;
 }

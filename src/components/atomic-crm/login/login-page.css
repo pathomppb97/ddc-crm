@@ -1,12 +1,12 @@
 .ag-login {
   --page: var(--card);
   --surface: var(--card);
-  --control-border: var(--color-field-edge, #a8b5c4);
-  --hover: var(--color-brand-hover, #005239);
+  --control-border: var(--color-field-edge, #cfc9bd);
+  --hover: var(--color-brand-hover, #0b5d3b);
   --text: var(--foreground);
   --secondary: var(--muted-foreground);
   --error: var(--destructive);
-  --login-brand: var(--color-brand, #006849);
+  --login-brand: var(--color-brand, #1f7a4d);
   display: grid;
   place-items: center;
   min-height: 100vh;

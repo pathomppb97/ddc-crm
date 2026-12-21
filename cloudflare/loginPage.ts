@@ -15,9 +15,9 @@ export function serveLoginPage(): Response {
 <style nonce="${nonce}">
 :root {
   color-scheme:light dark;
-  --canvas:#f5f7fa;--paper:#fff;--ink:#111c30;--muted:#526177;--rule:#dce3ea;
-  --edge:#a8b5c4;--accent:#006849;--hover:#005239;--on-accent:#fff;
-  --danger:#a4232c;--warning:#fff0f0;--focus:#00805c;
+  --canvas:#f4f2ee;--paper:#fff;--ink:#1c1b19;--muted:#6b675f;--rule:#e6e2da;
+  --edge:#cfc9bd;--accent:#1f7a4d;--hover:#0b5d3b;--on-accent:#fff;
+  --danger:#9b2c1f;--warning:#fde7e4;--focus:#1f7a4d;
 }
 @media(prefers-color-scheme:dark) {
   :root {
@@ -29,7 +29,7 @@ export function serveLoginPage(): Response {
 }
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:clamp(16px,4vw,56px);background:var(--canvas);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai","Leelawadee UI",Tahoma,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-main{width:min(100%,1010px);display:grid;grid-template-columns:minmax(390px,1fr) 1.04fr;background:var(--paper);border:1px solid var(--rule);border-radius:18px;box-shadow:0 16px 48px -30px #22395342;overflow:hidden}
+main{width:min(100%,1010px);display:grid;grid-template-columns:minmax(390px,1fr) 1.04fr;background:var(--paper);border:1px solid var(--rule);border-radius:16px;box-shadow:0 16px 48px -30px #13201a42;overflow:hidden}
 .panel{padding:clamp(32px,4.2vw,60px);display:grid;align-content:center;min-width:0}
 .brand{display:flex;align-items:center;gap:14px;margin-bottom:clamp(32px,5vh,56px);font:700 clamp(16px,1.48vw,20px)/1.25 "IBM Plex Sans Thai",system-ui,sans-serif;letter-spacing:-.025em}
 .brand svg{width:88px;flex-shrink:0;fill:#e21d28}
@@ -39,7 +39,7 @@ h1{margin:0;font-size:clamp(29px,2.7vw,36px);font-weight:700;line-height:1.35}
 form,.field{display:grid;min-width:0;gap:18px}
 .field{gap:7px}
 label{font-size:15px;font-weight:600}
-input,button{font:inherit;min-width:0;min-height:48px;border-radius:9px}
+input,button{font:inherit;min-width:0;min-height:48px;border-radius:12px}
 input{width:100%;padding:0 14px;background:var(--paper);color:var(--ink);border:1px solid var(--edge)}
 input:hover{border-color:var(--muted)}
 input:focus{border-color:var(--focus);outline:3px solid color-mix(in srgb,var(--focus) 18%,transparent)}

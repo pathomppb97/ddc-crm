@@ -1,0 +1,194 @@
+/* Clean Enterprise app chrome: dark green rail, white top bar, mobile bar.
+   Imported after fulfillment-shell.css so these rules win. */
+
+.ff-shell {
+  --ff-bar-height: 76px;
+  --ff-rail-muted: #8fa398;
+  --ff-rail-hover: rgb(255 255 255 / 0.06);
+  --ff-rail-active: #1f7a4d;
+}
+
+.ff-shell [data-slot="sidebar"] {
+  --sidebar-width: 232px;
+}
+
+/* Logo block: DDC red tile + product + role */
+.ff-shell .ddc-nav-brand {
+  height: auto;
+  min-height: var(--ff-bar-height);
+  padding: 20px 14px 12px;
+  justify-content: flex-start;
+  border-bottom: 0;
+}
+.ff-shell .ddc-nav-brand-link {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 4px 8px;
+  color: #e9efea;
+}
+.ff-shell .ddc-nav-brand-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #e5322d;
+  overflow: hidden;
+}
+.ff-shell .ddc-nav-brand-tile img,
+.ff-shell [data-state="expanded"] .ddc-nav-brand-link .ddc-nav-brand-tile img {
+  width: 30px;
+  height: auto;
+  padding: 2px;
+  border-radius: 4px;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+.ff-shell .ddc-nav-brand-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.ff-shell .ddc-nav-brand-text strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ff-shell .ddc-nav-brand-text small {
+  overflow: hidden;
+  color: #9fb3a7;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Rail items: 10px pill, active green + white bold */
+.ff-shell [data-slot="sidebar-content"] {
+  padding: 4px 14px 16px;
+}
+.ff-shell [data-state="expanded"] [data-sidebar="menu-button"] {
+  min-height: 44px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  color: var(--ff-rail-ink);
+  font-weight: 500;
+}
+.ff-shell [data-sidebar="menu-button"][data-active] {
+  background: var(--ff-rail-active);
+  color: #ffffff;
+}
+.ff-shell [data-sidebar="menu-button"][data-active] > span {
+  font-weight: 700;
+}
+.ff-shell [data-sidebar="group-label"] {
+  color: var(--ff-rail-muted);
+}
+.ddc-nav-count {
+  flex: none;
+  margin-left: auto;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--nav-badge, #f2b544);
+  color: #13201a;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.ff-shell [data-state="collapsed"] .ddc-nav-count {
+  display: none;
+}
+
+/* "ทุกเมนู" pinned to the bottom of the rail */
+.ff-shell .ddc-modules {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top-color: rgb(255 255 255 / 0.08);
+}
+.ff-shell .ddc-module-toggle {
+  border-radius: 10px;
+  color: var(--ff-rail-muted);
+  font-size: 13px;
+}
+.ff-shell .ddc-module-toggle:hover,
+.ff-shell .ddc-module-toggle[aria-expanded="true"] {
+  background: var(--ff-rail-hover);
+  color: #e9efea;
+}
+
+/* White top bar */
+.ff-shell .ddc-workbar {
+  height: auto;
+  min-height: 76px;
+  padding: 16px 28px;
+  gap: 12px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--color-rule);
+  backdrop-filter: none;
+}
+.ff-shell .ddc-search input {
+  height: 44px;
+  border: 1px solid #e1dcd2;
+  border-radius: 12px;
+  background: #faf9f6;
+}
+.ff-shell .ddc-header-actions {
+  gap: 8px;
+}
+.ff-shell .ddc-header-actions > button,
+.ff-shell .ddc-header-actions [data-slot="dropdown-menu-trigger"] {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+@media (max-width: 767px) {
+  .ff-shell .ddc-workbar {
+    min-height: 60px;
+    padding: 8px 12px;
+  }
+  .ddc-mobile-bar {
+    height: calc(68px + env(safe-area-inset-bottom));
+    border-top-color: var(--color-rule);
+  }
+  .ddc-mobile-bar [aria-current="page"] {
+    color: #1f7a4d;
+    box-shadow: none;
+    font-weight: 700;
+  }
+  /* Floating "+ คำขอ SO" above the bar (SalesMobile prototype) */
+  .ddc-mobile-fab-float {
+    position: fixed;
+    right: 20px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    z-index: 33;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 56px;
+    padding: 0 20px;
+    border-radius: 18px;
+    background: #1f7a4d;
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: 0 8px 20px rgb(19 32 26 / 0.25);
+  }
+  .ddc-mobile-fab-float:hover {
+    background: #0b5d3b;
+  }
+  .ddc-mobile-fab-float svg {
+    width: 20px;
+    height: 20px;
+  }
+  .ddc-mobile-fab-float:focus-visible {
+    outline: 3px solid #f2b544;
+    outline-offset: 2px;
+  }
+}
+@media (min-width: 768px) {
+  .ddc-mobile-fab-float {
+    display: none;
+  }
+}
