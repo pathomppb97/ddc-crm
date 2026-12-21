@@ -86,16 +86,16 @@
   opacity: 0.58;
 }
 .ff-register {
-  --ff-font: clamp(16px, 1.32cqi, 17px);
+  --ff-font: clamp(14px, 1.1cqi, 15px);
   font-size: var(--ff-font);
   line-height: 1.37;
 }
 @container fulfillment (min-width: 840px) {
   .ff-register {
-    -webkit-text-stroke: 0.15px;
+    -webkit-text-stroke: 0;
   }
   .ff-detail {
-    -webkit-text-stroke: 0.24px;
+    -webkit-text-stroke: 0;
   }
   .ff-page :is(h1, h2, .ff-metric strong) {
     -webkit-text-stroke: 0.019em;
