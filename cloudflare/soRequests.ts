@@ -236,6 +236,7 @@ async function sync(db: D1Database, row: Row, config: TestConfig) {
   const ref = "CRM-" + row.id.replaceAll("-", "").slice(0, 16).toUpperCase();
   let stage = "authentication";
   let header = row.erp_header;
+  let detail = "";
   try {
     const { headers, read } = await connectTest(config);
     async function post(entity: string, data: object) {
@@ -245,7 +246,22 @@ async function sync(db: D1Database, row: Row, config: TestConfig) {
         redirect: "manual",
         body: JSON.stringify({ dataAreaId: "ddc", ...data }),
       });
-      if (!r.ok) throw Error();
+      if (!r.ok) {
+        // Keep a short D365 message for Sales Admin / support; never headers or tokens.
+        const body = await r.text().catch(() => "");
+        let message = "";
+        try {
+          const e = JSON.parse(body)?.error;
+          message = e?.innererror?.message || e?.message || "";
+        } catch {
+          message = "";
+        }
+        detail = (r.status + " " + message)
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 300);
+        throw Error();
+      }
       return r.json<{ SalesOrderNumber: string }>();
     }
     const lookup = () =>
@@ -391,7 +407,9 @@ async function sync(db: D1Database, row: Row, config: TestConfig) {
       .prepare("UPDATE crm_so_requests SET status=?,reason=? WHERE id=?")
       .bind(
         status,
-        (config.live ? "D365 Production: " : "D365 Test: ") + stage,
+        (config.live ? "D365 Production: " : "D365 Test: ") +
+          stage +
+          (detail ? " - " + detail : ""),
         row.id,
       )
       .run();
