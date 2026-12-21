@@ -1,13 +1,13 @@
 /* These tokens apply only to the order register and its drilldowns. */
 .ff-page {
-  --ff-ink: #101829;
-  --ff-muted: #50596b;
-  --ff-border: #d5dce5;
-  --ff-field: #b6bfcd;
-  --ff-paper: #fff;
-  --ff-tint: #edf0f4;
-  --ff-green: #006741;
-  --ff-mint: #ddf6ea;
+  --ff-ink: var(--foreground);
+  --ff-muted: var(--muted-foreground);
+  --ff-border: var(--border);
+  --ff-field: var(--color-field-edge);
+  --ff-paper: var(--card);
+  --ff-tint: var(--color-paper-2);
+  --ff-green: var(--color-brand);
+  --ff-mint: var(--color-brand-soft);
   --ff-amber: #995000;
   --ff-yellow: #fff4da;
   --ff-red: #c7271b;
@@ -86,16 +86,16 @@
   opacity: 0.58;
 }
 .ff-register {
-  --ff-font: clamp(16px, 1.32cqi, 17px);
+  --ff-font: clamp(14px, 1.1cqi, 15px);
   font-size: var(--ff-font);
   line-height: 1.37;
 }
 @container fulfillment (min-width: 840px) {
   .ff-register {
-    -webkit-text-stroke: 0.15px;
+    -webkit-text-stroke: 0;
   }
   .ff-detail {
-    -webkit-text-stroke: 0.24px;
+    -webkit-text-stroke: 0;
   }
   .ff-page :is(h1, h2, .ff-metric strong) {
     -webkit-text-stroke: 0.019em;
@@ -120,10 +120,10 @@
 }
 #main-content .ff-heading h1 {
   margin: 0;
-  font-size: clamp(24px, 2.65cqi, 32px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 32px;
 }
 .ff-heading p {
   margin-top: 2px;
@@ -197,9 +197,9 @@
 .ff-metric strong {
   display: block;
   margin-top: 0.12em;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  font-size: 30px;
+  font-size: 28px;
   line-height: 1.06;
 }
 .ff-metric-icon {
@@ -256,8 +256,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5em;
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
 }
 .ff-list-title h2 span {
   border-radius: 999px;

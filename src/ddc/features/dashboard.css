@@ -1,11 +1,11 @@
 .sales-dashboard {
-  --sales-paper: #fff;
-  --sales-ink: #17263a;
-  --sales-muted: #526578;
-  --sales-line: #dce4e8;
-  --sales-green: #006849;
-  --sales-soft: #e4f6ee;
-  --sales-quiet: #f2f5f8;
+  --sales-paper: var(--card);
+  --sales-ink: var(--foreground);
+  --sales-muted: var(--muted-foreground);
+  --sales-line: var(--border);
+  --sales-green: var(--color-brand);
+  --sales-soft: var(--color-brand-soft);
+  --sales-quiet: var(--color-paper-2);
   --sales-warn: #975304;
   --sales-danger: #b23039;
   --sales-blue: #2064a8;
@@ -13,7 +13,7 @@
   flex-direction: column;
   min-width: 0;
   gap: 16px;
-  padding-block: 20px 32px;
+  padding-block: 8px 32px;
   color: var(--sales-ink);
   container: sales / inline-size;
 }
@@ -67,20 +67,22 @@
 }
 #main-content .sales-header h1 {
   color: var(--sales-ink);
-  font-size: clamp(27px, 3cqi, 36px);
-  font-weight: 700;
-  letter-spacing: -0.022em;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .sales-header p {
   color: var(--sales-muted);
-  margin-top: 3px;
-  font-size: 15px;
+  margin-top: 4px;
+  font-size: 13px;
 }
 .sales-actions :where(a, button) {
-  min-height: 44px;
-  border-radius: 10px;
+  min-height: 40px;
+  border-radius: 8px;
   padding-inline: 16px;
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 500;
 }
 .sales-actions :where(a, button) svg {
   width: 19px;
@@ -95,8 +97,8 @@
 #main-content .sales-charts [data-slot="card"] {
   background: var(--sales-paper);
   border: 1px solid var(--sales-line);
-  border-radius: 14px;
-  box-shadow: 0 1px 2px rgb(12 53 75 / 3%);
+  border-radius: var(--radius-card);
+  box-shadow: none;
 }
 
 .sales-work {
@@ -326,18 +328,18 @@
   line-height: 1.45;
 }
 .sales-dashboard :is(a, button).ddc-kpi-tile:hover {
-  border-color: var(--sales-green);
-  background: color-mix(in srgb, var(--sales-paper) 72%, var(--sales-soft));
+  border-color: var(--color-rule-2);
+  background: var(--sales-paper);
 }
 .sales-dashboard :is(a, button).ddc-kpi-tile {
   cursor: pointer;
 }
 .sales-kpi-label {
   gap: 8px;
-  font-weight: 600;
-  font-size: 15px;
+  font-weight: 500;
+  font-size: 13px;
   line-height: 1.4;
-  color: var(--sales-ink);
+  color: var(--sales-muted);
 }
 .sales-kpi-link {
   margin-left: auto;
@@ -349,20 +351,21 @@
 .sales-kpi-icon {
   color: var(--sales-green);
   background: var(--sales-soft);
-  border-radius: 9px;
+  border-radius: 8px;
   flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  padding: 7px;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
 }
 .sales-main-kpis .ddc-kpi-tile:nth-child(even) .sales-kpi-icon {
   color: var(--sales-blue);
   background: color-mix(in srgb, var(--sales-blue) 11%, var(--sales-paper));
 }
 .sales-dashboard .ddc-kpi-tile__value {
-  font-size: clamp(23px, 2.6cqi, 32px);
-  font-weight: 650;
-  line-height: 1.3;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+  font-variant-numeric: tabular-nums;
   color: var(--sales-ink);
 }
 .sales-dashboard .ddc-kpi-tile--alert .ddc-kpi-tile__value {

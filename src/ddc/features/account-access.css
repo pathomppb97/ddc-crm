@@ -1,6 +1,6 @@
 .aa-page,
 .aa-dialog {
-  --aa-accent: var(--color-brand, #006849);
+  --aa-accent: var(--color-brand, var(--color-brand));
   --aa-light: color-mix(in srgb, var(--aa-accent) 9%, var(--card));
   --aa-text: var(--foreground);
   --aa-dim: var(--muted-foreground);
@@ -36,8 +36,9 @@
   justify-content: space-between;
 }
 .aa-heading h1 {
-  font-size: clamp(26px, 2.3vw, 34px);
-  font-weight: 700;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
   line-height: 1.4;
   margin: 0;
   letter-spacing: -0.015em;
@@ -75,9 +76,9 @@
   min-width: 0;
   padding: clamp(16px, 2cqw, 26px);
   border: 1px solid var(--aa-edge);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--card);
-  box-shadow: 0 2px 5px #16263d03;
+  box-shadow: none;
 }
 .aa-card h2 {
   font-size: 20px;
