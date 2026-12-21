@@ -269,7 +269,11 @@ export const makeGenericList = (
         <ListBase sort={def.sort} perPage={25}>
           {isDesignPreview && <PreviewRecord resource={def.name} />}
           <GenericListHeader def={def} importResource={ext.importResource} />
-          <GenericListFilters def={def} hint={hint} />
+          <GenericListFilters
+            def={def}
+            hint={hint}
+            chips={ext.statusChips !== false}
+          />
           <div className="my-2 min-w-0">
             <GenericListBody def={def} ext={ext} />
           </div>

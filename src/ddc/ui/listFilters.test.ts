@@ -43,6 +43,13 @@ describe("generic list filters", () => {
     expect(dateField(resource)).toBe(due);
     expect(advancedFilterFields(resource)).toEqual([kind, owner]);
     expect(chipField(def([owner]))).toBeUndefined();
+    // A page with its own chip row keeps the status select in "more filters".
+    expect(chipField(resource, false)).toBeUndefined();
+    expect(advancedFilterFields(resource, false)).toEqual([
+      kind,
+      status,
+      owner,
+    ]);
     expect(dateField(def([owner]))).toBeUndefined();
   });
 

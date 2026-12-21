@@ -114,15 +114,18 @@ export function GenericListHeader({
 export function GenericListFilters({
   def,
   hint,
+  chips = true,
 }: {
   def: ResourceDef;
   hint: string;
+  /** False when the page renders its own chip row (e.g. customer groups) */
+  chips?: boolean;
 }) {
   const { filterValues = {}, setFilters, displayedFilters } = useListContext();
   const label = useLabel();
-  const chip = chipField(def);
+  const chip = chipField(def, chips);
   const date = dateField(def);
-  const advanced = advancedFilterFields(def);
+  const advanced = advancedFilterFields(def, chips);
   const set = (next: Record<string, unknown>) =>
     setFilters(next, displayedFilters, false);
   const advancedInputs = advanced.map((f) => (

@@ -47,6 +47,8 @@ export interface ResourceExtensions {
   isLocked?: (record: RaRecord) => boolean;
   /** Replaces the list content (e.g. calendar) when it returns a node */
   listAside?: ReactNode;
+  /** Set false when listAside already offers its own chip row */
+  statusChips?: boolean;
 }
 
 const FormFields = ({

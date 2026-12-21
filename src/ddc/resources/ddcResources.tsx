@@ -24,6 +24,8 @@ const EXTENSIONS: Record<string, ResourceExtensions> = {
     formExtras: CustomerDuplicateWarning,
     importResource: "companies",
     listAside: <CustomerGroupFilterBar />,
+    // Customer-group chips live in CustomerGroupFilterBar; org type stays in "more filters".
+    statusChips: false,
     showPanel: Customer360Panel,
   },
   leads: {

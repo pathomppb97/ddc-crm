@@ -394,7 +394,13 @@ function InboxPage() {
           t("th-TH", "en-GB"),
           { dateStyle: "full", timeZone: "Asia/Bangkok" },
         )}
-        freshness={{ at: fetchedAt || null, source: "CRM" }}
+        freshness={{
+          at: fetchedAt || null,
+          // The order register is the CRM copy of D365 sales orders.
+          source: enabled
+            ? t("CRM + D365 (สำเนาใน CRM)", "CRM + D365 (CRM copy)")
+            : "CRM",
+        }}
         primary={
           register.data?.permissions.create && role !== "sales_manager" ? (
             <Button

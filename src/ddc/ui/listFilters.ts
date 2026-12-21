@@ -3,8 +3,15 @@ import { boundToDay, dateRangeBounds, type DateRange } from "./thaiDate";
 
 export type FilterValues = Record<string, unknown>;
 
-/** Status-like select offered as chips: "status" first, else the first select filter. */
-export function chipField(def: ResourceDef): FieldDef | undefined {
+/**
+ * Status-like select offered as chips: "status" first, else the first select
+ * filter. Pass `enabled: false` when the page already has its own chip row.
+ */
+export function chipField(
+  def: ResourceDef,
+  enabled = true,
+): FieldDef | undefined {
+  if (!enabled) return undefined;
   const selects = def.fields.filter(
     (f) => f.filter && f.type === "select" && (f.choices?.length ?? 0) > 0,
   );
@@ -20,8 +27,11 @@ export function dateField(def: ResourceDef): FieldDef | undefined {
 }
 
 /** Filters still handled by the "more filters" menu (not search, chips or dates). */
-export function advancedFilterFields(def: ResourceDef): FieldDef[] {
-  const chip = chipField(def);
+export function advancedFilterFields(
+  def: ResourceDef,
+  chips = true,
+): FieldDef[] {
+  const chip = chipField(def, chips);
   const date = dateField(def);
   return def.fields.filter(
     (f) => f.filter && f !== chip && f.source !== date?.source,
