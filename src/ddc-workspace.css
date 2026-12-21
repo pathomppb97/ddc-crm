@@ -690,7 +690,7 @@ a.ddc-kpi-tile:hover {
     margin-bottom: 12px;
   }
   .ddc-resource-list :is(a, button):not([role="checkbox"]) {
-    min-height: 38px;
+    min-height: 44px;
   }
   .ddc-resource-list .ddc-list-query {
     min-width: 0;
