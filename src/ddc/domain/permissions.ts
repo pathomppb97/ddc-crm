@@ -109,8 +109,11 @@ export const RESOURCE_PERMISSION_MAP: Record<string, string> = {
   backup_records: "backups",
 };
 
-/** Resources that only administrators may change, whatever the matrix says. */
-const ADMIN_ONLY_WRITE = new Set([
+/**
+ * Resources that only administrators (super_admin) may change, whatever the
+ * matrix says: accounts, settings and master data. Everyone else may read.
+ */
+export const ADMIN_ONLY_WRITE: ReadonlySet<string> = new Set([
   "sales",
   "configuration",
   "ddc_roles",
@@ -118,6 +121,20 @@ const ADMIN_ONLY_WRITE = new Set([
   "approval_rules",
   "app_settings",
   "option_categories",
+  "business_models",
+  "territories",
+  "pipelines",
+  "pipeline_stages",
+  "master_options",
+  "custom_field_definitions",
+  "product_hierarchy_nodes",
+  "manufacturers",
+  "brands",
+  "machine_models",
+  "product_machine_applications",
+  "erp_entity_configs",
+  "erp_field_mappings",
+  "erp_legal_entities",
 ]);
 
 /** Owner column of top-level resources that support the 'own' scope. */

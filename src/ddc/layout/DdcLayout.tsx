@@ -9,31 +9,25 @@ import {
   type CoreLayoutProps,
 } from "ra-core";
 import { ErrorBoundary } from "react-error-boundary";
-import { Link, useMatch, useLocation, matchPath } from "react-router";
+import { Link, useLocation, matchPath } from "react-router";
 import type { LucideIcon } from "lucide-react";
 import {
-  CalendarDays,
   ChevronDown,
   ChevronRight,
-  ClipboardList,
   BriefcaseBusiness,
   Headset,
   Boxes,
   SlidersHorizontal,
-  LayoutGrid,
-  Clock,
   Contact,
   Factory,
-  Kanban,
+  FileText,
   LayoutDashboard,
   Menu,
-  Package,
   PlugZap,
   RefreshCw,
   Settings,
   ShieldCheck,
   SunMoon,
-  Truck,
   Upload,
   UserRound,
   Users,
@@ -77,7 +71,23 @@ import type { Label, ResourceGroup } from "../resources/schema";
 import { useLabel } from "../ui/labels";
 import { DdcSearch } from "./DdcSearch";
 import { WorkspaceSync } from "./WorkspaceSync";
-import { gateModulesForRole } from "./navAccess";
+import {
+  canCreateSoRequest,
+  gateModulesForRole,
+  isSuperAdmin,
+  QUOTES_LABEL,
+} from "./navAccess";
+import {
+  bottomItemsFor,
+  isNavActive,
+  mainItemsFor,
+  NAV_ITEMS,
+  roleNavFor,
+  SETTINGS_PATH,
+} from "./roleNav";
+import { MobileBottomBar } from "./MobileBottomBar";
+import { useRoleLanding } from "./useRoleLanding";
+import { CRM_SETTINGS_PATH } from "../features/settings/settingsLinks";
 import ddcLogo from "./ddc-logo.png";
 import "./fulfillment-shell.css";
 import {
@@ -98,78 +108,14 @@ interface NavItem {
   action?: string;
 }
 
-const extraItems: Partial<Record<ResourceGroup | "home", NavItem[]>> = {
-  home: [
-    ...(remoteWorkspaceEnabled
-      ? [
-          {
-            to: "/work",
-            label: { th: "ศูนย์งาน", en: "Work center" },
-            icon: ClipboardList,
-            resource: "dashboard",
-          },
-        ]
-      : []),
-    {
-      to: "/",
-      label: { th: "แดชบอร์ด", en: "Dashboard" },
-      icon: LayoutDashboard,
-      resource: "dashboard",
-    },
-    ...(remoteWorkspaceEnabled
-      ? [
-          {
-            to: "/fulfillment",
-            label: {
-              th: "ออเดอร์และการส่งมอบ",
-              en: "Orders & delivery",
-            },
-            icon: Truck,
-            resource: "sales_orders",
-          },
-        ]
-      : []),
-    {
-      to: "/field-visit",
-      label: { th: "บันทึกเข้าพบลูกค้า", en: "Log customer visit" },
-      icon: ClipboardList,
-      resource: "activities",
-      action: "create",
-    },
-    {
-      to: "/timeline",
-      label: { th: "ประวัติการเข้าพบ", en: "Visit history" },
-      icon: Clock,
-      resource: "activities",
-    },
+const extraItems: Partial<Record<ResourceGroup, NavItem[]>> = {
+  customers: [
     {
       to: "/companies",
       label: { th: "ลูกค้า", en: "Customers" },
       icon: Users,
       resource: "companies",
     },
-    {
-      to: "/catalog",
-      label: { th: "แค็ตตาล็อกสินค้า", en: "Product catalog" },
-      icon: Package,
-      resource: "products",
-    },
-    {
-      to: "/calendar",
-      label: { th: "ปฏิทินกิจกรรม", en: "Activity calendar" },
-      icon: CalendarDays,
-      resource: "activities",
-    },
-  ],
-  sales: [
-    {
-      to: "/deals",
-      label: { th: "โอกาสการขาย", en: "Opportunities" },
-      icon: Kanban,
-      resource: "deals",
-    },
-  ],
-  customers: [
     {
       to: "/contacts",
       label: { th: "ผู้ติดต่อ", en: "Contacts" },
@@ -219,7 +165,7 @@ const extraItems: Partial<Record<ResourceGroup | "home", NavItem[]>> = {
       action: "edit",
     },
     {
-      to: "/settings",
+      to: CRM_SETTINGS_PATH,
       label: { th: "ตั้งค่า CRM", en: "CRM settings" },
       icon: Settings,
       resource: "configuration",
@@ -297,7 +243,8 @@ const itemsOf = (group: ResourceGroup): NavItem[] => [
 const NavItemLink = ({ item }: { item: NavItem }) => {
   const label = useLabel();
   const { setOpenMobile } = useSidebar();
-  const match = useMatch({ path: item.to, end: item.to === "/" });
+  const { pathname, search } = useLocation();
+  const match = isNavActive(item.to, pathname, search);
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
@@ -318,7 +265,7 @@ const NavItemLink = ({ item }: { item: NavItem }) => {
   );
 };
 
-const groupIcons: Record<ResourceGroup, LucideIcon> = {
+const groupIcons: Record<string, LucideIcon> = {
   sales: BriefcaseBusiness,
   products: Boxes,
   customers: Contact,
@@ -330,8 +277,12 @@ const groupIcons: Record<ResourceGroup, LucideIcon> = {
 
 const modules = GROUP_ORDER.filter(
   (group) => group !== "erp" || ERP_ENABLED || ERP_READ_ENABLED,
-).map((group) => ({ group, items: itemsOf(group) }));
-const primary = extraItems.home ?? [];
+).map((group) => ({
+  group: group as string,
+  label: undefined as Label | undefined,
+  items: itemsOf(group),
+}));
+const roleItems: NavItem[] = Object.values(NAV_ITEMS);
 const custom: NavItem[] = workspacePages.map((page) => ({
   to: `/pages/${page.slug}`,
   label: { th: page.title, en: page.title },
@@ -339,14 +290,16 @@ const custom: NavItem[] = workspacePages.map((page) => ({
   resource: "dashboard",
 }));
 const destinations = [
-  ...primary,
+  ...roleItems,
   ...custom,
   ...modules.flatMap((m) => m.items),
-];
+].filter((item, i, all) => all.findIndex((o) => o.to === item.to) === i);
 const resourcesFor = (action: string) => [
   ...new Set(
     destinations
-      .filter((i) => i.to !== "/fulfillment" && (i.action ?? "list") === action)
+      .filter(
+        (i) => i.resource !== "fulfillment" && (i.action ?? "list") === action,
+      )
       .map((i) => i.resource),
   ),
 ];
@@ -364,24 +317,30 @@ function useNavigation() {
   });
   const orders = useFulfillmentAccess();
   const { identity } = useGetIdentity();
+  const roleKey = identity?.roleKey;
   const { canAccess: createVisit } = useCanAccess({
     resource: "activities",
     action: "create",
   });
   const allowed = (item: NavItem) =>
-    item.to === "/fulfillment"
+    item.resource === "fulfillment"
       ? orders
-      : item.to === "/field-visit"
-        ? createVisit
-        : (item.action === "edit" ? edit : read)?.[item.resource];
+      : item.to === SETTINGS_PATH
+        ? isSuperAdmin(roleKey)
+        : item.to === "/field-visit"
+          ? createVisit
+          : (item.action === "edit" ? edit : read)?.[item.resource];
   return {
-    primary: primary.filter(allowed),
+    roleKey,
+    primary: mainItemsFor(roleKey).filter(allowed),
+    bottom: bottomItemsFor(roleKey).filter(allowed),
+    fab: roleNavFor(roleKey).fab && orders && canCreateSoRequest(roleKey),
     custom: custom.filter(allowed),
     modules: gateModulesForRole(
       modules
         .map((m) => ({ ...m, items: m.items.filter(allowed) }))
         .filter((m) => m.items.length),
-      identity?.roleKey,
+      roleKey,
     ),
     destinations: destinations.filter(allowed),
     orders,
@@ -408,16 +367,18 @@ function ModuleMenu({ nav }: { nav: Navigation }) {
   const current = nav.modules.find((m) =>
     m.items.some((i) => matchPath({ path: i.to, end: false }, pathname)),
   )?.group;
-  const [choice, choose] = useState<{ path: string; group?: ResourceGroup }>();
+  const [choice, choose] = useState<{ path: string; group?: string }>();
   const active = choice?.path === pathname ? choice.group : current;
   if (!nav.modules.length) return null;
   return (
     <div className="ddc-modules">
       <SidebarGroupLabel>
-        {label({ th: "ระบบหลังบ้าน", en: "Back office" })}
+        {label({ th: "ทุกเมนู", en: "All menus" })}
       </SidebarGroupLabel>
-      {nav.modules.map(({ group, items }) => {
-        const title = label(GROUP_LABELS[group]);
+      {nav.modules.map(({ group, items, label: custom }) => {
+        const title = label(
+          custom ?? GROUP_LABELS[group as ResourceGroup] ?? QUOTES_LABEL,
+        );
         const expanded = active === group;
         return (
           <div key={group}>
@@ -436,7 +397,9 @@ function ModuleMenu({ nav }: { nav: Navigation }) {
                 });
               }}
             >
-              {createElement(groupIcons[group], { "aria-hidden": true })}
+              {createElement(groupIcons[group] ?? FileText, {
+                "aria-hidden": true,
+              })}
               <span>{title}</span>
               {expanded ? <ChevronDown /> : <ChevronRight />}
             </button>
@@ -496,55 +459,6 @@ const DdcSidebar = ({ nav }: { nav: Navigation }) => {
         <ModuleMenu nav={nav} />
       </SidebarContent>
     </Sidebar>
-  );
-};
-
-const mobileLabels: Record<string, Label> = {
-  "/work": { th: "ศูนย์งาน", en: "Work" },
-  "/": { th: "หน้าหลัก", en: "Home" },
-  "/fulfillment": { th: "ออเดอร์", en: "Orders" },
-  "/companies": { th: "ลูกค้า", en: "Customers" },
-  "/field-visit": { th: "เข้าพบ", en: "Visit" },
-  "/catalog": { th: "สินค้า", en: "Catalog" },
-};
-const MobileBottomBar = ({ nav }: { nav: Navigation }) => {
-  const { pathname } = useLocation();
-  const { toggleSidebar, openMobile } = useSidebar();
-  const label = useLabel();
-  const tabs = [
-    remoteWorkspaceEnabled ? "/work" : "/",
-    nav.orders ? "/fulfillment" : "/catalog",
-    "/field-visit",
-    "/companies",
-  ];
-  return (
-    <nav
-      aria-label={label({ th: "ทางลัด", en: "Quick access" })}
-      className="ddc-mobile-bar md:hidden"
-    >
-      {tabs.map((path) => {
-        const item = nav.primary.find((i) => i.to === path);
-        if (!item) return null;
-        return (
-          <Link
-            key={path}
-            to={path}
-            aria-current={
-              matchPath({ path, end: path === "/" }, pathname)
-                ? "page"
-                : undefined
-            }
-          >
-            {createElement(item.icon, { "aria-hidden": true })}
-            <span>{label(mobileLabels[path])}</span>
-          </Link>
-        );
-      })}
-      <button type="button" aria-expanded={openMobile} onClick={toggleSidebar}>
-        <LayoutGrid aria-hidden="true" />
-        {label({ th: "ทุกเมนู", en: "Menus" })}
-      </button>
-    </nav>
   );
 };
 
@@ -685,6 +599,7 @@ export const DdcLayout = ({
 }: CoreLayoutProps & { children: ReactNode }) => {
   useConfigurationLoader();
   const nav = useNavigation();
+  useRoleLanding(nav.roleKey);
   const { pathname } = useLocation();
   const [errorInfo, setErrorInfo] = useState<React.ErrorInfo | undefined>();
   return (
@@ -718,7 +633,7 @@ export const DdcLayout = ({
             </ErrorBoundary>
           </main>
         </div>
-        <MobileBottomBar nav={nav} />
+        <MobileBottomBar items={nav.bottom} fab={nav.fab} />
         <Notification mobileOffset={{ bottom: "76px" }} />
       </SidebarProvider>
     </DataImportProvider>

@@ -53,6 +53,8 @@ import { WorkspacePageView } from "@/ddc/pages/WorkspacePageView";
 import { VisitsHub } from "@/ddc/features/visits/VisitsHub";
 import { ErpAdminPage } from "@/ddc/features/ErpAdminPage";
 import { PermissionsPage } from "@/ddc/features/PermissionsPage";
+import { SettingsHub } from "@/ddc/features/settings/SettingsHub";
+import { CRM_SETTINGS_PATH } from "@/ddc/features/settings/settingsLinks";
 import { LanAccountsPage } from "@/ddc/features/LanAccountsPage";
 import { lanAccountsEnabled } from "@/ddc/providers/lanAuth";
 import { remoteWorkspaceEnabled } from "@/ddc/providers/remoteWorkspace";
@@ -290,7 +292,8 @@ const DesktopAdmin = (
         <Route path={PartCatalogPage.path} element={<PartCatalogPage />} />
         <Route path="/pages/:slug" element={<WorkspacePageView />} />
         <Route path={ProfilePage.path} element={<ProfilePage />} />
-        <Route path={SettingsPage.path} element={<SettingsPage />} />
+        <Route path={SettingsHub.path} element={<SettingsHub />} />
+        <Route path={CRM_SETTINGS_PATH} element={<SettingsPage />} />
         <Route path={ImportPage.path} element={<ImportPage />} />
         <Route path={ChangelogPage.path} element={<ChangelogPage />} />
         <Route path={VisitsHub.path} element={<VisitsHub />} />

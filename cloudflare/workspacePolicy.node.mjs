@@ -216,3 +216,23 @@ test("Sales submits a priced quote with required approvals, while an independent
     null,
   );
 });
+
+test("Master data and settings are writable by super_admin only", () => {
+  const dataAdmin = subjectFor({ id: 28, role_key: "data_admin" });
+  const engineer = subjectFor({ id: 29, role_key: "sales_engineer" });
+  const row = { id: 1, name: "Brand" };
+  for (const table of [
+    "brands",
+    "manufacturers",
+    "business_models",
+    "territories",
+    "master_options",
+    "machine_models",
+    "product_hierarchy_nodes",
+  ]) {
+    for (const actor of [rep, manager, dataAdmin, engineer])
+      assert.ok(!edit(actor, table, [], [row]), `${table} create`);
+    assert.ok(edit(admin, table, [], [row]), `${table} admin`);
+    assert.deepEqual(visibleRows(rep, table, [row]), [row]);
+  }
+});

@@ -3,19 +3,57 @@
  * server permission seeds stay the enforcement point.
  */
 
+import type { Label } from "../resources/schema";
+import { roleKind } from "./roleNav";
+
 /** Master-data resources managed only by super_admin (owner decision). */
 export const MASTER_DATA_RESOURCES: ReadonlySet<string> = new Set([
   "business_models",
   "territories",
   "pipelines",
+  "pipeline_stages",
   "master_options",
   "custom_field_definitions",
   "approval_rules",
   "product_hierarchy_nodes",
   "manufacturers",
   "brands",
+  "machine_models",
   "product_machine_applications",
 ]);
+
+/**
+ * Resources never linked from the menu. Routes keep working: Customer 360
+ * tabs, the visits hub (activities) and the settings hub reach them.
+ */
+export const NAV_HIDDEN_RESOURCES: ReadonlySet<string> = new Set([
+  "deals",
+  "leads",
+  "dealer_networks",
+  "activities",
+  "customer_source_rows",
+  "customer_fleets",
+  "customer_requirements",
+  "customer_samples",
+  "customer_purchase_history",
+]);
+
+/** "ลูกค้าและเครือข่าย" lists only customers and contacts. */
+export const CUSTOMER_GROUP_RESOURCES: ReadonlySet<string> = new Set([
+  "companies",
+  "contacts",
+]);
+
+/** Temporary customer documents for Sales / Sales Engineer only. */
+export const QUOTE_RESOURCES: ReadonlySet<string> = new Set([
+  "rfqs",
+  "quotations",
+]);
+export const QUOTES_GROUP = "quotes";
+export const QUOTES_LABEL: Label = {
+  th: "เอกสารเสนอลูกค้า",
+  en: "Customer quotes",
+};
 
 /** Sidebar group shown only to super_admin ("การตั้งค่าระบบ"). */
 export const SUPER_ADMIN_GROUP = "admin";
@@ -24,24 +62,54 @@ export const isSuperAdmin = (roleKey: unknown) => roleKey === "super_admin";
 
 interface GatedItem {
   resource: string;
+  label?: Label;
+}
+
+const mentionsExcel = (label?: Label) =>
+  !!label && /excel/i.test(`${label.th} ${label.en}`);
+
+export function isNavHidden(item: GatedItem) {
+  return (
+    NAV_HIDDEN_RESOURCES.has(item.resource) ||
+    MASTER_DATA_RESOURCES.has(item.resource) ||
+    item.resource.startsWith("fulfillment_status_") ||
+    mentionsExcel(item.label)
+  );
 }
 
 /**
- * Hide the settings group and master-data editing pages from everyone but
- * super_admin. Direct routes are untouched.
+ * Secondary menu ("ทุกเมนู") for a role. Master data moves to the
+ * super_admin settings hub, the admin group is super_admin only and RFQ /
+ * quotations become their own group for Sales and Sales Engineer.
  */
 export function gateModulesForRole<
-  M extends { group: string; items: I[] },
+  M extends { group: string; items: I[]; label?: Label },
   I extends GatedItem,
 >(modules: M[], roleKey: unknown): M[] {
-  if (isSuperAdmin(roleKey)) return modules;
-  return modules
-    .filter((m) => m.group !== SUPER_ADMIN_GROUP)
+  const admin = isSuperAdmin(roleKey);
+  const quotes: I[] = [];
+  const gated = modules
+    .filter((m) => admin || m.group !== SUPER_ADMIN_GROUP)
     .map((m) => ({
       ...m,
-      items: m.items.filter((i) => !MASTER_DATA_RESOURCES.has(i.resource)),
+      items: m.items.filter((i) => {
+        if (QUOTE_RESOURCES.has(i.resource)) {
+          quotes.push(i);
+          return false;
+        }
+        if (m.group === "customers")
+          return CUSTOMER_GROUP_RESOURCES.has(i.resource);
+        return !isNavHidden(i);
+      }),
     }))
     .filter((m) => m.items.length > 0);
+  if (roleKind(roleKey) === "sales" && quotes.length)
+    gated.unshift({
+      group: QUOTES_GROUP,
+      label: QUOTES_LABEL,
+      items: quotes,
+    } as unknown as M);
+  return gated;
 }
 
 /** Roles allowed to create forecasts / open an SO request. */

@@ -459,6 +459,28 @@
     width: 22px;
     height: 22px;
   }
+  .ddc-mobile-bar :is(a, button):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -4px;
+  }
+  .ddc-mobile-bar .ddc-mobile-fab {
+    flex: 1.2;
+    color: var(--primary-foreground);
+    font-weight: 600;
+  }
+  .ddc-mobile-bar .ddc-mobile-fab svg {
+    box-sizing: content-box;
+    width: 24px;
+    height: 24px;
+    margin-top: -22px;
+    padding: 10px;
+    border-radius: 9999px;
+    background: var(--primary);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+  }
+  .ddc-mobile-bar .ddc-mobile-fab span {
+    color: var(--primary);
+  }
   .ddc-mobile-bar [aria-current="page"] {
     color: var(--primary);
     background: linear-gradient(var(--color-brand-soft), transparent);
