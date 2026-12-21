@@ -5,15 +5,15 @@ import {
   Eye,
   Loader2,
   Phone,
-  Plus,
   Search,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import { dateText, useText } from "../presentation";
+import { useText } from "../presentation";
 import { isMine, type RequestGroup, type Role, type Stage } from "./groups";
-import { fmt, nextActionLabel, STAGE_TONE, STAGES, stageLabel } from "./stage";
-import { ActionButton, fieldClass } from "./ui";
+import { ageHours, ageText, initials } from "./queueMetrics";
+import { fmt, STAGE_TONE, STAGES, stageLabel } from "./stage";
+import { fieldClass } from "./ui";
 
 const STAGE_ICON: Record<Stage, LucideIcon> = {
   awaiting: Phone,
@@ -27,9 +27,8 @@ const STAGE_ICON: Record<Stage, LucideIcon> = {
 type Props = {
   groups: RequestGroup[];
   role: Role;
-  canCreate: boolean;
+  selectedKey?: string;
   select: (key: string) => void;
-  create: () => void;
 };
 
 /** Stage status: icon + text, never colour alone. */
@@ -37,25 +36,14 @@ export function StageBadge({ stage }: { stage: Stage }) {
   const t = useText();
   const Icon = STAGE_ICON[stage];
   return (
-    <span
-      className={
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium " +
-        STAGE_TONE[stage]
-      }
-    >
+    <span className={"rq-pill " + STAGE_TONE[stage]}>
       <Icon aria-hidden="true" className="size-3.5 shrink-0" />
       {stageLabel(stage, t)}
     </span>
   );
 }
 
-export function RequestList({
-  groups,
-  role,
-  canCreate,
-  select,
-  create,
-}: Props) {
+export function RequestList({ groups, role, selectedKey, select }: Props) {
   const t = useText();
   const [stage, setStage] = useState<Stage | "all">("all");
   const [mine, setMine] = useState(true);
@@ -75,20 +63,17 @@ export function RequestList({
           .toLowerCase()
           .includes(q)),
   );
-  const receipt = (g: RequestGroup) => {
-    const value = g.request?.body.receiptDate || g.requestedDate;
-    return value ? dateText(value, t) : "—";
-  };
   const chip = (id: Stage | "all", label: string, count: number) => (
-    <ActionButton
+    <button
       key={id}
-      tone={stage === id ? "primary" : "secondary"}
+      type="button"
+      className="rq-chip"
       aria-pressed={stage === id}
-      className="shrink-0 whitespace-nowrap"
       onClick={() => setStage(id)}
     >
-      {label} · {count}
-    </ActionButton>
+      {label}
+      <span className="rq-chip-count">{count}</span>
+    </button>
   );
   return (
     <div className="space-y-3 text-sm">
@@ -99,7 +84,7 @@ export function RequestList({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border bg-card px-3 whitespace-nowrap">
+        <label className="rq-toggle">
           <input
             type="checkbox"
             className="size-5 accent-primary"
@@ -115,88 +100,65 @@ export function RequestList({
           />
           <input
             type="search"
-            className={fieldClass + " pl-9"}
+            className={fieldClass + " rq-search pl-9"}
             aria-label={t("ค้นหาคำขอ", "Search requests")}
             placeholder={t("ลูกค้า สินค้า หรือเลข SO", "Customer, item or SO")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
         </div>
-        {canCreate && (
-          <ActionButton
-            tone="primary"
-            className="w-full sm:w-auto"
-            onClick={create}
-          >
-            <Plus aria-hidden="true" />
-            {t("คำขอเปิด SO", "New SO request")}
-          </ActionButton>
-        )}
       </div>
-      <ul className="rq-list" aria-label={t("คำขอเปิด SO", "SO requests")}>
-        <li className="rq-head" aria-hidden="true">
-          <span>{t("ลูกค้า", "Customer")}</span>
-          <span>{t("รายการ", "Lines")}</span>
-          <span>Forecast</span>
-          <span>Actual</span>
-          <span>{t("วันรับ", "Receipt")}</span>
-          <span>{t("ผู้ขอ", "Requester")}</span>
-          <span>{t("สถานะ", "Stage")}</span>
-          <span>{t("งานถัดไป", "Next")}</span>
-        </li>
-        {shown.map((g) => {
-          const action = nextActionLabel(g.stage, role, t);
-          return (
-            <li key={g.key} className="rq-row" data-testid="request-row">
-              <button
-                type="button"
-                className="rq-customer flex min-h-11 items-center text-left font-semibold text-primary underline-offset-2 hover:underline"
-                onClick={() => select(g.key)}
-              >
-                {g.customer}
-              </button>
-              <span>
-                {g.plans.length} {t("รายการ", "lines")}
-              </span>
-              <span className="tabular-nums">
-                <span className="rq-k">Forecast </span>
-                {fmt(g.forecastTotal)}
-              </span>
-              <span className="tabular-nums">
-                <span className="rq-k">Actual </span>
-                {g.actualTotal === null ? "—" : fmt(g.actualTotal)}
-              </span>
-              <span>
-                <span className="rq-k">{t("วันรับ", "Receipt")} </span>
-                {receipt(g)}
-              </span>
-              <span>{g.requester || "—"}</span>
-              <span>
-                <StageBadge stage={g.stage} />
-              </span>
-              <span className="rq-next">
-                {action ? (
-                  <ActionButton
-                    tone="primary"
-                    className="w-full sm:w-auto"
-                    onClick={() => select(g.key)}
-                  >
-                    {action}
-                  </ActionButton>
-                ) : (
-                  <span aria-hidden="true">—</span>
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      {!shown.length && (
-        <p role="status">
-          {mine
-            ? t("ไม่มีคำขอที่รอคุณ", "No requests waiting for you")
-            : t("ยังไม่มีคำขอ", "No requests yet")}
-        </p>
+      {shown.length ? (
+        <ul className="rq-list" aria-label={t("คำขอเปิด SO", "SO requests")}>
+          {shown.map((g) => {
+            const active = g.key === selectedKey;
+            const source = g.plans[0].channel;
+            return (
+              <li key={g.key} data-testid="request-row">
+                <button
+                  type="button"
+                  className="rq-row"
+                  aria-current={active ? "true" : undefined}
+                  onClick={() => select(g.key)}
+                >
+                  <span className="rq-avatar" aria-hidden="true">
+                    {initials(g.customer)}
+                  </span>
+                  <span className="rq-row-main">
+                    <span className="rq-customer">{g.customer}</span>
+                    <span className="rq-meta">
+                      {g.plans.length} {t("รายการ", "lines")} · Forecast{" "}
+                      {fmt(g.forecastTotal)}
+                      {g.actualTotal !== null &&
+                        " · Actual " + fmt(g.actualTotal)}
+                      {g.requester &&
+                        " · " + t("จาก", "from") + " " + g.requester}
+                      {source && " · " + source}
+                    </span>
+                  </span>
+                  <span className="rq-row-side">
+                    <StageBadge stage={g.stage} />
+                    <span className="rq-age">
+                      {g.stage === "returned" && g.request?.reason
+                        ? "Manager: " + g.request.reason
+                        : g.stage === "issued"
+                          ? g.request?.erp_so || "—"
+                          : ageText(ageHours(g), t)}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="rq-empty" role="status">
+          <p>
+            {mine
+              ? t("ไม่มีคำขอที่รอคุณ", "No requests waiting for you")
+              : t("ยังไม่มีคำขอ", "No requests yet")}
+          </p>
+        </div>
       )}
     </div>
   );

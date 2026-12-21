@@ -28,12 +28,12 @@ export function stageLabel(stage: Stage, t: Translate): string {
 }
 
 export const STAGE_TONE: Record<Stage, string> = {
-  awaiting: "bg-sky-100 text-sky-900",
-  cocheck: "bg-violet-100 text-violet-900",
-  opening: "bg-slate-200 text-slate-900",
-  verify: "bg-red-100 text-red-900",
-  issued: "bg-emerald-100 text-emerald-900",
-  returned: "bg-orange-100 text-orange-900",
+  awaiting: "rq-tone-attention",
+  cocheck: "rq-tone-cocheck",
+  opening: "rq-tone-neutral",
+  verify: "rq-tone-danger",
+  issued: "rq-tone-issued",
+  returned: "rq-tone-danger",
 };
 
 /** Label of the next action for this role, or "" when it is someone else's turn. */

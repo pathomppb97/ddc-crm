@@ -1,4 +1,4 @@
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, Phone } from "lucide-react";
 import { dateText, useText, type Translate } from "../presentation";
 import { ActualForm } from "./ActualForm";
 import { CoCheckPanel } from "./CoCheckPanel";
@@ -13,6 +13,8 @@ type Props = {
   role: Role;
   queue?: Queue;
   suggested: string;
+  /** Customer phone from the CRM company record, if known. */
+  phone?: string;
   back: () => void;
   reload: () => Promise<unknown>;
 };
@@ -30,6 +32,7 @@ export function EnvironmentBadge({ production }: { production: boolean }) {
   );
 }
 
+/** Four-bar request progress: done green, current amber, todo neutral. */
 function Stepper({ group, t }: { group: RequestGroup; t: Translate }) {
   const r = group.request;
   const first = group.plans[0];
@@ -39,44 +42,52 @@ function Stepper({ group, t }: { group: RequestGroup; t: Translate }) {
       ? 1
       : group.stage === "verify"
         ? 3
-        : order.indexOf(group.stage) + 1;
+        : group.stage === "issued"
+          ? 4
+          : order.indexOf(group.stage) + 1;
   const steps = [
-    ["Sales", first.requestedBy, bangkok(first.createdAt)],
-    ["Sales Admin", r?.requested_by, bangkok(r?.created_at)],
     [
-      "Sales Manager",
+      t("Sales ขอ", "Sales request"),
+      first.requestedBy,
+      bangkok(first.createdAt),
+    ],
+    [
+      t("ยืนยัน Actual", "Confirm Actual"),
+      r?.requested_by,
+      bangkok(r?.created_at),
+    ],
+    [
+      t("Manager ตรวจ", "Manager check"),
       group.stage === "cocheck" ? "" : r?.reviewed_by,
       bangkok(r?.reviewed_at),
     ],
-    ["D365", r?.erp_so, ""],
+    [t("เปิด SO D365", "Open SO in D365"), r?.erp_so, ""],
   ];
   return (
-    <ol className="flex flex-wrap gap-2" aria-label={t("ขั้นตอน", "Steps")}>
-      {steps.map(([name, who, when], i) => (
-        <li
-          key={name}
-          aria-current={i === reached ? "step" : undefined}
-          className={
-            "flex min-h-11 items-start gap-1.5 rounded-md border px-3 py-1.5 " +
-            (i < reached
-              ? "border-emerald-300 bg-emerald-50"
-              : i === reached
-                ? "border-primary font-semibold"
-                : "text-muted-foreground")
-          }
-        >
-          {i < reached ? (
-            <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          ) : (
-            <span aria-hidden="true">{i + 1}.</span>
-          )}
-          <span>
-            {name}
-            {who ? " · " + who : ""}
-            {when ? <span className="block text-xs">{when}</span> : null}
-          </span>
-        </li>
-      ))}
+    <ol className="rq-stepper" aria-label={t("ขั้นตอน", "Steps")}>
+      {steps.map(([name, who, when], i) => {
+        const state = i < reached ? "done" : i === reached ? "current" : "todo";
+        return (
+          <li
+            key={i}
+            data-state={state}
+            aria-current={state === "current" ? "step" : undefined}
+          >
+            <span className="rq-step-bar" aria-hidden="true" />
+            <span className="rq-step-name">
+              {state === "done" && (
+                <Check aria-hidden="true" className="inline size-3.5" />
+              )}{" "}
+              {name}
+            </span>
+            <span className="rq-step-sub">
+              {state === "current" && !who
+                ? t("ขั้นตอนปัจจุบัน", "Current step")
+                : [who, when].filter(Boolean).join(" · ")}
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -86,6 +97,7 @@ export function RequestDetail({
   role,
   queue,
   suggested,
+  phone,
   back,
   reload,
 }: Props) {
@@ -98,20 +110,35 @@ export function RequestDetail({
     (group.stage === "awaiting" || group.stage === "returned");
   return (
     <article className="rq-detail space-y-4 text-sm">
-      <ActionButton onClick={back}>
+      <ActionButton className="rq-back" onClick={back}>
         <ArrowLeft aria-hidden="true" />
         {t("กลับรายการ", "Back to list")}
       </ActionButton>
-      <header className="space-y-2">
-        <h2 className="text-lg font-semibold">{group.customer}</h2>
-        <p className="flex flex-wrap items-center gap-2">
-          {t("ผู้ขอ", "Requester")}: {group.requester || "—"} ·{" "}
-          {group.plans[0].channel ?? "CRM"}
-          <StageBadge stage={group.stage} />
-          {r && <EnvironmentBadge production={production} />}
-        </p>
-        <Stepper group={group} t={t} />
+      <header className="rq-detail-head">
+        <div className="min-w-0 space-y-1">
+          <p className="rq-muted flex flex-wrap items-center gap-2">
+            {t("ผู้ขอ", "Requester")}: {group.requester || "—"} ·{" "}
+            {group.plans[0].channel ?? "CRM"}
+            <StageBadge stage={group.stage} />
+            {r && <EnvironmentBadge production={production} />}
+          </p>
+          <h2 className="rq-detail-title">{group.customer}</h2>
+          <p className="rq-muted">
+            {t("ลูกค้าต้องการรับ", "Customer wants")}{" "}
+            {group.requestedDate ? dateText(group.requestedDate, t) : "—"}
+            {r?.body.warehouse
+              ? " · " + t("คลัง", "Warehouse") + " " + r.body.warehouse
+              : ""}
+          </p>
+        </div>
+        {phone && (
+          <a className="rq-call" href={"tel:" + phone.replace(/[^\d+]/g, "")}>
+            <Phone aria-hidden="true" className="size-4" />
+            {t("โทรลูกค้า", "Call customer")}
+          </a>
+        )}
       </header>
+      <Stepper group={group} t={t} />
       {issued && r?.erp_so && (
         <p
           role="status"
@@ -129,59 +156,69 @@ export function RequestDetail({
           {r.reason || "—"}
         </p>
       )}
-      <table className="rq-lines">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>{t("สินค้า", "Item")}</th>
-            <th>{t("หน่วย", "Unit")}</th>
-            <th>Forecast</th>
-            <th>Actual</th>
-            <th>{t("ผลต่าง", "Difference")}</th>
-            <th>{t("เลข SO", "SO no.")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {group.lines.map((l, i) => {
-            const diff =
-              l.actual === undefined ? undefined : l.actual - l.forecast;
-            return (
-              <tr key={l.plan.id}>
-                <td>{i + 1}</td>
-                <td className="rq-item">
-                  <strong>{l.plan.data.item || "Pending ID"}</strong> ·{" "}
-                  {l.plan.data.description}
-                  {l.reason && (
-                    <span className="block text-xs">
-                      {t("เหตุผล", "Reason")}: {l.reason}
-                    </span>
-                  )}
-                  {issued && diff !== undefined && diff < 0 && (
-                    <span className="block text-xs text-orange-800">
-                      {t("คงเหลือจาก Forecast", "Remaining vs forecast")}:{" "}
-                      {fmt(-diff)} {l.plan.data.unit}
-                    </span>
-                  )}
-                </td>
-                <td data-label={t("หน่วย", "Unit")}>{l.plan.data.unit}</td>
-                <td data-label="Forecast" className="tabular-nums">
-                  {fmt(l.forecast)}
-                </td>
-                <td data-label="Actual" className="tabular-nums">
-                  {l.actual === undefined ? "—" : fmt(l.actual)}
-                </td>
-                <td
-                  data-label={t("ผลต่าง", "Difference")}
-                  className={"tabular-nums " + (diff ? "rq-diff" : "")}
-                >
-                  {diff === undefined ? "—" : (diff > 0 ? "+" : "") + fmt(diff)}
-                </td>
-                <td data-label="SO">{l.actual ? (l.so ?? "—") : "—"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="rq-card">
+        <table className="rq-lines">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>{t("สินค้า", "Item")}</th>
+              <th>{t("หน่วย", "Unit")}</th>
+              <th>Forecast</th>
+              <th>Actual</th>
+              <th>{t("ผลต่าง", "Difference")}</th>
+              <th>{t("เลข SO", "SO no.")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {group.lines.map((l, i) => {
+              const diff =
+                l.actual === undefined ? undefined : l.actual - l.forecast;
+              return (
+                <tr key={l.plan.id}>
+                  <td>{i + 1}</td>
+                  <td className="rq-item">
+                    <strong>{l.plan.data.item || "Pending ID"}</strong> ·{" "}
+                    {l.plan.data.description}
+                    {l.reason && (
+                      <span
+                        className={
+                          "block text-xs " +
+                          (l.actual === 0 ? "rq-zero-note" : "")
+                        }
+                      >
+                        {l.actual === 0 ? `${l.plan.data.item} = 0 · ` : ""}
+                        {t("เหตุผล", "Reason")}: {l.reason}
+                      </span>
+                    )}
+                    {issued && diff !== undefined && diff < 0 && (
+                      <span className="rq-remaining block text-xs">
+                        {t("คงเหลือจาก Forecast", "Remaining vs forecast")}:{" "}
+                        {fmt(-diff)} {l.plan.data.unit}
+                      </span>
+                    )}
+                  </td>
+                  <td data-label={t("หน่วย", "Unit")}>{l.plan.data.unit}</td>
+                  <td data-label="Forecast" className="tabular-nums">
+                    {fmt(l.forecast)}
+                  </td>
+                  <td data-label="Actual" className="tabular-nums">
+                    {l.actual === undefined ? "—" : fmt(l.actual)}
+                  </td>
+                  <td
+                    data-label={t("ผลต่าง", "Difference")}
+                    className={"tabular-nums " + (diff ? "rq-diff" : "")}
+                  >
+                    {diff === undefined
+                      ? "—"
+                      : (diff > 0 ? "+" : "") + fmt(diff)}
+                  </td>
+                  <td data-label="SO">{l.actual ? (l.so ?? "—") : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       {r && (
         <dl className="grid gap-2 sm:grid-cols-2">
           <div>
@@ -194,7 +231,7 @@ export function RequestDetail({
           </div>
           <div>
             <dt className="text-muted-foreground">
-              {t("ที่อยู่จัดส่ง", "Delivery address")}
+              {t("ที่อยู่จัดส่ง (จาก D365)", "Delivery address")}
             </dt>
             <dd>{r.body.delivery || "—"}</dd>
           </div>

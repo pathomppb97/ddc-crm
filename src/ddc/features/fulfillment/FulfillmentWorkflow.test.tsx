@@ -287,9 +287,9 @@ it("renders one grouped issued request as a single list row", async () => {
   await list.getByRole("checkbox", { name: "My work", exact: true }).click();
   await expect.element(list.getByText("Farm")).toBeVisible();
   expect(list.getByTestId("request-row").elements()).toHaveLength(1);
-  await expect.element(list.getByText("2 lines")).toBeVisible();
   const row = list.getByTestId("request-row");
   const text = row.element().textContent?.replace(/\s+/g, " ");
+  expect(text).toContain("2 lines");
   expect(text).toContain("Forecast 170");
   expect(text).toContain("Actual 100");
 });
@@ -300,17 +300,26 @@ it("shows a grouped issued request detail with both lines and no inputs", async 
   await expect
     .element(detail.getByText(/SO SSO2690044 · D365 TEST/))
     .toBeVisible();
-  await expect.element(detail.getByText(/PART-1/)).toBeVisible();
-  await expect.element(detail.getByText(/PART-2/)).toBeVisible();
+  await expect
+    .element(detail.getByText("PART-1", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(detail.getByText("PART-2", { exact: true }))
+    .toBeVisible();
+  await expect.element(detail.getByText(/PART-2 = 0/)).toBeVisible();
   await expect
     .element(detail.getByText(/Customer changed order/))
     .toBeVisible();
   await expect
     .element(detail.getByText(/Remaining vs forecast: 20/))
     .toBeVisible();
-  expect(
-    detail.container.querySelectorAll("input, select, textarea"),
-  ).toHaveLength(0);
+  const article = detail.container.querySelector(".rq-detail");
+  expect(article).not.toBeNull();
+  expect(article!.querySelectorAll("input, select, textarea")).toHaveLength(0);
+  // Split view: the queue header is rendered beside the detail panel.
+  await expect
+    .element(detail.getByRole("heading", { name: "SO co-check queue" }))
+    .toBeInTheDocument();
 });
 
 it("lets a Sales Manager co-check a pending request and requires a reason to return", async () => {
