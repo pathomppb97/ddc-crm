@@ -6,22 +6,28 @@ import { roleKind, type NavKey } from "./roleNav";
 import { pendingCoCheckCount } from "./useRoleLanding";
 
 /**
- * Sidebar count badges backed by real data. Only the manager co-check queue
- * has a cheap server count today; it shares the landing query cache.
+ * The co-check queue shares the landing query cache. Both managers and
+ * Super Admin can open the queue.
  */
 export function useNavCounts(
   roleKey: unknown,
   canReadOrders: boolean,
 ): Partial<Record<NavKey, number>> {
-  const manager = roleKind(roleKey) === "manager";
+  const canReview =
+    roleKind(roleKey) === "manager" || roleKey === "super_admin";
   const queue = useQuery({
     queryKey: ["so-requests", "landing"],
     queryFn: ({ signal }) =>
       fulfillmentRequest<Queue>("/so-requests", { signal }),
-    enabled: remoteWorkspaceEnabled && manager && canReadOrders,
+    enabled: remoteWorkspaceEnabled && canReview && canReadOrders,
     retry: false,
     staleTime: 60_000,
   });
-  const cocheck = pendingCoCheckCount(queue.data);
+  const cocheck =
+    roleKey === "super_admin"
+      ? (queue.data?.requests.filter(
+          (r) => r.status === "pending" || r.status === "verify",
+        ).length ?? 0)
+      : pendingCoCheckCount(queue.data);
   return cocheck > 0 ? { cocheck } : {};
 }

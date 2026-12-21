@@ -118,7 +118,9 @@ export function AdminCenter({ actor }: { actor: number | string }) {
       Icon: ClipboardCheck,
       name: "อนุมัติรายการ",
       en: "Approvals",
-      to: orders ? "/fulfillment?tab=requests" : "/approval_rules",
+      to: orders
+        ? "/fulfillment?tab=requests&queue=cocheck"
+        : "/approval_rules",
     },
     {
       Icon: FileSearch,
@@ -278,7 +280,7 @@ export function AdminCenter({ actor }: { actor: number | string }) {
               <ClipboardCheck />
               {t("รายการรอตรวจร่วม", "Pending co-checks")}
             </h2>
-            <Link to="/fulfillment?tab=requests">
+            <Link to="/fulfillment?tab=requests&queue=cocheck">
               {t("ดูทั้งหมด", "See all")} (
               {orders && !queue.error && !queue.isPending
                 ? queue.pending.length
@@ -299,6 +301,11 @@ export function AdminCenter({ actor }: { actor: number | string }) {
                 <tr key={row.key}>
                   <td>
                     <Link to={coCheckLink(row.key)}>{row.customer}</Link>
+                    {row.request?.canReview === false && (
+                      <small className="block text-muted-foreground">
+                        {t("รอผู้ตรวจคนอื่น", "Another reviewer required")}
+                      </small>
+                    )}
                   </td>
                   <td>{row.requester}</td>
                   <td>{row.request?.body.receiptDate || "—"}</td>

@@ -66,7 +66,7 @@ The login illustration and sidebar landscape are cropped from the supplied DDC m
 | Observed constraint | Decision | Trade-off and check |
 | --- | --- | --- |
 | Navigation and text size changed when opening an order | Use a single workbar, logo, sidebar, and bilingual names | The theme and refresh controls move into the user menu. Verify Ctrl+K, mobile drawer and the theme submenu. |
-| The previous back-office switch expanded a long list | Group permitted routes by work area and expose them through search | One group opens at a time. The current module also opens on a deep link. |
+| The previous back-office switch expanded a long list | Group permitted routes by work area and expose them through search | Desktop Super Admin starts with all groups open. Other roles open one group at a time, including on deep links. |
 | Field staff had to scroll a long form to reach required sections | Add section navigation, validation focus, draft feedback and a route to the summary | Keep the original save flow and preserve unsaved draft contents. |
 | Enterprise customer tables crowded narrow screens | Default to six customer columns and mobile contact cards | Full columns remain selectable. Authored column designs and preview take precedence. |
 | Imported message numbers displaced customer names | Reuse order identity, contact and reference matching across the register and search | Imported IDs stay searchable. Requested timing, contractual due date and ETA remain separate. Source notes and revision history remain intact. |
@@ -109,6 +109,14 @@ Use 14px panel radii and 9px input radii. Preserve text labels for status, quant
 | Acceptance tests | [Workspace browser audit](../../scripts/verify-workspace-ux.mjs), [order and dashboard suite](../../scripts/verify-fulfillment.mjs) |
 
 After building the Cloudflare bundle, set DDC_WORKSPACE_AUDIT and DDC_FULFILLMENT_CAPTURES to an output directory and run `node scripts/verify-fulfillment.mjs`. The tests create temporary accounts and fixtures in an isolated Worker. The generated coverage file lists route, viewport, overflow and rendering checks. A successful screen check does not exercise every write path.
+
+## Super Admin normal workspace
+
+Desktop Super Admin opens with the back office and all module groups expanded. Each module can be collapsed individually. Use the sidebar or search to reach sales, service, team visits, RFQs, quotations, reports, ERP and administration. The work desk links to frequent actions, including customer assignment and SO follow-up. Linked D365 orders open the customer history in place. When a D365 account belongs to several CRM records, choose the customer first.
+
+The SO menu has shortcuts for creating a request, personal requests, confirmation, co-check and ERP verification, and the full queue. The confirmation queue includes returned requests. The co-check badge includes pending and verification records even when another reviewer must act. The row opens a dialog with the action for its stage. A Super Admin can create a forecast, record Actual on another seller's forecast and review requests made and confirmed by other people. The Worker rejects self-confirmation and self-review. A blocked action shows its reason. The existing D365 environment controls and production acknowledgment still apply.
+
+Actions in the normal workspace use the signed-in Super Admin account. Use [View As](#super-admin-view-as) for read-only checks of a particular employee or role.
 
 ## Super Admin view as
 

@@ -8,7 +8,8 @@ import { landingFor, roleKind } from "./roleNav";
 
 /** Requests waiting for the manager co-check (`pending` = Actual confirmed). */
 export const pendingCoCheckCount = (queue?: Queue | null) =>
-  queue?.requests.filter((r) => r.status === "pending").length ?? 0;
+  queue?.requests.filter((r) => r.status === "pending" && r.canReview !== false)
+    .length ?? 0;
 
 /**
  * Sends a user who opens the app at `#/` to the landing of their role once

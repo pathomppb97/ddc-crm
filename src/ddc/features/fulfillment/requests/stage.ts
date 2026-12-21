@@ -42,11 +42,14 @@ export function nextActionLabel(
   role: Role,
   t: Translate,
 ): string {
-  if (role === "admin" && (stage === "awaiting" || stage === "returned"))
+  if (
+    (role === "admin" || role === "super") &&
+    (stage === "awaiting" || stage === "returned")
+  )
     return t("ยืนยันยอด", "Confirm Actual");
-  if (role === "manager" && stage === "cocheck")
+  if ((role === "manager" || role === "super") && stage === "cocheck")
     return t("ตรวจร่วม", "Co-check");
-  if (role === "manager" && stage === "verify")
+  if ((role === "manager" || role === "super") && stage === "verify")
     return t("ตรวจ ERP", "Check ERP");
   return "";
 }

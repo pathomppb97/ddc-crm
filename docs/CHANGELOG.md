@@ -1,5 +1,9 @@
 # DDC Agriculture CRM — Enterprise Changelog
 
+## 2026-12-21 — All role menus and SO actions for Super Admin
+
+Desktop Super Admins see the full sidebar, sales and manager shortcuts, customer assignment, linked D365 history and the combined SO queue in the ordinary workspace. Review remains independent of the seller and the person confirming Actual. View As stays read-only. See [normal workspace](ddc/brand-spec.md#super-admin-normal-workspace).
+
 ## 2026-12-21 — Super Admin view switcher
 
 Desktop Super Admins can preview an active employee or a role, compare the current route, then return without changing the authenticated session. The Worker permits reads only in the preview namespace. See [desktop preview behavior](ddc/brand-spec.md#super-admin-view-as).

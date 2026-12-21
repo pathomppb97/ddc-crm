@@ -144,9 +144,31 @@ export function buildGroups(plans: Plan[], requests: RequestRow[]) {
   return groups;
 }
 
-export type Role = "admin" | "manager" | "seller";
+export type Role = "admin" | "manager" | "seller" | "super";
+export type QueueFilter = "all" | "mine" | "awaiting" | "cocheck";
+
+export function queueFilter(value?: string | null): QueueFilter {
+  return value === "mine" || value === "awaiting" || value === "cocheck"
+    ? value
+    : "all";
+}
+
+// A queue shows the full stage, including records requiring a different actor.
+export function inQueue(group: RequestGroup, filter: QueueFilter) {
+  switch (filter) {
+    case "mine":
+      return group.plans.some((p) => p.canEdit);
+    case "awaiting":
+      return group.stage === "awaiting" || group.stage === "returned";
+    case "cocheck":
+      return group.stage === "cocheck" || group.stage === "verify";
+    case "all":
+      return true;
+  }
+}
 
 export function roleOf(queue?: Queue): Role {
+  if (queue?.admin && queue.manager) return "super";
   if (queue?.admin) return "admin";
   if (queue?.manager) return "manager";
   return "seller";
@@ -154,12 +176,11 @@ export function roleOf(queue?: Queue): Role {
 
 /** True when the group's next step belongs to the user's role. */
 export function isMine(group: RequestGroup, role: Role) {
-  if (role === "admin")
-    return (
-      (group.stage === "awaiting" || group.stage === "returned") &&
-      !group.plans.some((p) => p.canEdit)
-    );
-  if (role === "manager")
-    return group.stage === "cocheck" || group.stage === "verify";
-  return group.plans.some((p) => p.canEdit);
+  if (role === "seller") return inQueue(group, "mine");
+  if (inQueue(group, "awaiting"))
+    return (role === "admin" || role === "super") && !inQueue(group, "mine");
+  if (!inQueue(group, "cocheck")) return false;
+  if (role === "super")
+    return group.request?.canReview === true && !inQueue(group, "mine");
+  return role === "manager" && group.request?.canReview !== false;
 }

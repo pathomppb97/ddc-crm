@@ -1,4 +1,5 @@
 import { DailyDesk } from "../desktop/DailyDesk";
+import { isSuperAdmin, soRequestLink } from "../layout/navAccess";
 import { useDesktop } from "../desktop/useDesktop";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useCanAccess, useGetIdentity } from "ra-core";
@@ -193,6 +194,7 @@ type Kind = "request" | "order" | "task";
 type Entry = {
   id: string;
   kind: Kind;
+  companyId?: string;
   title: string;
   detail: string;
   due: string;
@@ -251,6 +253,7 @@ function InboxPage() {
     order: t("ส่งมอบ", "Delivery"),
     task: t("งานติดตาม", "Follow-ups"),
   };
+  const allActions = desktop && isSuperAdmin(role);
   const managing = ["sales_manager", "super_admin", "system_admin"].includes(
     role,
   );
@@ -264,8 +267,9 @@ function InboxPage() {
       req = g.request;
     const mine =
       g.stage === "confirm" || g.stage === "returned"
-        ? queue.admin
-        : queue.manager;
+        ? queue.admin && (!allActions || !g.plans.some((p) => p.canEdit))
+        : queue.manager &&
+          (!allActions || (g.stage !== "sending" && req?.canReview !== false));
     const missing = g.plans.some((p) => !p.data.item || !p.data.companyId);
     const status =
       g.stage === "confirm" && missing
@@ -338,6 +342,8 @@ function InboxPage() {
     entries.push({
       id: String(r.id),
       kind: "task",
+      companyId:
+        allActions && r.company_id != null ? String(r.company_id) : undefined,
       title:
         r.company_id != null
           ? customer(r.company_id)
@@ -441,7 +447,15 @@ function InboxPage() {
             <Button
               nativeButton={false}
               className="min-h-11"
-              render={<Link to="/fulfillment?lane=forecast" />}
+              render={
+                <Link
+                  to={
+                    allActions
+                      ? soRequestLink({})
+                      : "/fulfillment?lane=forecast"
+                  }
+                />
+              }
             >
               <Plus aria-hidden="true" />
               {t("สร้างคำขอ SO", "New SO request")}

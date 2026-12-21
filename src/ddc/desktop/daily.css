@@ -97,6 +97,19 @@
     border-bottom: 1px solid var(--border);
     font-size: clamp(15px, 1.15vw, 19px);
   }
+  .day-team-task {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  .day-team-task .day-task {
+    border-bottom: 0;
+  }
+  .day-team-task > div {
+    padding-inline-start: 40px;
+  }
+  .day-desk a.day-inspect:hover {
+    text-decoration: underline;
+  }
   .day-task > svg:first-child,
   .day-links svg {
     color: var(--color-brand);

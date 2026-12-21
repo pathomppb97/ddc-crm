@@ -1,3 +1,4 @@
+import { isSuperAdmin } from "../layout/navAccess";
 import { useBangkokDate } from "../features/useFollowUps";
 import { useState } from "react";
 import {
@@ -126,6 +127,7 @@ type Task = {
   status: string;
   url: string;
   kind: "request" | "task" | "order";
+  companyId?: string;
   id: string;
 };
 export function DailyDesk({
@@ -142,6 +144,8 @@ export function DailyDesk({
   canRequest: boolean;
 }) {
   const t = useText();
+  const { identity } = useGetIdentity();
+  const allActions = isSuperAdmin(identity?.roleKey);
   const [scope, setScope] = useState("all"),
     [day, setDay] = useState(today);
   const activities = useAppointments(day, day);
@@ -310,6 +314,38 @@ export function DailyDesk({
               ))}
             </div>
           </div>
+          {allActions && (
+            <nav
+              className="mt-3 flex flex-wrap gap-2"
+              aria-label={t("งานขายและทีม", "Sales and team actions")}
+            >
+              {canRequest && (
+                <>
+                  <Link
+                    className="day-inspect"
+                    to="/fulfillment?tab=requests&queue=mine"
+                  >
+                    {t("คำขอ SO ของฉัน", "My SO requests")}
+                  </Link>
+                  <Link
+                    className="day-inspect"
+                    to="/fulfillment?tab=requests&queue=awaiting"
+                  >
+                    {t("ยืนยัน Actual", "Confirm Actual")}
+                  </Link>
+                  <Link
+                    className="day-inspect"
+                    to="/fulfillment?tab=requests&queue=cocheck"
+                  >
+                    {t("ตรวจร่วม SO", "Co-check SO")}
+                  </Link>
+                </>
+              )}
+              <Link className="day-inspect" to="/calendar?view=unassigned">
+                {t("มอบหมายงานทีม", "Assign team work")}
+              </Link>
+            </nav>
+          )}
           <div className="day-scroll">
             {shown.map((e) => {
               const late = !!e.due && e.due < today,
@@ -320,7 +356,7 @@ export function DailyDesk({
                     : e.kind === "request"
                       ? ClipboardCheck
                       : CalendarDays;
-              return (
+              const line = (
                 <Link
                   key={e.kind + e.id}
                   to={e.url}
@@ -341,6 +377,27 @@ export function DailyDesk({
                     <ChevronRight />
                   </span>
                 </Link>
+              );
+              if (!allActions || e.kind !== "task" || !e.companyId) return line;
+              const company = encodeURIComponent(e.companyId);
+              return (
+                <div key={e.kind + e.id} className="day-team-task">
+                  {line}
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      className="day-inspect"
+                      to={"/field-visit?companyId=" + company}
+                    >
+                      {t("เช็กอิน", "Check in")}
+                    </Link>
+                    <Link
+                      className="day-inspect"
+                      to={"/companies/" + company + "/show"}
+                    >
+                      {t("ดูลูกค้า", "Customer")}
+                    </Link>
+                  </div>
+                </div>
               );
             })}
             {!shown.length && (

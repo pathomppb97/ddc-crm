@@ -31,8 +31,14 @@ export function ManagerHome({
   queueOnly = false,
 }: Props) {
   const t = useText();
-  const { allGroups, pending, isManager, isPending, updatedAt } =
-    useManagerQueue(actor);
+  const {
+    allGroups,
+    pending: awaiting,
+    isManager,
+    isPending,
+    updatedAt,
+  } = useManagerQueue(actor);
+  const pending = awaiting.filter((g) => g.request?.canReview !== false);
   const [stageFilter, setStageFilter] = useState<Stage | null>(null);
   const period = activePeriod(from, to, day);
   const periods: [Period, string][] = [

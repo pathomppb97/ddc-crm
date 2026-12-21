@@ -426,21 +426,36 @@ export async function handleRequests(
   can: Access,
   config?: TestConfig,
 ) {
-  const admin = actor.role_key === "sales_admin",
-    manager = actor.role_key === "sales_manager" && can("update", "all");
+  // Combine the two review queues only in the normal CRM interface.
+  // Neither capability waives the independent reviewer requirement.
+  const channel = req.headers.get("X-DDC-Channel");
+  const superAdmin =
+    actor.role_key === "super_admin" && (channel === null || channel === "web");
+  const admin = superAdmin || actor.role_key === "sales_admin";
+  const manager =
+    (superAdmin || actor.role_key === "sales_manager") && can("update", "all");
+  const independent = (owner: number, seller: number) =>
+    actor.id !== owner && actor.id !== seller;
   if (req.method === "GET") {
     const { results } = await db
       .prepare(
-        "SELECT r.* FROM crm_so_requests r JOIN crm_forecasts f ON f.id=r.forecast_id WHERE f.owner_id=? OR ?=1 ORDER BY r.created_at DESC",
+        "SELECT r.*, f.owner_id AS seller FROM crm_so_requests r JOIN crm_forecasts f ON f.id=r.forecast_id WHERE f.owner_id=? OR ?=1 ORDER BY r.created_at DESC",
       )
       .bind(actor.id, Number(can("read", "all")))
-      .all<Row>();
+      .all<Row & { seller: number }>();
     return jsonResponse(200, {
       admin,
       manager,
       productionEnabled: !!config?.production,
       enabled: !!config?.client && !!config?.secret,
-      requests: results.map((r) => ({ ...r, body: JSON.parse(r.body) })),
+      requests: results.map(({ seller, ...r }) => ({
+        ...r,
+        canReview:
+          manager &&
+          independent(r.owner_id, seller) &&
+          (r.status === "pending" || r.status === "verify"),
+        body: JSON.parse(r.body),
+      })),
     });
   }
   if (req.method !== "POST") return fail(405, "POST required");
@@ -509,8 +524,7 @@ export async function handleRequests(
       .first<Row & { seller: number }>();
     if (
       !row ||
-      actor.id === row.owner_id ||
-      actor.id === row.seller ||
+      !independent(row.owner_id, row.seller) ||
       row.status !== (d.action === "verify" ? "verify" : "pending")
     )
       return fail(409, "Invalid stage or self-review");

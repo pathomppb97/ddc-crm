@@ -94,6 +94,8 @@ import { DemoEnvironmentBadge } from "../ui/EnvironmentBadge";
 import { DdcSearch } from "./DdcSearch";
 import { WorkspaceSync } from "./WorkspaceSync";
 import {
+  activeAdminRequest,
+  adminRequests,
   canCreateSoRequest,
   gateModulesForRole,
   isSuperAdmin,
@@ -109,6 +111,7 @@ import {
   ROLE_LABELS,
   roleKind,
   roleNavFor,
+  REQUESTS_PATH,
   SETTINGS_PATH,
 } from "./roleNav";
 import { MobileBottomBar } from "./MobileBottomBar";
@@ -391,6 +394,10 @@ const baseDestinations = [
 const destinations = [...desktopExtras, ...baseDestinations].filter(
   (item, i, all) => all.findIndex((other) => other.to === item.to) === i,
 );
+const adminDestinations = [
+  ...adminRequests,
+  ...destinations.filter((item) => item.to !== REQUESTS_PATH),
+];
 const resourcesFor = (action: string) => [
   ...new Set(
     destinations
@@ -442,7 +449,12 @@ function useNavigation() {
         .filter((m) => m.items.length),
       roleKey,
     ),
-    destinations: (desktop ? destinations : baseDestinations).filter(allowed),
+    destinations: (!desktop
+      ? baseDestinations
+      : isSuperAdmin(roleKey) && remoteWorkspaceEnabled
+        ? adminDestinations
+        : destinations
+    ).filter(allowed),
     orders,
   };
 }
@@ -484,26 +496,35 @@ const NavGroup = ({
   );
 };
 
-function ModuleMenu({ nav }: { nav: Navigation }) {
+function ModuleMenu({ nav, omit }: { nav: Navigation; omit?: Set<string> }) {
   const label = useLabel();
   const { pathname } = useLocation();
   const { setOpen, isMobile, open } = useSidebar();
-  const current = nav.modules.find((m) =>
+  const groups = omit
+    ? nav.modules
+        .map((m) => ({ ...m, items: m.items.filter((i) => !omit.has(i.to)) }))
+        .filter((m) => m.items.length)
+    : nav.modules;
+  const current = groups.find((m) =>
     m.items.some((i) => matchPath({ path: i.to, end: false }, pathname)),
   )?.group;
   const [choice, choose] = useState<{ path: string; group?: string }>();
   const active = choice?.path === pathname ? choice.group : current;
-  if (!nav.modules.length) return null;
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const expandAll = !isMobile && isSuperAdmin(nav.roleKey);
+  if (!groups.length) return null;
   return (
     <div className="ddc-modules">
       <SidebarGroupLabel>
         {label({ th: "ทุกเมนู", en: "All menus" })}
       </SidebarGroupLabel>
-      {nav.modules.map(({ group, items, label: custom }) => {
+      {groups.map(({ group, items, label: custom }) => {
         const title = label(
           custom ?? GROUP_LABELS[group as ResourceGroup] ?? QUOTES_LABEL,
         );
-        const expanded = active === group;
+        const expanded = expandAll
+          ? !collapsed.includes(group)
+          : active === group;
         return (
           <div key={group}>
             <button
@@ -515,6 +536,14 @@ function ModuleMenu({ nav }: { nav: Navigation }) {
               data-current={current === group}
               onClick={() => {
                 if (!isMobile) setOpen(true);
+                if (expandAll) {
+                  setCollapsed((previous) =>
+                    !open || previous.includes(group)
+                      ? previous.filter((value) => value !== group)
+                      : [...previous, group],
+                  );
+                  return;
+                }
                 choose({
                   path: pathname,
                   group: expanded && (isMobile || open) ? undefined : group,
@@ -542,6 +571,7 @@ function FieldNavigation({ nav }: { nav: Navigation }) {
   const label = useLabel();
   const { pathname, search } = useLocation();
   const { open, setOpen } = useSidebar();
+  const admin = isSuperAdmin(nav.roleKey);
   const paths = [
     "/",
     "/work",
@@ -554,7 +584,9 @@ function FieldNavigation({ nav }: { nav: Navigation }) {
   ];
   const titles: Record<string, [string, string, LucideIcon]> = {
     "/work": ["งานของฉัน", "My work", Briefcase],
-    "/timeline": ["ประวัติการเข้าพบ", "Visit history", Clock3],
+    "/timeline": admin
+      ? ["ทีมขาย · การเข้าพบ", "Sales team · Visits", Clock3]
+      : ["ประวัติการเข้าพบ", "Visit history", Clock3],
     "/field-visit": ["บันทึกเข้าพบลูกค้า", "Log visit", MapPin],
     "/catalog": ["แค็ตตาล็อกสินค้า", "Product catalog", Boxes],
     "/calendar": ["ปฏิทินกิจกรรม", "Calendar", CalendarDays],
@@ -576,10 +608,10 @@ function FieldNavigation({ nav }: { nav: Navigation }) {
         : item,
     ];
   });
-  const requestQueue = nav.primary.find(
-    (i) => i.to === "/fulfillment?tab=requests",
-  );
-  if (requestQueue && remoteWorkspaceEnabled && !isSuperAdmin(nav.roleKey)) {
+  const requestQueue = nav.primary.find((i) => i.to === REQUESTS_PATH);
+  const queues =
+    admin && remoteWorkspaceEnabled && nav.orders ? adminRequests : [];
+  if (requestQueue && remoteWorkspaceEnabled && !admin) {
     links.splice(2, 0, requestQueue);
   }
   const query = new URLSearchParams(search);
@@ -588,18 +620,21 @@ function FieldNavigation({ nav }: { nav: Navigation }) {
     pathname === "/fulfillment" &&
     tab &&
     ["procurement", "shipments", "requests"].includes(tab)
-      ? pathname + "?tab=" + tab
+      ? queues.length && tab === "requests"
+        ? activeAdminRequest(query)
+        : pathname + "?tab=" + tab
       : pathname;
   const secondary = [
     "/analytics",
     "/reports",
     "/action_items",
     "/coverage",
-    "/fulfillment?tab=requests",
+    ...(queues.length ? [] : [REQUESTS_PATH]),
     "/fulfillment?tab=procurement",
     "/fulfillment?tab=shipments",
     "/customer_samples",
     "/deals",
+    ...(admin ? ["/rfqs"] : []),
     "/quotations",
     "/machine_models",
     "/dev_projects",
@@ -619,7 +654,8 @@ function FieldNavigation({ nav }: { nav: Navigation }) {
   const current = secondary.find(
     (i) => active === i.to || active.startsWith(i.to + "/"),
   );
-  const [more, expand] = useState(false);
+  const [expanded, expand] = useState<boolean>();
+  const more = expanded ?? admin;
   const primary = links.slice();
   if (current && !more)
     primary.splice(
@@ -637,6 +673,15 @@ function FieldNavigation({ nav }: { nav: Navigation }) {
         selectedPath={pathname === "/fulfillment" ? active : undefined}
         single
       />
+      {!!queues.length && (
+        <NavGroup
+          title={label({ th: "คำขอเปิด SO", en: "SO requests" })}
+          items={queues}
+          counts={nav.counts}
+          selectedPath={active}
+          single
+        />
+      )}
       <button
         className="ag-more"
         type="button"
@@ -666,7 +711,14 @@ function FieldNavigation({ nav }: { nav: Navigation }) {
             single
           />
           {!!nav.custom.length && <NavGroup items={nav.custom} />}
-          <ModuleMenu nav={nav} />
+          <ModuleMenu
+            nav={nav}
+            omit={
+              admin
+                ? new Set([...primary, ...secondary].map((item) => item.to))
+                : undefined
+            }
+          />
         </>
       )}
       {open && !more && <div className="ag-landscape" aria-hidden="true" />}

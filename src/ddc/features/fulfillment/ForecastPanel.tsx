@@ -3,7 +3,12 @@ import { useGetList } from "ra-core";
 import type { Plan } from "../../domain/fulfillment";
 import { fulfillmentRequest } from "./client";
 import { useText } from "./presentation";
-import { buildGroups, roleOf } from "./requests/groups";
+import {
+  buildGroups,
+  roleOf,
+  queueFilter,
+  type QueueFilter,
+} from "./requests/groups";
 import { NewRequestForm } from "./requests/NewRequestForm";
 import type { RequestGroup } from "./requests/groups";
 import { RequestQueue } from "./requests/RequestQueue";
@@ -19,11 +24,16 @@ type Props = {
   company: string | null;
   /** Group key of the open request detail (C5 `request`). */
   requestKey?: string | null;
+  filter?: string | null;
   detailOnly?: boolean;
   /** New-request form open (C5 `new=1`) with an optional prefilled item. */
   creating?: boolean;
   item?: string | null;
-  navigate: (next: { request?: string | null; creating?: boolean }) => void;
+  navigate: (next: {
+    queue?: QueueFilter;
+    request?: string | null;
+    creating?: boolean;
+  }) => void;
 };
 
 /** Request-centric "SO requests" screen: one row per request group. */
@@ -32,6 +42,7 @@ export function ForecastPanel({
   create,
   company,
   requestKey,
+  filter,
   detailOnly,
   creating,
   item,
@@ -65,6 +76,7 @@ export function ForecastPanel({
       requests.refetch(),
       cache.invalidateQueries({ queryKey: ["fulfillment-register"] }),
       cache.invalidateQueries({ queryKey: ["work-queue"] }),
+      cache.invalidateQueries({ queryKey: ["so-requests", "landing"] }),
     ]);
   }
   if (forecasts.isError)
@@ -85,7 +97,7 @@ export function ForecastPanel({
     ),
     queue?.requests ?? [],
   );
-  const canCreate = create || role === "admin";
+  const canCreate = create || role === "admin" || role === "super";
   if (creating && canCreate)
     return (
       <section className="my-4">
@@ -113,6 +125,8 @@ export function ForecastPanel({
         detailOnly={detailOnly}
         groups={groups}
         role={role}
+        filter={role === "super" ? queueFilter(filter) : "all"}
+        setFilter={(value) => navigate({ queue: value })}
         queue={queue}
         canCreate={canCreate}
         selected={selected}

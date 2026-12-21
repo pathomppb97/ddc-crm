@@ -1,3 +1,5 @@
+import { useRows } from "../useFollowUps";
+import { customerHeading, useDdcLocale } from "../../ui/labels";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { OrderPreviewLink as Link } from "./OrderPreviewLink";
@@ -7,6 +9,7 @@ import { useText } from "./presentation";
 type Row = {
   so: string;
   companyId?: string;
+  companyIds?: string[];
   account: string;
   customer: string;
   reference: string;
@@ -45,6 +48,11 @@ export function ErpOrderRegister({
     retry: false,
   });
   const data = orders.data;
+  const locale = useDdcLocale();
+  const { data: customers = [] } = useRows(
+    "companies",
+    !!data?.rows.some((row) => row.companyIds?.length),
+  );
   const exact =
     so && q === so
       ? data?.rows.find((row) => row.so.toLowerCase() === so.toLowerCase())
@@ -143,6 +151,34 @@ export function ErpOrderRegister({
                       {t("ประวัติ D365 ทุกปี", "All years in D365")}
                     </Link>
                   )}
+                  {r.companyIds?.length ? (
+                    <details className="w-full">
+                      <summary className="cursor-pointer font-semibold">
+                        {t(
+                          "ประวัติ D365 ทุกปี · เลือกลูกค้า",
+                          "All years in D365 · Choose customer",
+                        )}{" "}
+                        ({r.companyIds.length})
+                      </summary>
+                      {r.companyIds.map((id) => {
+                        const customer = customers.find(
+                          (c) => String(c.id) === id,
+                        );
+                        return (
+                          <Link
+                            key={id}
+                            className="block py-2"
+                            to={`/companies/${encodeURIComponent(id)}/show?c360=purchases`}
+                          >
+                            {customer
+                              ? customerHeading(customer.name, locale)
+                              : t("ลูกค้า", "Customer")}{" "}
+                            · {customer?.customer_code || "#" + id}
+                          </Link>
+                        );
+                      })}
+                    </details>
+                  ) : null}
                   {r.forecast_id && (
                     <Link
                       to={

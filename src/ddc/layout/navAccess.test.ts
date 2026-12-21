@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminRequests,
+  activeAdminRequest,
   canCreateSoRequest,
   gateModulesForRole,
   soRequestLink,
@@ -68,11 +70,14 @@ describe("secondary navigation gating", () => {
     expect(gated[0].label?.th).toBe("เอกสารเสนอลูกค้า");
   });
 
-  it("keeps quotes for sales engineers only", () => {
+  it("keeps quotes for sales engineers and Super Admin", () => {
     expect(resources(gateModulesForRole(modules, "sales_engineer"))).toContain(
       "rfqs",
     );
-    for (const role of ["sales_admin", "sales_manager", "super_admin"])
+    expect(resources(gateModulesForRole(modules, "super_admin"))).toEqual(
+      expect.arrayContaining(["rfqs", "quotations"]),
+    );
+    for (const role of ["sales_admin", "sales_manager", "system_admin"])
       expect(resources(gateModulesForRole(modules, role))).not.toContain(
         "quotations",
       );
@@ -110,6 +115,21 @@ describe("secondary navigation gating", () => {
 });
 
 describe("SO request entry points", () => {
+  it("separates Super Admin queue links and highlights the selected destination", () => {
+    expect(new Set(adminRequests.map((item) => item.to)).size).toBe(5);
+    for (const item of adminRequests) {
+      const params = new URLSearchParams(item.to.split("?")[1]);
+      params.set("company", "42");
+      expect(activeAdminRequest(params)).toBe(item.to);
+    }
+    expect(activeAdminRequest(new URLSearchParams("request=ABC"))).toBe(
+      "/fulfillment?tab=requests",
+    );
+    expect(
+      activeAdminRequest(new URLSearchParams("queue=awaiting&new=1")),
+    ).toBe(soRequestLink({}));
+  });
+
   it("builds the customer deep link", () => {
     expect(soRequestLink({ company: 42 })).toBe(
       "/fulfillment?tab=requests&new=1&company=42",
@@ -123,7 +143,12 @@ describe("SO request entry points", () => {
   });
 
   it("allows only forecast-creating roles", () => {
-    for (const role of ["sales_rep", "sales_engineer", "sales_admin"])
+    for (const role of [
+      "sales_rep",
+      "sales_engineer",
+      "sales_admin",
+      "super_admin",
+    ])
       expect(canCreateSoRequest(role)).toBe(true);
     expect(canCreateSoRequest("finance")).toBe(false);
     expect(canCreateSoRequest(null)).toBe(false);

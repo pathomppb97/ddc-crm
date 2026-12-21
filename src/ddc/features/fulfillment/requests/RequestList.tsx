@@ -10,9 +10,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useText } from "../presentation";
-import { isMine, type RequestGroup, type Role, type Stage } from "./groups";
+import {
+  inQueue,
+  type QueueFilter,
+  isMine,
+  type RequestGroup,
+  type Role,
+  type Stage,
+} from "./groups";
 import { ageHours, ageText, initials } from "./queueMetrics";
-import { fmt, STAGE_TONE, STAGES, stageLabel } from "./stage";
+import { nextActionLabel, fmt, STAGE_TONE, STAGES, stageLabel } from "./stage";
 import { fieldClass } from "./ui";
 
 const STAGE_ICON: Record<Stage, LucideIcon> = {
@@ -28,6 +35,8 @@ type Props = {
   groups: RequestGroup[];
   role: Role;
   selectedKey?: string;
+  queueFilter: QueueFilter;
+  setQueueFilter: (filter: QueueFilter) => void;
   select: (key: string) => void;
 };
 
@@ -43,12 +52,28 @@ export function StageBadge({ stage }: { stage: Stage }) {
   );
 }
 
-export function RequestList({ groups, role, selectedKey, select }: Props) {
+export function RequestList({
+  groups,
+  role,
+  selectedKey,
+  select,
+  queueFilter,
+  setQueueFilter,
+}: Props) {
   const t = useText();
   const [stage, setStage] = useState<Stage | "all">("all");
-  const [mine, setMine] = useState(true);
+  const combined = role === "super";
+  const [mine, setMine] = useState(!combined);
   const [filter, setFilter] = useState("");
-  const scoped = mine ? groups.filter((g) => isMine(g, role)) : groups;
+  const scoped = groups.filter(
+    (g) => inQueue(g, queueFilter) && (!mine || isMine(g, role)),
+  );
+  const queues: [QueueFilter, string][] = [
+    ["all", t("ทั้งหมด", "All")],
+    ["mine", t("คำขอของฉัน", "My requests")],
+    ["awaiting", t("รอยืนยันยอด", "Awaiting Actual")],
+    ["cocheck", t("ตรวจร่วม / ตรวจ ERP", "Co-check / ERP")],
+  ];
   const q = filter.trim().toLowerCase();
   const shown = scoped.filter(
     (g) =>
@@ -77,22 +102,75 @@ export function RequestList({ groups, role, selectedKey, select }: Props) {
   );
   return (
     <div className="space-y-3 text-sm">
-      <div className="rq-chips" role="group" aria-label="SO workflow">
-        {chip("all", t("ทั้งหมด", "All"), scoped.length)}
-        {STAGES.map((s) =>
-          chip(s, stageLabel(s, t), scoped.filter((g) => g.stage === s).length),
-        )}
-      </div>
+      {combined ? (
+        <div
+          className="rq-chips"
+          role="group"
+          aria-label={t("คิวคำขอ SO", "SO queues")}
+        >
+          {queues.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className="rq-chip"
+              aria-pressed={queueFilter === id}
+              onClick={() => setQueueFilter(id)}
+            >
+              {label}
+              <span className="rq-chip-count">
+                {groups.filter((g) => inQueue(g, id)).length}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="rq-chips" role="group" aria-label="SO workflow">
+          {chip("all", t("ทั้งหมด", "All"), scoped.length)}
+          {STAGES.map((s) =>
+            chip(
+              s,
+              stageLabel(s, t),
+              scoped.filter((g) => g.stage === s).length,
+            ),
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
-        <label className="rq-toggle">
-          <input
-            type="checkbox"
-            className="size-5 accent-primary"
-            checked={mine}
-            onChange={(e) => setMine(e.target.checked)}
-          />
-          {t("งานของฉัน", "My work")}
-        </label>
+        {combined && (
+          <select
+            className="h-11 max-w-full rounded-xl border bg-card px-2"
+            aria-label={t("สถานะคำขอ", "Request stage")}
+            value={stage}
+            onChange={(e) => setStage(e.target.value as Stage | "all")}
+          >
+            <option value="all">{t("ทุกสถานะ", "All stages")}</option>
+            {STAGES.filter((s) =>
+              queueFilter === "awaiting"
+                ? ["awaiting", "returned"].includes(s)
+                : queueFilter === "cocheck"
+                  ? ["cocheck", "verify"].includes(s)
+                  : true,
+            ).map((s) => (
+              <option key={s} value={s}>
+                {stageLabel(s, t)} ({scoped.filter((g) => g.stage === s).length}
+                )
+              </option>
+            ))}
+          </select>
+        )}
+        {queueFilter !== "mine" && (
+          <label className="rq-toggle">
+            <input
+              type="checkbox"
+              className="size-5 accent-primary"
+              checked={mine}
+              onChange={(e) => setMine(e.target.checked)}
+            />
+            {combined
+              ? t("รอฉันดำเนินการ", "Waiting for me")
+              : t("งานของฉัน", "My work")}
+          </label>
+        )}
         <div className="relative min-w-48 flex-1">
           <Search
             aria-hidden="true"
@@ -113,6 +191,10 @@ export function RequestList({ groups, role, selectedKey, select }: Props) {
           {shown.map((g) => {
             const active = g.key === selectedKey;
             const source = g.plans[0].channel;
+            const action =
+              combined && isMine(g, role)
+                ? nextActionLabel(g.stage, role, t)
+                : "";
             return (
               <li key={g.key} data-testid="request-row">
                 <button
@@ -146,8 +228,14 @@ export function RequestList({ groups, role, selectedKey, select }: Props) {
                           : ageText(ageHours(g), t)}
                     </span>
                   </span>
-                  <span className="hidden shrink-0 rounded-lg border px-3 py-1 text-sm font-semibold text-primary lg:inline-flex">
-                    {t("ดูรายละเอียด", "View details")}
+                  <span
+                    className={
+                      action
+                        ? "shrink-0 rounded-lg bg-emerald-800 px-3 py-2 text-sm font-semibold text-white"
+                        : "hidden shrink-0 rounded-lg border px-3 py-1 text-sm font-semibold text-primary lg:inline-flex"
+                    }
+                  >
+                    {action || t("ดูรายละเอียด", "View details")}
                   </span>
                 </button>
               </li>

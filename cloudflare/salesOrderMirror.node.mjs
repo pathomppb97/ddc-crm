@@ -67,6 +67,21 @@ test("D365 orders are scoped to mapped customers and one D365 number never creat
   assert.equal(wrong.rows.length, 0);
   assert.equal(a.rows[0].status, "Invoiced");
   assert.equal(a.rows[0].customer, "Farm");
+  const register = async (who) =>
+    (await request(who, "GET", path, null, 200)).rows;
+  assert.equal((await register("admin"))[0].companyId, "21");
+  assert.equal((await register("manager"))[0].companyId, undefined);
+  await db
+    .prepare(
+      `UPDATE crm_collections SET body=json_insert(body,'$[#]',json_set(json_extract(body,'$[0]'),'$.id',22,'$.sales_id',1000002)) WHERE name='companies'`,
+    )
+    .run();
+  const ambiguous = await register("admin");
+  assert.equal(ambiguous.length, 1);
+  assert.equal(ambiguous[0].companyId, undefined);
+  assert.deepEqual(ambiguous[0].companyIds.sort(), ["21", "22"]);
+  assert.deepEqual(await register("seller"), []);
+  assert.deepEqual(await register("other"), []);
   assert.equal(
     (await request("seller", "GET", "/api/crm/fulfillment", null, 200)).records
       .length,

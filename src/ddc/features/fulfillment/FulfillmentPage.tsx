@@ -245,12 +245,18 @@ export function FulfillmentPage({
   const desktopOrders = desktop && !requestsView && !erpView;
   const requestCompany = requestLink.company;
   function navigateRequests(change: {
+    queue?: string;
     request?: string | null;
     creating?: boolean;
   }) {
     const next = new URLSearchParams(params);
     next.set("tab", "requests");
     next.delete("lane");
+    if (change.queue !== undefined) {
+      next.delete("request");
+      if (change.queue === "all") next.delete("queue");
+      else next.set("queue", change.queue);
+    }
     if (change.request !== undefined) {
       if (change.request) next.set("request", change.request);
       else next.delete("request");
@@ -618,6 +624,7 @@ export function FulfillmentPage({
               create={register.data!.permissions.create}
               company={requestCompany}
               requestKey={requestLink.requestKey}
+              filter={params.get("queue")}
               creating={requestLink.creating}
               item={requestLink.item}
               navigate={navigateRequests}

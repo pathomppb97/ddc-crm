@@ -1,6 +1,6 @@
 import { Inbox, Plus } from "lucide-react";
 import { useText } from "../presentation";
-import type { RequestGroup, Role } from "./groups";
+import type { RequestGroup, Role, QueueFilter } from "./groups";
 import { RequestDetail } from "./RequestDetail";
 import { RequestList } from "./RequestList";
 import { queueKpis } from "./queueMetrics";
@@ -9,6 +9,8 @@ import { ActionButton } from "./ui";
 
 type Props = {
   groups: RequestGroup[];
+  filter: QueueFilter;
+  setFilter: (value: QueueFilter) => void;
   role: Role;
   queue?: Queue;
   canCreate: boolean;
@@ -49,11 +51,13 @@ export function RequestQueue(props: Props) {
   const t = useText();
   const k = queueKpis(groups, role);
   const title =
-    role === "admin"
-      ? t("คิวยืนยันคำขอ SO", "SO confirmation queue")
-      : role === "manager"
-        ? t("คิวตรวจร่วมคำขอ SO", "SO co-check queue")
-        : t("คำขอเปิด SO ของฉัน", "My SO requests");
+    role === "super"
+      ? t("คำขอเปิด SO ทุกขั้นตอน", "All SO requests")
+      : role === "admin"
+        ? t("คิวยืนยันคำขอ SO", "SO confirmation queue")
+        : role === "manager"
+          ? t("คิวตรวจร่วมคำขอ SO", "SO co-check queue")
+          : t("คำขอเปิด SO ของฉัน", "My SO requests");
   const updated = props.updatedAt
     ? new Date(props.updatedAt).toLocaleString(t("th-TH", "en-GB"), {
         timeZone: "Asia/Bangkok",
@@ -90,22 +94,40 @@ export function RequestQueue(props: Props) {
         <div className="min-w-0">
           <h2 className="rq-title">{title}</h2>
           <p className="rq-muted">
-            {role === "admin"
+            {role === "super"
               ? t(
-                  "โทรยืนยันกับลูกค้า แล้วบันทึก Actual ต่อรายการ",
-                  "Call the customer, then record Actual per line",
+                  "สร้างคำขอ ยืนยันยอด และตรวจร่วมตามสถานะของแต่ละรายการ",
+                  "Create requests, confirm Actual and review eligible orders",
                 )
-              : t("ติดตามสถานะคำขอเปิด SO", "Track SO request status")}
+              : role === "admin"
+                ? t(
+                    "โทรยืนยันกับลูกค้า แล้วบันทึก Actual ต่อรายการ",
+                    "Call the customer, then record Actual per line",
+                  )
+                : t("ติดตามสถานะคำขอเปิด SO", "Track SO request status")}
             {" · "}
             {t("ข้อมูล ณ", "Data as of")} {updated}
           </p>
         </div>
         {canCreate && (
-          <ActionButton tone="primary" onClick={props.create}>
+          <ActionButton
+            tone="primary"
+            onClick={props.create}
+            className={
+              role === "super"
+                ? "bg-emerald-800! hover:bg-emerald-900!"
+                : undefined
+            }
+          >
             <Plus aria-hidden="true" />
-            {role === "admin"
-              ? t("เปิดคำขอแทนลูกค้า", "Request on behalf of customer")
-              : t("คำขอเปิด SO", "New SO request")}
+            {role === "super"
+              ? t(
+                  "สร้างคำขอ SO / เปิดแทนลูกค้า",
+                  "New SO request / on behalf of customer",
+                )
+              : role === "admin"
+                ? t("เปิดคำขอแทนลูกค้า", "Request on behalf of customer")
+                : t("คำขอเปิด SO", "New SO request")}
           </ActionButton>
         )}
       </header>
@@ -142,6 +164,9 @@ export function RequestQueue(props: Props) {
       <div className="rq-split">
         <div className="rq-split-list">
           <RequestList
+            key={role + props.filter}
+            queueFilter={props.filter}
+            setQueueFilter={props.setFilter}
             groups={groups}
             role={role}
             selectedKey={selected?.key}

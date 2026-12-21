@@ -147,6 +147,7 @@ export async function listMirrored(
   db: D1Database,
   url: URL,
   owners: Map<string, Set<string>> | null = null,
+  links = owners,
 ) {
   const accounts = owners ? [...owners.keys()] : null;
   const q = (url.searchParams.get("q") || "").trim().toUpperCase(),
@@ -174,8 +175,11 @@ WHERE (? IS NULL OR s.account IN (SELECT value FROM json_each(?))) AND instr(upp
   const h = health ? JSON.parse(health) : {};
   return jsonResponse(200, {
     rows: rows.results.slice(0, 50).map((row) => {
-      const ids = owners?.get(String(row.account));
-      return ids?.size === 1 ? { ...row, companyId: [...ids][0] } : row;
+      const ids = links?.get(String(row.account));
+      if (ids?.size === 1) return { ...row, companyId: [...ids][0] };
+      if (!owners && ids && ids.size > 1)
+        return { ...row, companyIds: [...ids] };
+      return row;
     }),
     more: rows.results.length > 50,
     lastRun: h.started,

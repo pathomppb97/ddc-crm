@@ -18,6 +18,7 @@ export type RequestLine = {
 };
 
 export type RequestRow = {
+  canReview?: boolean;
   id: string;
   forecast_id: string;
   requested_by: string;

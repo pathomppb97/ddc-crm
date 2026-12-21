@@ -3,7 +3,7 @@ export const isFieldSales = (role: string) =>
 
 // The CRM assignment is authoritative. A shared account with conflicting owners
 // cannot safely be separated into individual orders in F&O.
-export async function salesAccounts(db: D1Database, id: number) {
+export async function salesAccounts(db: D1Database, id: number | "all") {
   const rows = await db
     .prepare(
       `SELECT json_extract(j.value,'$.custom_fields.d365_master.customer_account') AS code,
@@ -19,7 +19,7 @@ export async function salesAccounts(db: D1Database, id: number) {
   const blocked = new Set<string>();
   for (const row of rows.results) {
     if (!row.code || !row.customer) continue;
-    if (row.owner !== String(1000000 + id)) {
+    if (id !== "all" && row.owner !== String(1000000 + id)) {
       if (row.owner && row.owner !== "0") blocked.add(row.code);
       continue;
     }

@@ -475,7 +475,7 @@ test("Sales Engineer forecast -> Sales Admin Actual and receipt -> Sales Manager
   assert.equal(row.erp_so, null);
   assert.equal(row.body.qty, 2000);
   const decision = { id: body.id, action: "approve", reason: "" };
-  for (const role of ["seller", "salesAdmin", "admin"])
+  for (const role of ["seller", "salesAdmin", "reviewer"])
     await request(role, "POST", path, decision, 403);
   assert.equal(posts.length, 0);
   await request("manager", "POST", path, decision, 200);
@@ -648,6 +648,7 @@ test("Isolated production contract: explicit approval, mapped customer, separate
   await request("salesAdmin", "POST", path, body, 201);
   const decision = { id: body.id, action: "approve", reason: "QA" };
   await request("manager", "POST", path, decision, 409);
+  await request("admin", "POST", path, decision, 409);
   await request(
     "manager",
     "POST",
@@ -872,6 +873,112 @@ const mockD365 = () => {
   };
   return state;
 };
+
+test("Super Admin sees all SO queues but each workflow step requires an independent actor", async (t) => {
+  const d365 = mockD365();
+  const { request } = await fixture(
+    t,
+    { SO_TEST_CLIENT_ID: "fixture", SO_TEST_CLIENT_SECRET: "fixture" },
+    d365.fetch,
+  );
+  const path = base + "/so-requests";
+  const load = async (who) => request(who, "GET", path, null, 200);
+  for (const [who, admin, manager] of [
+    ["admin", true, true],
+    ["manager", false, true],
+    ["salesAdmin", true, false],
+    ["engineer", false, false],
+    ["seller", false, false],
+  ]) {
+    const queue = await load(who);
+    assert.deepEqual([queue.admin, queue.manager], [admin, manager]);
+  }
+  const submit = async (who) => {
+    const forecastId = randomUUID();
+    await request(
+      who,
+      "POST",
+      base + "/forecasts",
+      {
+        id: forecastId,
+        expectedRevision: 0,
+        data: {
+          season: "2027",
+          customer: "Farm",
+          companyId: "21",
+          item: "P1",
+          description: "Part",
+          unit: "EA",
+          qty: 5,
+          invoice: "",
+          delivery: "Farm",
+        },
+      },
+      200,
+    );
+    return {
+      id: randomUUID(),
+      forecastId,
+      revision: 1,
+      qty: 5,
+      receiptDate: "2099-01-15",
+      confirmation: "Phone",
+      delivery: "Farm",
+      account: "C1",
+      location: "L1",
+      invoiceAccount: "C1",
+      site: "S",
+      warehouse: "W",
+    };
+  };
+  const own = await submit("admin"),
+    confirmed = await submit("seller"),
+    independent = await submit("engineer");
+  const { plans } = await request(
+    "admin",
+    "GET",
+    base + "/forecasts",
+    null,
+    200,
+  );
+  assert.equal(plans.length, 3);
+  assert.deepEqual(
+    plans.filter((p) => p.canEdit).map((p) => p.id),
+    [own.forecastId],
+  );
+  await request("admin", "POST", path, own, 409);
+  await request("salesAdmin", "POST", path, own, 201);
+  await request(
+    "admin",
+    "POST",
+    path,
+    { action: "lookup", forecastId: confirmed.forecastId, account: "C1" },
+    200,
+  );
+  await request("admin", "POST", path, confirmed, 201);
+  await request("salesAdmin", "POST", path, independent, 201);
+  const { requests } = await load("admin");
+  assert.equal(requests.length, 3);
+  assert.deepEqual(
+    requests.filter((r) => r.canReview).map((r) => r.id),
+    [independent.id],
+  );
+  for (const { id } of [own, confirmed]) {
+    for (const action of ["approve", "reject"]) {
+      await request("admin", "POST", path, { id, action, reason: "QA" }, 409);
+    }
+  }
+  assert.equal(d365.posts.length, 0);
+  const approve = { id: independent.id, action: "approve", reason: "QA" };
+  await request("admin", "POST", path, approve, 200);
+  await request("admin", "POST", path, approve, 409);
+  assert.deepEqual(d365.posts, ["SalesOrderHeadersV2", "SalesOrderLines"]);
+  const done = (await load("admin")).requests.find(
+    (r) => r.id === independent.id,
+  );
+  assert.equal(done.reviewed_by, "admin");
+  assert.equal(done.canReview, false);
+});
 
 test("Actual 0 lines need a reason, stay in CRM and are not sent to D365", async (t) => {
   const d365 = mockD365();

@@ -2,7 +2,7 @@ import { ArrowLeft, Check, Phone } from "lucide-react";
 import { dateText, useText, type Translate } from "../presentation";
 import { ActualForm } from "./ActualForm";
 import { CoCheckPanel } from "./CoCheckPanel";
-import type { RequestGroup, Role } from "./groups";
+import { isMine, type RequestGroup, type Role } from "./groups";
 import { StageBadge } from "./RequestList";
 import { bangkok, fmt } from "./stage";
 import type { Queue } from "./types";
@@ -106,7 +106,7 @@ export function RequestDetail({
   const production = r?.body.environment === "production";
   const issued = group.stage === "issued";
   const canConfirm =
-    role === "admin" &&
+    (role === "admin" || role === "super") &&
     (group.stage === "awaiting" || group.stage === "returned");
   return (
     <article className="rq-detail space-y-4 text-sm">
@@ -291,10 +291,27 @@ export function RequestDetail({
             reload={reload}
           />
         )
-      ) : role === "manager" &&
+      ) : (role === "manager" || role === "super") &&
         r &&
         ["pending", "verify"].includes(r.status) ? (
-        <CoCheckPanel group={group} request={r} queue={queue} reload={reload} />
+        isMine(group, role) ? (
+          <CoCheckPanel
+            group={group}
+            request={r}
+            queue={queue}
+            reload={reload}
+          />
+        ) : (
+          <p
+            role="status"
+            className="rounded-lg bg-amber-50 p-3 text-amber-950"
+          >
+            {t(
+              "ต้องให้ผู้ตรวจคนอื่นดำเนินการ ผู้สร้างคำขอหรือผู้ยืนยันยอดตรวจร่วมรายการนี้เองไม่ได้",
+              "An independent reviewer is required. The requester and Actual confirmer cannot review this order.",
+            )}
+          </p>
+        )
       ) : null}
     </article>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Plan } from "../../../domain/fulfillment";
 import { actualLineError, validateActual, confirmationLines } from "./actual";
-import { buildGroups, isMine, stageOf } from "./groups";
+import { buildGroups, inQueue, roleOf, isMine, stageOf } from "./groups";
 import type { RequestRow } from "./types";
 
 const t = (_th: string, en: string) => en;
@@ -132,6 +132,54 @@ describe("stages and queues", () => {
         stageOf(request("r", s, [{ forecastId: "a", qty: 1 }])),
       ),
     ).toEqual(["cocheck", "opening", "verify", "issued", "returned"]);
+  });
+
+  it("combines sales, Actual, and independent review without hiding other stages", () => {
+    const open = plan("open", 5);
+    const mine = plan("mine", 4, undefined, true);
+    const requestRows = [
+      "pending",
+      "verify",
+      "rejected",
+      "issued",
+      "pending",
+    ].map((s, i) => ({
+      ...request("r" + i, s, [{ forecastId: "p" + i, qty: 2 }]),
+      canReview: i < 2,
+    }));
+    const role = roleOf({
+      admin: true,
+      manager: true,
+      enabled: true,
+      requests: requestRows,
+    });
+    expect(role).toBe("super");
+    const groups = buildGroups(
+      [mine, open, ...requestRows.map((r) => plan(r.forecast_id, 2))],
+      requestRows,
+    );
+    expect(groups.filter((g) => inQueue(g, "mine")).map((g) => g.key)).toEqual([
+      "mine",
+    ]);
+    expect(
+      groups
+        .filter((g) => inQueue(g, "awaiting"))
+        .map((g) => g.key)
+        .sort(),
+    ).toEqual(["mine", "open", "p2"]);
+    expect(
+      groups
+        .filter((g) => inQueue(g, "cocheck"))
+        .map((g) => g.key)
+        .sort(),
+    ).toEqual(["p0", "p1", "p4"]);
+    expect(
+      groups
+        .filter((g) => isMine(g, role))
+        .map((g) => g.key)
+        .sort(),
+    ).toEqual(["open", "p0", "p1", "p2"]);
+    expect(groups.filter((g) => inQueue(g, "all"))).toHaveLength(7);
   });
 
   it("routes groups to the role whose action is next", () => {

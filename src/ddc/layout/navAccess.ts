@@ -4,7 +4,8 @@
  */
 
 import type { Label } from "../resources/schema";
-import { roleKind } from "./roleNav";
+import { ListChecks, Plus } from "lucide-react";
+import { NAV_ITEMS, REQUESTS_PATH, roleKind } from "./roleNav";
 
 /** Master-data resources managed only by super_admin (owner decision). */
 export const MASTER_DATA_RESOURCES: ReadonlySet<string> = new Set([
@@ -44,7 +45,7 @@ export const CUSTOMER_GROUP_RESOURCES: ReadonlySet<string> = new Set([
   "contacts",
 ]);
 
-/** Temporary customer documents for Sales / Sales Engineer only. */
+/** Customer documents for field sales and the combined Super Admin menu. */
 export const QUOTE_RESOURCES: ReadonlySet<string> = new Set([
   "rfqs",
   "quotations",
@@ -80,7 +81,7 @@ export function isNavHidden(item: GatedItem) {
 /**
  * Secondary menu ("ทุกเมนู") for a role. Master data moves to the
  * super_admin settings hub, the admin group is super_admin only and RFQ /
- * quotations become their own group for Sales and Sales Engineer.
+ * quotations become their own group for Sales, Sales Engineer and Super Admin.
  */
 export function gateModulesForRole<
   M extends { group: string; items: I[]; label?: Label },
@@ -103,7 +104,7 @@ export function gateModulesForRole<
       }),
     }))
     .filter((m) => m.items.length > 0);
-  if (roleKind(roleKey) === "sales" && quotes.length)
+  if ((admin || roleKind(roleKey) === "sales") && quotes.length)
     gated.unshift({
       group: QUOTES_GROUP,
       label: QUOTES_LABEL,
@@ -134,4 +135,34 @@ export function soRequestLink(prefill: {
     params.set("company", String(prefill.company));
   if (prefill.item) params.set("item", prefill.item);
   return `/fulfillment?${params.toString()}`;
+}
+
+// Desktop Super Admin needs separate destinations for the three queues that
+// normally share one role-dependent landing page.
+export const adminRequests = [
+  {
+    to: soRequestLink({}),
+    label: { th: "สร้างคำขอ SO", en: "New SO request" },
+    resource: "fulfillment",
+    icon: Plus,
+  },
+  { ...NAV_ITEMS.myRequests, to: REQUESTS_PATH + "&queue=mine" },
+  { ...NAV_ITEMS.requestQueue, to: REQUESTS_PATH + "&queue=awaiting" },
+  {
+    ...NAV_ITEMS.cocheck,
+    label: { th: "ตรวจร่วม / ตรวจ ERP", en: "Co-check / verify ERP" },
+    to: REQUESTS_PATH + "&queue=cocheck",
+  },
+  {
+    to: REQUESTS_PATH,
+    label: { th: "คำขอ SO ทั้งหมด", en: "All SO requests" },
+    resource: "fulfillment",
+    icon: ListChecks,
+  },
+];
+
+export function activeAdminRequest(params: URLSearchParams) {
+  if (params.get("new") === "1") return soRequestLink({});
+  const path = REQUESTS_PATH + "&queue=" + params.get("queue");
+  return adminRequests.some((item) => item.to === path) ? path : REQUESTS_PATH;
 }

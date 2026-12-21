@@ -406,7 +406,12 @@ export async function handleFulfillmentApi(
           ),
         )
       : null;
-    return listMirrored(db, url, allowed);
+    // A Super Admin can open linked customers without narrowing the register.
+    const links =
+      account.role_key === "super_admin"
+        ? await salesAccounts(db, "all")
+        : allowed;
+    return listMirrored(db, url, allowed, links);
   }
   if (id === "forecast-actual" && segments.length === 1) {
     const { handleForecastActual } = await import("./forecastActual.ts");
