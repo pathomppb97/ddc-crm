@@ -58,7 +58,8 @@
 .sh-stats > div {
   display: grid;
   gap: 2px;
-  padding: 14px 16px;
+  padding: 14px 12px;
+  min-width: 0;
 }
 .sh-stats > div + div {
   border-left: 1px solid #e6e2da;
@@ -71,6 +72,8 @@
 .sh-stats span {
   color: #6b675f;
   font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .sh-stats [data-alert] strong {
   color: #9b2c1f;
