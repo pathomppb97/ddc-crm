@@ -265,6 +265,7 @@
 }
 .rq-stepper li {
   display: grid;
+  align-content: start;
   gap: 4px;
   min-width: 0;
 }
@@ -493,12 +494,19 @@
     font-size: 11px;
   }
   .rq-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
     padding: 12px 14px;
   }
-  .rq-row-side {
-    max-width: 40%;
+  .rq-row-main {
+    flex-basis: calc(100% - 54px);
   }
-  .rq-row-side .rq-pill {
-    white-space: normal;
+  .rq-row-side {
+    flex-basis: 100%;
+    max-width: 100%;
+    padding-left: 54px;
+    grid-auto-flow: column;
+    justify-content: space-between;
+    align-items: center;
   }
 }
