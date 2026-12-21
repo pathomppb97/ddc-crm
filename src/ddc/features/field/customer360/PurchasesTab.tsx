@@ -26,7 +26,7 @@ export function PurchasesTab({
   const history = purchaseHistory(erp.data?.rows ?? [], account, excel);
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold">
+      <h3 className="c360-section">
         {t("ใบสั่งขายจริงจาก D365", "Actual D365 sales orders")} (
         {history.d365Count})
       </h3>
@@ -46,7 +46,7 @@ export function PurchasesTab({
           {history.d365.map((o) => (
             <li
               key={o.so}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"
+              className="c360-card flex min-h-11 flex-wrap items-center justify-between gap-2 p-3 text-sm"
             >
               <span>
                 <strong>{o.so}</strong> · {o.status} ·{" "}
@@ -60,12 +60,15 @@ export function PurchasesTab({
       {history.excel.length > 0 && (
         <section
           aria-label={t("ข้อมูลอ้างอิงจาก Excel", "Excel reference data")}
-          className="space-y-2 rounded-xl border border-dashed bg-muted/20 p-3 text-sm"
+          className="c360-excel space-y-2 p-4 text-sm"
         >
           <h3 className="font-semibold">
-            {t("ข้อมูลอ้างอิงจาก Excel", "Excel reference data")}
+            {t(
+              "ข้อมูลอ้างอิงจาก Excel (ไม่ใช่ยอดซื้อจริง)",
+              "Excel reference data (not actual purchases)",
+            )}
           </h3>
-          <p className="text-xs text-muted-foreground">
+          <p className="c360-muted text-xs">
             {t(
               "ตัวเลขฤดูกาลจาก Excel ใช้อ้างอิงเท่านั้น ไม่ใช่ยอดซื้อจริง และไม่ถูกรวมกับใบสั่งขาย D365",
               "Excel season figures are reference only, not real purchases, and are never added to D365 orders",
