@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGetList } from "ra-core";
-import { Send, X } from "lucide-react";
+import { ChevronLeft, Send, X } from "lucide-react";
 import { bangkokToday } from "../../../domain/fulfillment";
 import { fulfillmentRequest } from "../client";
 import { dateText, useText } from "../presentation";
@@ -20,6 +20,7 @@ import {
   fieldClass,
   textareaClass,
 } from "./ui";
+import "./newRequestForm.css";
 
 type Props = {
   company: string | null;
@@ -128,15 +129,34 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
   return (
     <form
       noValidate
-      className="rq-detail rq-form space-y-5 rounded-lg border bg-card p-3 text-sm sm:p-5"
+      className="rq-detail rq-form nr-form space-y-5 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <h2 className="text-lg font-semibold">
-        {t("คำขอเปิด SO ใหม่ (Forecast)", "New SO request (Forecast)")}
-      </h2>
+      <header className="nr-head">
+        <button
+          type="button"
+          className="nr-back"
+          aria-label={t("กลับ", "Back")}
+          disabled={busy}
+          onClick={cancel}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </button>
+        <div>
+          <h2>
+            {t("คำขอเปิด SO ใหม่ (Forecast)", "New SO request (Forecast)")}
+          </h2>
+          <p>
+            {t(
+              "กรอกตามที่ลูกค้าขอ Sales Admin จะยืนยันยอดจริงก่อนเปิด SO",
+              "Enter what the customer asked for; Sales Admin confirms Actual before the SO",
+            )}
+          </p>
+        </div>
+      </header>
       <fieldset disabled={busy} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label={t("ลูกค้า", "Customer")} htmlFor="rq-customer">
@@ -238,7 +258,7 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
           {error}
         </p>
       )}
-      <ActionBar>
+      <ActionBar className="nr-actions">
         <ActionButton tone="primary" type="submit" disabled={busy}>
           <Send aria-hidden="true" />
           {t("ส่งให้ Sales Admin", "Send to Sales Admin")}
@@ -247,6 +267,13 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
           <X aria-hidden="true" />
           {t("ยกเลิก", "Cancel")}
         </ActionButton>
+        <p className="nr-helper">
+          {t(
+            "Sales Admin จะยืนยันยอดจริง (Actual) ต่อ · ",
+            "Sales Admin confirms the Actual next · ",
+          )}
+          {lines.length} {t("รายการ", "lines")}
+        </p>
       </ActionBar>
     </form>
   );

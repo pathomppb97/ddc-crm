@@ -28,6 +28,8 @@ import {
 } from "./workCenterItems";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "../ui/PageHeader";
+import { SalesHome } from "./salesHome/SalesHome";
+import { buildSalesHome } from "./salesHome/model";
 import "./workCenter.css";
 const number = (x: number) => String(x + 1).padStart(2, "0");
 const people = ["ผู้บริหาร", "ฝ่ายขาย", "แอดมินขาย", "ผู้ดูแลระบบ"];
@@ -321,12 +323,13 @@ function InboxPage() {
       url: "/fulfillment?order=" + r.id,
     });
   }
-  for (const r of tasks.data ?? []) {
+  const myTasks = (tasks.data ?? []).filter((r) => {
     const mine =
       String(r.sales_id) === String(identity?.id) ||
       String(r.sales_id) === String(1000000 + Number(identity?.id));
-    if (!managing && r.sales_id != null && !mine) continue;
-    if (!isCustomerFollowUp(r)) continue;
+    return (managing || r.sales_id == null || mine) && isCustomerFollowUp(r);
+  });
+  for (const r of myTasks) {
     const due = r.due_date || "",
       late = !!due && due < today;
     entries.push({
@@ -385,6 +388,23 @@ function InboxPage() {
     enabled && board.isError && labels.request,
     canTasks && tasks.isError && labels.task,
   ].filter(Boolean);
+  if (role === "sales" || role === "sales_engineer")
+    return (
+      <SalesHome
+        data={buildSalesHome(
+          groups,
+          myTasks.filter((r) => r.sales_id != null),
+          today,
+          customer,
+        )}
+        name={String(identity?.fullName ?? "")}
+        today={today}
+        loading={loading}
+        failed={failed.map(String)}
+        canCreate={!!register.data?.permissions.create}
+        t={t}
+      />
+    );
   return (
     <div className="work-center">
       <PageHeader

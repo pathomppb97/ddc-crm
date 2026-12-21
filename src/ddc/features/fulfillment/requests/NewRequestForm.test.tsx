@@ -131,3 +131,23 @@ describe("New SO request form", () => {
     expect(getComputedStyle(bar).position).toBe("sticky");
   });
 });
+
+describe("New SO request layout", () => {
+  it("goes back via the header and shows the helper with the line count", async () => {
+    const cancel = vi.fn();
+    const view = await render(
+      <CoreAdminContext
+        dataProvider={testDataProvider({
+          getList: async () => ({ data: [], total: 0 }),
+        })}
+      >
+        <NewRequestForm company={null} done={vi.fn()} cancel={cancel} />
+      </CoreAdminContext>,
+    );
+    await expect
+      .element(view.getByText(/Sales Admin confirms the Actual next · 1 lines/))
+      .toBeVisible();
+    await view.getByRole("button", { name: "Back" }).click();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+});
