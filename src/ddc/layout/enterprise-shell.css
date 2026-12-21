@@ -5,7 +5,7 @@
   --ff-bar-height: 76px;
   --ff-rail-muted: #8fa398;
   --ff-rail-hover: rgb(255 255 255 / 0.06);
-  --ff-rail-active: #1f7a4d;
+  --ff-rail-active: #262a31;
 }
 
 .ff-shell [data-slot="sidebar"] {
@@ -165,7 +165,7 @@
     border-top-color: var(--color-rule);
   }
   .ddc-mobile-bar [aria-current="page"] {
-    color: #1f7a4d;
+    color: #c8102e;
     box-shadow: none;
     font-weight: 700;
   }
@@ -181,13 +181,13 @@
     height: 56px;
     padding: 0 20px;
     border-radius: 18px;
-    background: #1f7a4d;
+    background: #c8102e;
     color: #ffffff;
     font-weight: 700;
     box-shadow: 0 8px 20px rgb(19 32 26 / 0.25);
   }
   .ddc-mobile-fab-float:hover {
-    background: #0b5d3b;
+    background: #a90d26;
   }
   .ddc-mobile-fab-float svg {
     width: 20px;

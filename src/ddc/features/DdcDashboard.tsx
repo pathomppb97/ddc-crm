@@ -1614,12 +1614,19 @@ export const DdcDashboard = () => {
       </section>
 
       {remoteWorkspaceEnabled && (
-        <>
-          <DashboardEvidence />
-          <div id="dashboard-history-ledger" tabIndex={-1}>
-            <DashboardHistory />
+        <details className="rounded-[var(--radius-card)] border border-[var(--color-rule)] bg-[var(--color-cotton)] p-4">
+          <summary className="cursor-pointer select-none text-sm font-semibold text-[var(--color-ink-2)]">
+            {locale === "th"
+              ? "รายละเอียดเพิ่มเติม: ตรวจความครบถ้วนของข้อมูล และเอกสารต้นทางจาก Excel (คลิกเพื่อกางดู)"
+              : "Advanced: Data completeness audit & Excel source ledger (click to expand)"}
+          </summary>
+          <div className="mt-4 space-y-6">
+            <DashboardEvidence />
+            <div id="dashboard-history-ledger" tabIndex={-1}>
+              <DashboardHistory />
+            </div>
           </div>
-        </>
+        </details>
       )}
     </div>
   );
