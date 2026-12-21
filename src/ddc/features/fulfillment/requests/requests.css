@@ -114,8 +114,8 @@
   vertical-align: top;
 }
 .rq-diff {
-  background: #fff7ed;
-  color: #9a3412;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
   font-weight: 600;
 }
 @media (max-width: 639px) {

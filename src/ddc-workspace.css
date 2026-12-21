@@ -82,34 +82,37 @@
 [data-slot="sidebar-menu-button"][data-active],
 [data-slot="sidebar-menu-button"][data-active="true"],
 [data-sidebar="menu-button"][data-active="true"] {
-  background: var(--color-brand-soft);
-  color: var(--color-brand-soft-ink);
+  background: var(--sidebar-primary);
+  color: var(--sidebar-primary-foreground);
   font-weight: 600;
-  box-shadow: inset 2.5px 0 0 var(--color-brand);
+  box-shadow: none;
 }
 
 [data-slot="sidebar-menu-button"][data-active] svg,
 [data-slot="sidebar-menu-button"][data-active="true"] svg,
 [data-sidebar="menu-button"][data-active="true"] svg {
-  color: var(--color-brand);
+  color: inherit;
 }
 
 /* Top workbar */
 .ddc-workbar {
-  background: color-mix(in oklab, var(--background) 88%, transparent);
+  background: var(--card);
   border-block-end: 1px solid var(--border);
 }
 
 /* Main workspace typography */
 #main-content h1 {
-  font-size: var(--text-2xl);
-  line-height: 1.24;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
   letter-spacing: var(--tracking-display);
   text-wrap: balance;
 }
 
 #main-content h2 {
   text-wrap: balance;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 /* Unified surface sheets — single 1px border, never double-ringed */
@@ -138,9 +141,16 @@
   height: 40px;
   padding-inline: var(--space-md);
   font-variant-numeric: tabular-nums;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-paper-2);
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 #main-content [data-slot="table-cell"] {
+  height: 48px;
   padding: var(--space-sm) var(--space-md);
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
@@ -151,7 +161,7 @@
 }
 
 #main-content [data-slot="table-body"] tr:hover {
-  background: color-mix(in oklab, var(--color-paper-2) 65%, transparent);
+  background: color-mix(in oklab, var(--color-brand) 4%, transparent);
 }
 
 /* Record show & entry form rhythms */
@@ -495,12 +505,12 @@ a.ddc-kpi-tile:hover {
   background: var(--color-brand-soft);
 }
 #main-content [data-slot="table-body"] tr:hover {
-  background: color-mix(in srgb, var(--color-brand-soft) 46%, var(--card));
+  background: color-mix(in oklab, var(--color-brand) 4%, var(--card));
 }
 #main-content .ddc-resource-list [data-slot="table-cell"] {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
-  padding-block: 14px;
+  padding-block: 12px;
 }
 .ddc-resource-list {
   min-width: 0;
@@ -517,17 +527,21 @@ a.ddc-kpi-tile:hover {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  font-size: clamp(25px, 2.1vw, 34px);
-  line-height: 1.3;
-  letter-spacing: -0.015em;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .ddc-register-title > span {
-  padding: 3px 12px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
   border-radius: 99px;
-  background: var(--color-brand-soft);
-  color: var(--color-brand-soft-ink);
+  background: var(--card);
+  color: var(--muted-foreground);
   font-weight: 600;
-  font-size: 16px;
+  font-size: 13px;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
 .ddc-resource-list a[href$="/create"] {
@@ -732,4 +746,20 @@ a.ddc-kpi-tile:hover {
 .ddc-sales-empty a[href$="/create"] {
   color: var(--primary-foreground);
   background: var(--primary);
+}
+
+/* Clean Enterprise: section titles inside cards are 16/24 semibold. */
+#main-content [data-slot="card-title"] {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+#main-content
+  a:not([data-slot="button"], [class*="ddc-"], [data-sidebar]):where(
+    p a,
+    td a,
+    dd a
+  ) {
+  color: var(--color-brand);
 }
