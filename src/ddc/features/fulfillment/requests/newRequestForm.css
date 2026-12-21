@@ -1,0 +1,77 @@
+/* New SO request: mobile-first sheet, centered 720px card on desktop. */
+.nr-form {
+  max-width: 720px;
+  margin-inline: auto;
+  padding: 16px;
+  border: 1px solid #e6e2da;
+  border-radius: 16px;
+  background: #fff;
+  color: #13201a;
+}
+.nr-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.nr-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.nr-head p {
+  margin: 2px 0 0;
+  color: #6b675f;
+}
+.nr-back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e6e2da;
+  border-radius: 12px;
+  background: #fff;
+}
+.nr-form .rq-line {
+  border-color: #e6e2da;
+  border-radius: 12px;
+  background: #fff;
+}
+.nr-form .rq-editor + button {
+  min-height: 48px;
+  border: 1.5px dashed #1f7a4d;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f7a4d;
+  font-weight: 600;
+}
+.nr-form .rq-actionbar button[type="submit"] {
+  background: #1f7a4d;
+}
+.nr-form .rq-actionbar button[type="submit"]:hover {
+  background: #0b5d3b;
+}
+.nr-helper {
+  flex: 1 1 100%;
+  margin: 0;
+  color: #6b675f;
+  font-size: 13px;
+}
+@media (min-width: 768px) {
+  .nr-form {
+    padding: 24px;
+  }
+  .nr-form .rq-editor + button {
+    width: 100%;
+  }
+}
+@media (max-width: 767px) {
+  .nr-form {
+    padding: 12px;
+    border-radius: 0;
+    border-inline: 0;
+  }
+  .nr-actions {
+    margin-inline: -12px;
+  }
+}

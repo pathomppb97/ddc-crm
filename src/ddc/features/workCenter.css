@@ -69,19 +69,19 @@
 .wc-inbox,
 .wc-route,
 .wc-trail {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
+  border: 1px solid #e6e2da;
+  border-radius: 16px;
+  background: #fff;
   box-shadow: none;
   overflow: hidden;
 }
 .wc-tabs {
   display: flex;
-  gap: 22px;
-  align-items: stretch;
-  padding: 0 22px;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 16px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid #e6e2da;
   scrollbar-width: thin;
 }
 .wc-tabs button {
@@ -89,27 +89,32 @@
   align-items: center;
   white-space: nowrap;
   gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #e6e2da;
+  border-radius: 999px;
+  background: #fff;
   font-size: 14px;
   font-weight: 550;
-  color: #526863;
+  color: #13201a;
   cursor: pointer;
-  padding: 16px 0 13px;
-  border-bottom: 3px solid transparent;
 }
 .wc-tabs button[aria-pressed="true"] {
-  color: var(--color-brand);
-  border-color: var(--color-brand);
+  border-color: #13201a;
+  background: #13201a;
+  color: #fff;
 }
 .wc-tabs span {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  background: var(--color-paper-2);
+  background: #f4f2ee;
+  color: #6b675f;
   padding: 1px 7px;
-  border-radius: 6px;
+  border-radius: 999px;
 }
 .wc-tabs [aria-pressed="true"] span {
-  background: var(--color-brand-soft);
-  color: #006147;
+  background: #f2b544;
+  color: #13201a;
 }
 .wc-orders-tabs {
   margin: 8px 0 16px;
