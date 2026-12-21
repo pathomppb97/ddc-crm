@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  CanAccess,
   useDataProvider,
   useGetList,
   useListContext,
@@ -265,4 +266,44 @@ export const useExcelExport = (resourceDef?: ResourceDef) => {
   };
 
   return { available: Boolean(def), busy, exportRows };
+};
+
+/** Toolbar Import + Excel export buttons for custom list screens. */
+export const makeImportExportActions = (resource: ImportResource) => {
+  const ImportExportActions = () => {
+    const translate = useTranslate();
+    const [open, setOpen] = useState(false);
+    const { available, busy, exportRows } = useExcelExport();
+    return (
+      <>
+        <CanAccess resource={resource} action="import">
+          <Button
+            variant="outline"
+            className="min-h-11"
+            onClick={() => setOpen(true)}
+          >
+            <Upload className="size-4" />
+            {translate("ddc.import.button")}
+          </Button>
+        </CanAccess>
+        {available ? (
+          <CanAccess resource={resource} action="export">
+            <Button
+              variant="outline"
+              className="min-h-11"
+              disabled={busy}
+              onClick={exportRows}
+            >
+              <FileDown className="size-4" />
+              {translate("ddc.import.export_excel")}
+            </Button>
+          </CanAccess>
+        ) : null}
+        {open ? (
+          <ImportDialog resource={resource} onClose={() => setOpen(false)} />
+        ) : null}
+      </>
+    );
+  };
+  return ImportExportActions;
 };
