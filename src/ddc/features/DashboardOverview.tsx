@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { periodRange } from "./managerHome/period";
 import { Link } from "react-router";
 import { useTranslate } from "ra-core";
 import {
@@ -91,7 +92,7 @@ export type FilterGroup = readonly [
 ];
 
 type Dimension = FilterGroup[0] | "country";
-type Range = "month" | "previous" | "year";
+type Range = "month" | "previous" | "quarter" | "year";
 
 export function DashboardFilters({
   groups,
@@ -103,7 +104,9 @@ export function DashboardFilters({
   onFilter,
   onRange,
   onClear,
+  includeQuarter = false,
 }: {
+  includeQuarter?: boolean;
   groups: readonly FilterGroup[];
   params: URLSearchParams;
   day: string;
@@ -127,6 +130,13 @@ export function DashboardFilters({
     ["previous", t("เดือนก่อน", "Last month"), prior.slice(0, 8) + "01", prior],
     ["year", t("ปีนี้", "This year"), day.slice(0, 4) + "-01-01", day],
   ];
+  if (includeQuarter)
+    periods.splice(2, 0, [
+      "quarter",
+      t("ไตรมาสนี้", "This quarter"),
+      periodRange("quarter", day).from,
+      day,
+    ]);
   const matches = periods.filter(
     ([, , start, end]) => from === start && to === end,
   );

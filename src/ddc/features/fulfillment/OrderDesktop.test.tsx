@@ -88,6 +88,7 @@ async function mount(search = "", allowExport = false) {
       <CoreAdminContext
         authProvider={auth}
         dataProvider={testDataProvider({
+          getList: async () => ({ data: [], total: 0 }),
           getMany: async () => ({
             data: records.map((_, i) => ({
               id: i + 1,
@@ -143,6 +144,44 @@ describe("Desktop order workspaces", () => {
       .element(view.getByRole("button", { name: "Export Excel" }))
       .not.toBeInTheDocument();
     await checkDesktopLayout();
+  });
+  it("keeps the filtered register behind the dialog and opens receipt entry without writing", async () => {
+    const view = await mount();
+    await expect
+      .element(view.getByRole("button", { name: "View details · Farm 1" }))
+      .toBeVisible();
+    await expect
+      .element(view.getByRole("button", { name: "Edit order · Farm 1" }))
+      .not.toBeInTheDocument();
+    await view.getByLabelText("Filter by part").selectOptions("1DD05012");
+    await view.getByRole("button", { name: "View details · Farm 2" }).click();
+    const modal = page.getByRole("dialog");
+    await expect.element(modal).toBeVisible();
+    await modal.getByRole("button", { name: "Record receipt" }).click();
+    await expect
+      .element(modal.getByLabelText("Confirmed customer receipt"))
+      .toHaveFocus();
+    await modal.getByRole("button", { name: "Cancel" }).click();
+    await modal.getByRole("button", { name: "Close", exact: true }).click();
+    await expect.element(modal).not.toBeInTheDocument();
+    await expect
+      .element(view.getByLabelText("Filter by part"))
+      .toHaveValue("1DD05012");
+    await view.getByRole("button", { name: "Edit order · Farm 2" }).click();
+    await expect
+      .element(modal.getByRole("button", { name: "Save order" }))
+      .toBeVisible();
+    await modal.getByRole("button", { name: "Cancel" }).click();
+    await view.getByRole("button", { name: "View details · Farm 2" }).click();
+    await modal.getByRole("button", { name: "Open full page" }).click();
+    await expect
+      .element(view.getByRole("button", { name: "Back to register" }))
+      .toBeVisible();
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.every(([, init]) => !init?.method || init.method === "GET"),
+    ).toBe(true);
   });
   it("filters purchase orders and navigates to the existing requisition", async () => {
     const view = await mount("?tab=procurement", true);

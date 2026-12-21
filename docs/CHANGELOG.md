@@ -1,5 +1,9 @@
 # DDC Agriculture CRM — Enterprise Changelog
 
+## 2026-12-21 — Desktop details and actions
+
+Separated executive summaries from tabbed reports. Added in-place detail views, a follow-up tracker, order actions, customer visit shortcuts and weekly scheduling. See [desktop interactions](ddc/brand-spec.md#reading-details-on-desktop). No migration or permission change is required.
+
 ## 2026-12-21 — Agriculture CRM desktop
 
 Implemented the [22 desktop views](ddc/brand-spec.md#desktop-screens-21-december-2026) in the existing CRM. Back office includes sales analysis, province coverage, procurement and shipment views. Existing records, in-app sign-in, approval rules, data services and smaller-screen workflows remain in use. No schema migration is required.

@@ -51,7 +51,7 @@ import {
   RegisterError,
 } from "./client";
 import { OrderDetail, type DetailTab } from "./OrderDetail";
-import { OrderEditor } from "./OrderEditor";
+import { OrderEditor, type OrderFocusSection } from "./OrderEditor";
 import { ErpOrderRegister } from "./ErpOrderRegister";
 import { ForecastPanel } from "./ForecastPanel";
 import { requestRoute } from "./requests/route";
@@ -73,7 +73,10 @@ const desktopMetrics = [
   ["late", TriangleAlert, "promiseMissing"],
 ] as const;
 
-export function FulfillmentPage() {
+export function FulfillmentPage({
+  embedded = false,
+  onEditingChange,
+}: { embedded?: boolean; onEditingChange?: (editing: boolean) => void } = {}) {
   const t = useText();
   const mobile = useIsMobile();
   const desktop = useDesktop();
@@ -98,8 +101,7 @@ export function FulfillmentPage() {
   });
   const [editor, setEditor] = useState<{
     initial?: FulfillmentRecord;
-    focusStock?: boolean;
-    focusSection?: "procurement" | "delivery";
+    focusSection?: OrderFocusSection;
     source?: SourceOrderDraft;
   } | null>(() => {
     const source = location.state?.sourceOrder as SourceOrderDraft | undefined;
@@ -110,6 +112,16 @@ export function FulfillmentPage() {
       ? { source }
       : null;
   });
+  useEffect(() => {
+    onEditingChange?.(!!editor);
+  }, [onEditingChange, editor]);
+  const [preview, setPreview] = useState<{
+    id: string;
+    tab?: DetailTab;
+    editing?: FulfillmentRecord;
+    section?: OrderFocusSection;
+  } | null>(null);
+  const cancelPreview = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState("");
   const soParam = params.get("so") ?? "";
   const [search, setSearch] = useState(soParam);
@@ -152,7 +164,14 @@ export function FulfillmentPage() {
   const customer = (id: string) =>
     names.get(id) ?? `${t("ลูกค้า", "Customer")} #${id}`;
   const selected = records.find((r) => r.id === orderId);
+  const previewed = preview && records.find((row) => row.id === preview.id);
+  function inspect(id: string, tab?: DetailTab) {
+    if (!desktop || embedded || params.has("panel")) return open(id, tab);
+    setNotice("");
+    setPreview({ id, tab });
+  }
   function open(id: string | null, tab?: DetailTab) {
+    setPreview(null);
     const next = new URLSearchParams(params);
     const panel = params.get("panel");
     if (id && panel === "edit") {
@@ -176,12 +195,13 @@ export function FulfillmentPage() {
     setEditor(null);
     setNotice("");
     setParams(next, { state: tab ? { fulfillmentTab: tab } : null });
-    window.scrollTo({ top: 0 });
+    if (!embedded) window.scrollTo({ top: 0 });
   }
-  function edit(initial?: FulfillmentRecord, focusStock = false) {
+  function edit(initial?: FulfillmentRecord, focusSection?: OrderFocusSection) {
+    if (initial && !initial.canEdit) return;
     setNotice("");
-    setEditor({ initial, focusStock });
-    window.scrollTo({ top: 0 });
+    setEditor({ initial, focusSection });
+    if (!embedded) window.scrollTo({ top: 0 });
   }
   function saved(record: FulfillmentRecord) {
     client.setQueryData<RegisterResponse>(queryKey, (old) =>
@@ -192,7 +212,9 @@ export function FulfillmentPage() {
           }
         : old,
     );
-    open(record.id);
+    if (preview?.id === record.id)
+      setPreview({ id: record.id, tab: preview.tab });
+    else open(record.id);
     setNotice(t("บันทึกแล้ว", "Saved"));
     void client.invalidateQueries({ queryKey });
   }
@@ -233,7 +255,7 @@ export function FulfillmentPage() {
       }
     }
     setParams(next);
-    window.scrollTo({ top: 0 });
+    if (!embedded) window.scrollTo({ top: 0 });
   }
   const heading = t("ออเดอร์และการส่งมอบ", "Orders & delivery");
   function switchView(requests: boolean) {
@@ -375,7 +397,7 @@ export function FulfillmentPage() {
           </Button>
         </p>
       )}
-      {notice && (
+      {!preview && notice && (
         <p role="status" className="text-sm font-medium">
           {notice}
         </p>
@@ -384,7 +406,6 @@ export function FulfillmentPage() {
         <OrderEditor
           key={editor.initial?.id ?? "create"}
           initial={editor.initial}
-          focusStock={editor.focusStock}
           focusSection={editor.focusSection}
           source={editor.source}
           companyId={companyFilter ?? undefined}
@@ -398,7 +419,7 @@ export function FulfillmentPage() {
           onSaved={saved}
           onClose={() => {
             setEditor(null);
-            window.scrollTo({ top: 0 });
+            if (!embedded) window.scrollTo({ top: 0 });
           }}
           reload={() => {
             setEditor(null);
@@ -413,8 +434,7 @@ export function FulfillmentPage() {
           actorId={register.data!.actorId}
           onBack={() => open(null)}
           initialTab={location.state?.fulfillmentTab}
-          onEdit={() => edit(selected)}
-          onCheckStock={() => edit(selected, true)}
+          onEdit={(section) => edit(selected, section)}
           onSaved={saved}
           refresh={() => void register.refetch()}
         />
@@ -434,7 +454,7 @@ export function FulfillmentPage() {
         <OrderProcurement
           rows={scoped}
           customer={customer}
-          onOpen={open}
+          onOpen={inspect}
           onEdit={(initial) =>
             setEditor({ initial, focusSection: "procurement" })
           }
@@ -444,7 +464,7 @@ export function FulfillmentPage() {
           rows={scoped}
           customer={customer}
           companies={customers.data ?? []}
-          onOpen={open}
+          onOpen={inspect}
           onEdit={(initial) => setEditor({ initial, focusSection: "delivery" })}
         />
       ) : (
@@ -927,8 +947,13 @@ export function FulfillmentPage() {
                     <OrderTable
                       desktop={desktop}
                       rows={filtered.slice(offset, offset + pageSize)}
+                      onEdit={(record) =>
+                        embedded
+                          ? edit(record)
+                          : setPreview({ id: record.id, editing: record })
+                      }
                       customer={customer}
-                      onOpen={open}
+                      onOpen={inspect}
                     />
                     <RegisterPagination
                       page={visiblePage}
@@ -939,7 +964,11 @@ export function FulfillmentPage() {
                       onPage={(n) => {
                         setPage(n);
                         const title = listHeading.current;
-                        if (title && title.getBoundingClientRect().top < 68) {
+                        if (
+                          !embedded &&
+                          title &&
+                          title.getBoundingClientRect().top < 68
+                        ) {
                           title.focus({ preventScroll: true });
                           window.scrollTo({
                             top:
@@ -956,6 +985,72 @@ export function FulfillmentPage() {
             </>
           )}
         </div>
+      )}
+      {preview && previewed && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (open) return;
+            if (preview.editing && cancelPreview.current) {
+              cancelPreview.current.click();
+              return;
+            }
+            setPreview(null);
+          }}
+        >
+          <DialogContent className="od-order-dialog w-[94vw] gap-0 p-0 sm:max-w-[1400px]">
+            <DialogTitle className="sr-only">
+              {t("รายละเอียดออเดอร์", "Order details") +
+                " · " +
+                customer(previewed.data.companyId)}
+            </DialogTitle>
+            <div
+              className="ff-page od-dialog-body"
+              key={preview.editing ? "edit" : "details"}
+            >
+              {notice && <p role="status">{notice}</p>}
+              {preview.editing && previewed.canEdit ? (
+                <OrderEditor
+                  initial={preview.editing}
+                  focusSection={preview.section}
+                  cancelRef={cancelPreview}
+                  companyName={customer(previewed.data.companyId)}
+                  onSaved={saved}
+                  onClose={() =>
+                    setPreview(
+                      preview.tab ? { id: preview.id, tab: preview.tab } : null,
+                    )
+                  }
+                  reload={() => {
+                    setPreview(null);
+                    void register.refetch();
+                  }}
+                />
+              ) : (
+                <OrderDetail
+                  key={previewed.id + "-" + previewed.revision}
+                  record={previewed}
+                  company={customer(previewed.data.companyId)}
+                  actorId={register.data!.actorId}
+                  initialTab={preview.tab}
+                  onBack={() => setPreview(null)}
+                  onExpand={(tab) => open(previewed.id, tab)}
+                  onEdit={(section) => {
+                    setNotice("");
+                    setPreview({
+                      ...preview,
+                      tab: preview.tab ?? "stock",
+                      editing: previewed,
+                      section,
+                    });
+                  }}
+                  onSaved={saved}
+                  refresh={() => void register.refetch()}
+                />
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

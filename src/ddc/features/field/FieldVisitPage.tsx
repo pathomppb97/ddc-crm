@@ -271,9 +271,10 @@ const FieldVisitForm = ({
   const navigate = useNavigate();
   const dataProvider = useDataProvider();
   const workspaceProvider = useContext(DataProviderContext);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const desktop = useDesktop();
   const [activeSection, setActiveSection] = useState(0);
+  const [pendingCustomerId, setPendingCustomerId] = useState<string>();
   const { groups, byCode, resolveForCompany } = useCustomerGroupOptions();
 
   const [draft, setDraft] = useState<FieldVisitDraft>(() => {
@@ -395,6 +396,9 @@ const FieldVisitForm = ({
         : null,
     [companies, draft.companyId],
   );
+  const pendingCustomer = pendingCustomerId
+    ? companies.find((c) => String(c.id) === pendingCustomerId)
+    : undefined;
   const { canAccess: canEditCompany, isPending: companyAccessPending } =
     useCanAccess({
       resource: "companies",
@@ -459,8 +463,13 @@ const FieldVisitForm = ({
         (c) => String(c.id) === String(companyIdParam),
       );
       if (target) {
-        if (String(target.id) !== draft.companyId)
-          selectExistingCompany(target);
+        if (String(target.id) !== draft.companyId) {
+          if (desktop && (draft.companyId || draft.creatingNewCustomer)) {
+            setPendingCustomerId(String(target.id));
+          } else {
+            selectExistingCompany(target);
+          }
+        }
         appliedParamRef.current = paramKey;
       }
     }
@@ -1363,7 +1372,7 @@ const FieldVisitForm = ({
     }
   };
 
-  // Completion indicator (7 numbered sections; Section 1 Customer is required)
+  // Steps 1 and 7 are required. Other sections validate any values the user enters.
   const completed = [
     Boolean(
       selectedCompany ||
@@ -1407,6 +1416,12 @@ const FieldVisitForm = ({
     section?.focus({ preventScroll: true });
     section?.scrollIntoView({ block: "start" });
   };
+  const keepVisitDraft = () => {
+    setPendingCustomerId(undefined);
+    const next = new URLSearchParams(searchParams);
+    next.delete("companyId");
+    setSearchParams(next, { replace: true });
+  };
 
   const selectedGroupResolution = selectedCompany
     ? resolveForCompany(selectedCompany)
@@ -1444,7 +1459,10 @@ const FieldVisitForm = ({
           card.getBoundingClientRect().top <=
           Math.max(220, window.innerHeight * 0.35),
       ).length;
-      setActiveSection(Math.max(0, current - 1));
+      // A short last step cannot always scroll to the top on taller screens.
+      const last = cards[cards.length - 1]?.getBoundingClientRect();
+      const atReview = last && last.bottom <= window.innerHeight + 1;
+      setActiveSection(atReview ? cards.length - 1 : Math.max(0, current - 1));
       frame = 0;
     };
     const schedule = () => {
@@ -1491,8 +1509,8 @@ const FieldVisitForm = ({
             className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground tabular-nums"
             title={
               locale === "th"
-                ? "จำเป็นต้องกรอกส่วนที่ 1 (ลูกค้า) ส่วนที่ 2–7 เป็นข้อมูลเพิ่มเติม"
-                : "Section 1 (Customer) is required; sections 2–7 are optional"
+                ? "เลือกลูกค้าในส่วนที่ 1 และระบุผลการเข้าพบในส่วนที่ 7"
+                : "Select a customer in step 1 and record the result in step 7."
             }
           >
             {completedSteps}/7 {locale === "th" ? "ส่วน" : "sections"}
@@ -1616,8 +1634,15 @@ const FieldVisitForm = ({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="ddc-banner-success rounded px-1.5 py-0.5 text-[11px] font-semibold">
-                      {locale === "th" ? "มีในระบบแล้ว" : "Existing"}
+                    <span className="ddc-banner-success fd-visit-selected rounded px-1.5 py-0.5 text-[11px] font-semibold">
+                      {desktop && <Check aria-hidden="true" />}
+                      {desktop
+                        ? th
+                          ? "เลือกลูกค้าแล้ว"
+                          : "Customer selected"
+                        : th
+                          ? "มีในระบบแล้ว"
+                          : "Existing"}
                     </span>
                     {selectedCompany.customer_code && (
                       <span className="font-mono text-xs text-muted-foreground">
@@ -3457,13 +3482,65 @@ const FieldVisitForm = ({
             <ClipboardList />
             {th ? "สรุปการเข้าพบ" : "Visit summary"}
           </h2>
+          <div className="fd-visit-actions">
+            <button
+              type="button"
+              className="fd-control"
+              onClick={() => goToSection(activeSection - 1)}
+              disabled={!activeSection}
+            >
+              <ChevronLeft />
+              {th ? "ย้อนกลับ" : "Back"}
+            </button>
+            {activeSection < 5 && (
+              <button
+                type="button"
+                className="fd-control fd-visit-next"
+                onClick={() => goToSection(activeSection + 1)}
+              >
+                {th ? "ถัดไป" : "Next"} · {sections[activeSection + 1]}
+                <ChevronRight />
+              </button>
+            )}
+            {activeSection === 6 ? (
+              <button
+                type="button"
+                className="ag-primary"
+                disabled={saving || photoBusy || gpsBusy || checkingPin}
+                onClick={() => handleSaveVisit()}
+              >
+                <Save aria-hidden="true" />
+                {saving
+                  ? th
+                    ? "กำลังบันทึก…"
+                    : "Saving…"
+                  : th
+                    ? "บันทึกการเข้าพบนี้"
+                    : "Save this visit"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ag-primary"
+                onClick={() => goToSection(6)}
+              >
+                <ClipboardList aria-hidden="true" />
+                {th ? "ไปยังสรุปและบันทึก" : "Go to review & save"}
+              </button>
+            )}
+          </div>
+          <p className="fd-visit-help">
+            {th
+              ? "กรอกส่วนที่ 1 และ 7 ให้ครบ หากยังไม่ปิดงาน ให้ระบุวันติดตามหรือวันทบทวน"
+              : "Complete steps 1 and 7. For open visits, choose a follow-up or review date."}
+          </p>
           <dl>
             <div>
               <dt>
                 <Users />
                 {th ? "ลูกค้า" : "Customer"}
               </dt>
-              <dd>
+              <dd aria-live="polite">
                 {selectedCompany?.name ||
                   (draft.creatingNewCustomer && draft.newCustomerName) ||
                   "—"}
@@ -3528,33 +3605,6 @@ const FieldVisitForm = ({
               </div>
             )}
           </dl>
-          <div className="fd-visit-actions">
-            <button
-              type="button"
-              className="fd-control"
-              onClick={() => goToSection(activeSection - 1)}
-              disabled={!activeSection}
-            >
-              <ChevronLeft />
-              {th ? "กลับ" : "Back"}
-            </button>
-            {activeSection < 6 && (
-              <button
-                type="button"
-                className="ag-primary"
-                onClick={() => goToSection(activeSection + 1)}
-              >
-                {activeSection === 5
-                  ? th
-                    ? "สรุปและบันทึก"
-                    : "Review & save"
-                  : th
-                    ? "ถัดไป"
-                    : "Next"}
-                <ChevronRight />
-              </button>
-            )}
-          </div>
           {!draftLocalError && (
             <small>
               {th
@@ -3563,6 +3613,55 @@ const FieldVisitForm = ({
             </small>
           )}
         </aside>
+      )}
+      {pendingCustomer && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) keepVisitDraft();
+          }}
+        >
+          <DialogContent>
+            <DialogTitle>
+              {th
+                ? "มีแบบร่างการเข้าพบลูกค้าอื่น"
+                : "A different customer has an unfinished visit"}
+            </DialogTitle>
+            <p>
+              {th ? "แบบร่างปัจจุบัน" : "Current draft"} ·{" "}
+              <strong>
+                {selectedCompany?.name ||
+                  draft.newCustomerName ||
+                  (th ? "ลูกค้าใหม่" : "New customer")}
+              </strong>
+            </p>
+            <p>
+              {th
+                ? "หากเริ่มใหม่ ระบบจะล้างแบบร่างเดิมแล้วเลือกลูกค้า"
+                : "Starting over will discard the current draft and select"}{" "}
+              <strong>{pendingCustomer.name}</strong>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={keepVisitDraft}>
+                {th ? "ทำแบบร่างเดิมต่อ" : "Keep working on draft"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  handleClearDraft();
+                  selectExistingCompany(pendingCustomer);
+                  setPendingCustomerId(undefined);
+                  goToSection(0);
+                }}
+              >
+                {th
+                  ? "ล้างแบบร่างและเริ่มใหม่"
+                  : "Discard draft and start over"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
       {/* Photo Lightbox */}
       {lightboxPhoto && (

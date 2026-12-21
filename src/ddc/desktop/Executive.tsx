@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CanAccess } from "ra-core";
 import { Link, useLocation, useSearchParams } from "react-router";
 import {
@@ -39,7 +39,10 @@ type Props = {
   overdue?: number;
   taskCount?: number;
   onExport?: () => void;
-  showInvoices: () => void;
+  filters: ReactNode;
+  warnings?: ReactNode;
+  reportsPath: string;
+  showInvoices: (month?: string) => void;
   showSurvey: () => void;
   onPeriod: (start: string, end: string) => void;
 };
@@ -102,7 +105,7 @@ function BillingChart({
   analysis,
 }: {
   model: Props["model"];
-  show: () => void;
+  show: (month?: string) => void;
   analysis: boolean;
 }) {
   const t = useText();
@@ -145,6 +148,12 @@ function BillingChart({
             ? t("ยอดออกบิลรายไตรมาส", "Quarterly billing")
             : t("ยอดออกบิลรายเดือน", "Monthly billing")}
         </h2>
+        {!analysis && (
+          <button type="button" className="ex-open" onClick={() => show()}>
+            {t("ดูยอดรายเดือน", "View breakdown")}
+            <ChevronRight />
+          </button>
+        )}
         {analysis && (
           <button className="ex-period" onClick={() => setQuarter(!quarter)}>
             {quarter ? t("รายเดือน", "Monthly") : t("รายไตรมาส", "Quarterly")}
@@ -163,7 +172,7 @@ function BillingChart({
               <button
                 key={key}
                 type="button"
-                onClick={show}
+                onClick={() => show(key)}
                 onFocus={() => setCursor(key)}
                 onBlur={() => setCursor(undefined)}
                 onMouseEnter={() => setCursor(key)}
@@ -232,10 +241,16 @@ function Demand({
     .join(",");
   return (
     <section className="ag-card ex-demand">
-      <h2 className="ag-caption">
-        <Layers />
-        {t("ความต้องการสินค้า", "Product demand")}
-      </h2>
+      <div className="ag-flex">
+        <h2 className="ag-caption mr-auto">
+          <Layers />
+          {t("ความต้องการสินค้า", "Product demand")}
+        </h2>
+        <button type="button" className="ex-open" onClick={show}>
+          {t("ดูสินค้า", "View products")}
+          <ChevronRight />
+        </button>
+      </div>
       <button type="button" onClick={show} className="ex-ring-area">
         <span
           className="ex-ring"
@@ -282,8 +297,11 @@ export function Executive({
   taskCount,
   onExport,
   onPeriod,
+  filters,
+  warnings,
   showSurvey,
   showInvoices,
+  reportsPath,
 }: Props) {
   const t = useText();
   const today = useBangkokDate();
@@ -317,14 +335,16 @@ export function Executive({
     promised?.value != null && promised.denominator != null
       ? promised.denominator - promised.value
       : null;
-  const more = () => {
-    const element = document.getElementById("ag-reports");
-    element?.focus({ preventScroll: true });
-    if (element)
-      window.scrollTo({
-        top: element.getBoundingClientRect().top + window.scrollY - 88,
-      });
-  };
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const otherFilters = Array.from(params.keys()).filter(
+    (key) => !["from", "to"].includes(key),
+  ).length;
+  const from = params.get("from") || current + "-01-01";
+  const to = params.get("to") || today;
+  const customRange =
+    from !== year + "-01-01" ||
+    to !== (year === current ? today : year + "-12-31");
+  const filterLabel = t("ตัวกรอง", "Filters");
   const dates = model?.coverage.invoices;
   const read = t("ข้อมูลถึง", "Through");
   const families = Object.entries(totals?.invoiceQtyByUnit ?? {});
@@ -408,15 +428,34 @@ export function Executive({
         </select>
         <button
           className="ex-filter"
-          onClick={more}
-          aria-label={t("ตัวกรองและรายละเอียด", "Filters and details")}
+          type="button"
+          aria-label={filterLabel}
+          title={filterLabel}
+          aria-expanded={filtersOpen}
+          aria-controls={filtersOpen ? "executive-filters" : undefined}
+          onClick={() => setFiltersOpen(!filtersOpen)}
         >
           <SlidersHorizontal />
-          {params.size > 0 && t("ตัวกรอง", "Filters")}
+          {customRange && (
+            <span>
+              {from} – {to}
+            </span>
+          )}
+          {otherFilters > 0 && (
+            <span>
+              {filterLabel} ({otherFilters})
+            </span>
+          )}
         </button>
+        {!analysis && (
+          <Link className="ag-alt ml-auto ex-reports" to={reportsPath}>
+            <ChartNoAxesColumn />
+            {t("รายงาน", "Reports")}
+          </Link>
+        )}
         <button
           type="button"
-          className="ag-alt ml-auto"
+          className={analysis ? "ag-alt ml-auto" : "ag-alt"}
           disabled={!onExport}
           onClick={onExport}
         >
@@ -424,7 +463,7 @@ export function Executive({
           {t("ส่งออก Excel", "Export Excel")}
         </button>
         {analysis ? (
-          <button className="ag-primary" onClick={showInvoices}>
+          <button className="ag-primary" onClick={() => showInvoices()}>
             <ChartNoAxesColumn />
             {t("รายงานละเอียด", "Detailed report")}
           </button>
@@ -437,10 +476,12 @@ export function Executive({
           </CanAccess>
         )}
       </div>
+      {filtersOpen && <div id="executive-filters">{filters}</div>}
+      {warnings}
       <div className="ex-kpis">
         <button
           className="ag-hero"
-          onClick={showInvoices}
+          onClick={() => showInvoices()}
           disabled={billed == null}
         >
           <span>
@@ -454,6 +495,9 @@ export function Executive({
                 " " +
                 (totals && totals.to < dates.to ? totals.to : dates.to)
               : t("ยังไม่มีข้อมูลที่ยืนยันได้", "No verified data")}
+            {billed != null && (
+              <span className="ex-inspect">{t("ดูบิล", "View bills")} ›</span>
+            )}
           </small>
         </button>
         {tiles.map(({ icon: Icon, name, value, ...rest }) => {
@@ -469,9 +513,27 @@ export function Executive({
           return "to" in rest &&
             typeof rest.to === "string" &&
             value !== "—" ? (
-            <Link key={name} to={rest.to} className="ag-card">
+            <Link
+              key={name}
+              to={rest.to}
+              className="ag-card"
+              aria-haspopup="dialog"
+            >
               {content}
+              <small className="ex-inspect">
+                {t("ดูรายการ", "View list")} ›
+              </small>
             </Link>
+          ) : analysis && value !== "—" ? (
+            <button
+              key={name}
+              className="ag-card"
+              type="button"
+              onClick={() => showInvoices()}
+            >
+              {content}
+              <small className="ex-inspect">{t("ดูบิล", "View bills")} ›</small>
+            </button>
           ) : (
             <div key={name} className="ag-card">
               {content}
@@ -582,24 +644,15 @@ export function Executive({
                 <Icon />
                 {text}
                 <b>{number(value)}</b>
-                <ChevronRight />
+                <span className="ex-open">
+                  {t("ดูรายการ", "View list")}
+                  <ChevronRight />
+                </span>
               </Link>
             ),
           )}
         </section>
       )}
-      <button
-        className="ex-detail"
-        type="button"
-        onClick={more}
-        id="ag-reports"
-      >
-        <SlidersHorizontal />
-        {t(
-          "ตัวกรอง รายงานเพิ่มเติม และข้อมูล D365",
-          "Filters, more reports and D365",
-        )}
-      </button>
     </div>
   );
 }

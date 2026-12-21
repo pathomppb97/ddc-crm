@@ -287,6 +287,7 @@ const DesktopAdmin = (
         )}
         <Route path="/coverage" element={<Coverage />} />
         <Route path="/analytics" element={<DdcDashboard />} />
+        <Route path="/reports" element={<DdcDashboard />} />
         <Route path={FieldVisitPage.path} element={<FieldVisitPage />} />
         <Route
           path="/timeline"

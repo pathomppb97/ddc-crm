@@ -46,10 +46,12 @@ function relevant(row: TrendDocument, measure: SalesTrendMeasure) {
 
 export function DashboardSalesTrend({
   model,
+  initialMonth,
   measure: controlledMeasure,
   onMeasureChange,
 }: {
   model: DashboardSalesTrendModel;
+  initialMonth?: string | null;
   measure?: SalesTrendMeasure | null;
   onMeasureChange?: (measure: SalesTrendMeasure) => void;
 }) {
@@ -69,7 +71,7 @@ export function DashboardSalesTrend({
   );
   const preferred =
     controlledMeasure === undefined ? localMeasure : controlledMeasure;
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialMonth ?? null);
   const [limit, setLimit] = useState(8);
   const choices = (Object.keys(measures) as SalesTrendMeasure[]).filter(
     (key) =>

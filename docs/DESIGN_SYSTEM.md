@@ -9,6 +9,8 @@
 
 See the [desktop view and route matrix](ddc/brand-spec.md#desktop-screens-21-december-2026). The CRM workspace loads `src/ddc/desktop/agriculture.css` after the existing shell. At 1,024 CSS pixels and above, the light palette uses #EFF6F2 for the canvas, #FFFFFF for cards, #00652D for primary actions and #D5F8E5 for selection. The rail, shared header and detail panels use the current theme tokens. Long boards scroll inside their own region. Keep the full table, field labels, keyboard shortcuts, status text and available actions reachable. The standalone login must work without access to CRM assets.
 
+For [desktop detail views](ddc/brand-spec.md#reading-details-on-desktop), keep the current page and its scroll position behind a labelled dialog. Give the user a visible way to close the view, open the full page or step back within the dialog. Keep reports separate from the executive summary. Label actions explicitly and check access before showing an edit or creation control.
+
 ## 1. Visual Foundations
 
 ### Typography

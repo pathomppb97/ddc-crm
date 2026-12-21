@@ -24,6 +24,109 @@
     color: var(--muted-foreground);
     padding: 8px;
   }
+  .ex-filter[aria-expanded="true"],
+  .ex-filter:hover,
+  .ex-filter:has(span) {
+    background: var(--color-brand-soft);
+    color: var(--color-brand-soft-ink);
+    border-radius: 8px;
+  }
+  .ex-filter span {
+    font-size: 14px;
+  }
+  .report-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    background: var(--card);
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    padding: 6px;
+  }
+  .report-tabs a {
+    font-size: clamp(15px, 1.12vw, 19px);
+    font-weight: 600;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    flex: 1 0 auto;
+  }
+  .report-tabs a:hover {
+    background: var(--color-brand-soft);
+    color: var(--color-brand-soft-ink);
+  }
+  .report-tabs a[aria-current="page"] {
+    background: #00652d;
+    color: white;
+  }
+  .report-tabs svg {
+    width: 20px;
+    height: 20px;
+  }
+  .sales-dashboard .report-heading {
+    margin-bottom: 0;
+  }
+  .sales-dashboard .report-heading .ag-title {
+    margin-inline-end: auto;
+  }
+  .ex-open,
+  .ex-inspect {
+    font-size: clamp(13px, 1vw, 16px);
+    font-weight: 600;
+    color: var(--color-brand);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .ex-open svg {
+    width: 17px;
+    height: 17px;
+  }
+  .ex-open {
+    border-radius: 8px;
+    background: var(--color-brand-soft);
+    color: var(--color-brand-soft-ink);
+    padding: 5px 10px;
+  }
+  .ex-kpis .ag-hero small {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .ex-kpis .ag-hero .ex-inspect {
+    color: white;
+  }
+  .ex-kpis > .ag-card .ex-inspect {
+    line-height: 1.1;
+  }
+  .ex-kpis > .ag-card {
+    gap: 5px;
+    padding-block: 14px;
+  }
+  .ex-follow a {
+    gap: 12px;
+  }
+  @media (max-width: 1320px) {
+    .ex-top :is(.ag-primary, .ag-alt) {
+      padding-inline: 10px;
+      font-size: 15px;
+    }
+    .ex-figures .ag-flex {
+      gap: 4px;
+    }
+    .ex-figures .ex-open {
+      font-size: 13px;
+      padding-inline: 6px;
+    }
+    .ex-figures .ag-caption {
+      font-size: 17px;
+    }
+  }
   .ex-kpis,
   .ex-figures {
     display: grid;
@@ -277,7 +380,6 @@
     background: var(--color-warning-soft);
     color: var(--color-warning);
   }
-  .ex-detail,
   .ex-period {
     display: inline-flex;
     align-items: center;

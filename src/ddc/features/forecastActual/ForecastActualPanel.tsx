@@ -40,6 +40,7 @@ type Props = {
   companyId?: string;
   /** Smaller heading, top rows only; for embedding beside other content. */
   compact?: boolean;
+  simplifyEmpty?: boolean;
   /** Optional receipt-date window (YYYY-MM-DD) from the dashboard period. */
   from?: string | null;
   to?: string | null;
@@ -141,6 +142,7 @@ function Kpis({ report, t }: { report: FaReport; t: Translate }) {
 export function ForecastActualPanel({
   companyId,
   compact = false,
+  simplifyEmpty = false,
   from,
   to,
 }: Props) {
@@ -228,16 +230,26 @@ export function ForecastActualPanel({
       {report && (
         <>
           <SourceLabel report={report} t={t} />
-          <Kpis report={report} t={t} />
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <StatusCount status="issued" count={report.totals.issued} t={t} />
-            <StatusCount status="pending" count={report.totals.pending} t={t} />
-            <StatusCount
-              status="returned"
-              count={report.totals.returned}
-              t={t}
-            />
-          </div>
+          {(!simplifyEmpty || report.totals.lines > 0) && (
+            <Kpis report={report} t={t} />
+          )}
+          {(!simplifyEmpty ||
+            report.totals.requests > 0 ||
+            report.totals.returned > 0) && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              <StatusCount status="issued" count={report.totals.issued} t={t} />
+              <StatusCount
+                status="pending"
+                count={report.totals.pending}
+                t={t}
+              />
+              <StatusCount
+                status="returned"
+                count={report.totals.returned}
+                t={t}
+              />
+            </div>
+          )}
           {rows.length === 0 ? (
             <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
               {t(

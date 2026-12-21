@@ -13,6 +13,7 @@ import { coCheckLink, useManagerQueue } from "./useManagerQueue";
 type Props = {
   actor: string | number | undefined;
   name?: string;
+  queueOnly?: boolean;
   from: string;
   to: string;
   day: string;
@@ -20,7 +21,15 @@ type Props = {
 };
 
 /** Manager home: greeting, live order pipeline tracker, co-check queue and Forecast vs Actual. */
-export function ManagerHome({ actor, name, from, to, day, onRange }: Props) {
+export function ManagerHome({
+  actor,
+  name,
+  from,
+  to,
+  day,
+  onRange,
+  queueOnly = false,
+}: Props) {
   const t = useText();
   const { allGroups, pending, isManager, isPending, updatedAt } =
     useManagerQueue(actor);
@@ -37,50 +46,52 @@ export function ManagerHome({ actor, name, from, to, day, onRange }: Props) {
       : allGroups.filter((g) => g.stage === stageFilter);
   return (
     <div className="mh-home">
-      <div className="mh-hello">
-        <div className="min-w-0">
-          <p className="mh-greet">
-            {t("สวัสดี", "Hello")}
-            {name ? " " + name : ""}
-          </p>
-          {isManager && (
-            <p className="mh-sub">
-              {t(
-                `มี ${pending.length} คำขอรอคุณตรวจร่วม`,
-                `${pending.length} requests wait for your co-check`,
-              )}
+      {!queueOnly && (
+        <div className="mh-hello">
+          <div className="min-w-0">
+            <p className="mh-greet">
+              {t("สวัสดี", "Hello")}
+              {name ? " " + name : ""}
             </p>
-          )}
-          <p className="mh-source">
-            <Database className="size-3.5" aria-hidden="true" />
-            {t("ที่มา: คำขอเปิด SO ใน CRM", "Source: CRM SO requests")}
-            {Number.isFinite(updatedAt) &&
-              " · " +
-                t("อัปเดต ", "updated ") +
-                dateText(new Date(updatedAt).toISOString(), t, true)}
-          </p>
+            {isManager && (
+              <p className="mh-sub">
+                {t(
+                  `มี ${pending.length} คำขอรอคุณตรวจร่วม`,
+                  `${pending.length} requests wait for your co-check`,
+                )}
+              </p>
+            )}
+            <p className="mh-source">
+              <Database className="size-3.5" aria-hidden="true" />
+              {t("ที่มา: คำขอเปิด SO ใน CRM", "Source: CRM SO requests")}
+              {Number.isFinite(updatedAt) &&
+                " · " +
+                  t("อัปเดต ", "updated ") +
+                  dateText(new Date(updatedAt).toISOString(), t, true)}
+            </p>
+          </div>
+          <div
+            role="group"
+            aria-label={t("ช่วงเวลา", "Period")}
+            className="fa-chips"
+          >
+            {periods.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className="fa-chip"
+                aria-pressed={period === key}
+                onClick={() => {
+                  const range = periodRange(key, day);
+                  onRange(range.from, range.to);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div
-          role="group"
-          aria-label={t("ช่วงเวลา", "Period")}
-          className="fa-chips"
-        >
-          {periods.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className="fa-chip"
-              aria-pressed={period === key}
-              onClick={() => {
-                const range = periodRange(key, day);
-                onRange(range.from, range.to);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Live Order Pipeline Tracker: Manager sees every job's stage at a glance */}
       {allGroups.length > 0 && (
@@ -178,8 +189,12 @@ export function ManagerHome({ actor, name, from, to, day, onRange }: Props) {
       {isManager && (
         <PendingCoCheck groups={pending} loading={isPending} t={t} />
       )}
-      <RealDataSnapshot actor={actor} />
-      <ForecastActualPanel />
+      {!queueOnly && (
+        <>
+          <RealDataSnapshot actor={actor} />
+          <ForecastActualPanel />
+        </>
+      )}
     </div>
   );
 }

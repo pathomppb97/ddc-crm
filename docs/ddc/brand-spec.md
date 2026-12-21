@@ -10,16 +10,25 @@ The 22 supplied DDC desktop mockups guide layout, hierarchy and imagery. The fig
 
 | Reference | How to find it in the authenticated CRM | Data and actions |
 | --- | --- | --- |
-| 01, 17 | `#/` and `#/analytics` | Filter by year or open the detailed filters. Billing uses the existing net invoice and credit history with a coverage date. Percentages on the overview bars compare months with the highest month. Live D365 panels remain below. |
-| 02, 16 | `#/work` and `#/calendar` | Open the original queue with `?full=1` on Work. The guide accepts `?step=01.01`. Month, list, timeline and the existing sales queues are available alongside the weekly schedule. |
-| 03–06 | `#/companies`, customer detail, `#/field-visit`, `#/customer_samples` | Switch to the full tables for extended filters. Retain Customer 360 tabs, the visit draft, sample history and recorded trial outcomes. |
+| 01, 17 | `#/` and `#/analytics` | Filter by year or open the detailed filters. Billing uses the existing net invoice and credit history with a coverage date. Percentages on the overview bars compare months with the highest month. Open the matching month, quarter or product demand in a dialog. Use Reports to explore live D365 data and other report tabs. |
+| 02, 16 | `#/work` and `#/calendar` | Open the original queue with `?full=1` on Work. Select a free slot to create an activity with a suggested time. Select an event to view its details. The guide accepts `?step=01.01`. Month, list, timeline and the existing sales queues are available alongside the weekly schedule. |
+| 03–06 | `#/companies`, customer detail, `#/field-visit`, `#/customer_samples` | Open a customer in place or start a visit for that customer. Switch to the full tables for extended filters. Retain Customer 360 tabs, the visit draft, sample history and recorded trial outcomes. |
 | 07, 08, 13 | `#/catalog`, product detail and `#/machine_models` | Respect STEP and DRAFT labels. The harvester photo is illustrative. Only recorded applications confirm fitment. |
-| 09, 10, 14, 15 | `#/fulfillment`, order detail, `?tab=procurement` and `?tab=shipments` | Use the same records and order editor. Preserve the SO request queue, ERP view and distinction between dispatch, promise and recorded receipt. The map shows the customer province. |
+| 09, 10, 14, 15 | `#/fulfillment`, order detail, `?tab=procurement` and `?tab=shipments` | View or edit an order in the register dialog. Action buttons depend on the order stage and access rights. Preserve the SO request queue, ERP view and distinction between dispatch, promise and recorded receipt. The map shows the customer province. |
 | 11, 12 | `#/deals` and `#/quotations/create` | Use the configured pipeline stages. Save a quotation with lines in the revision-checked workspace. Approval remains a separate action. |
 | 18 | `#/coverage` | Select a province, search customers or inspect unmatched records. Map counts reflect the customers visible to the user. |
 | 19, 20 | Open a case in `#/service_cases` or project in `#/dev_projects` | Use recorded evidence, milestones and risks. Existing edit forms and related records remain available. |
 | 21 | `#/settings` | Super admins can access account management, audit history and the latest read-only ERP health check. |
 | 22 | Signed-out root | The Worker serves the login panel with the supplied illustration. The optional remember setting stores only the employee ID on this browser. Password help points to the CRM administrator. |
+
+### Reading details on desktop
+
+Select a dashboard figure, a work item, a customer or a product to inspect its details in context. Use Back inside the dialog to return to the preceding result. Close with the cross or Escape. Open full page explicitly to work with the original route. Main navigation and standalone links continue to work. Creation and editing can still use dedicated forms. Unsaved order edits must be saved or cancelled before closing.
+
+| View | Direct link | Use |
+| --- | --- | --- |
+| Reports | `#/reports` | Review sales and product data. Tabs for `?tab=orders`, `?tab=forecast`, `?tab=field` and `?tab=sources` each mount only their selected content, subject to access. |
+| Follow-ups | `#/action_items` | Check owner, due date, status and task details. Return to the filtered results or choose Edit task and status when permitted. |
 
 The login illustration and sidebar landscape are cropped from the supplied DDC mockups. Province shapes in `src/ddc/desktop/provinces.json` use [GeoThai, from OCHA COD-AB and the Royal Thai Survey Department](https://github.com/GeoThai/boundaries). Boundaries are simplified, projected and converted to compact paths for display. See [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) for the source geometry and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for GeoThai names and codes. No customer addresses are sent to a map service.
 

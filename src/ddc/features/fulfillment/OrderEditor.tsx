@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type Ref } from "react";
 import { useGetList } from "ra-core";
+import { useDesktop } from "@/ddc/desktop/useDesktop";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,10 +71,13 @@ const prStates: PrStatus[] = [
 const numberOrNull = (value: string) => (value === "" ? null : Number(value));
 const columns = "ff-editor-grid";
 
+export type OrderFocusSection =
+  "stock" | "procurement" | "delivery" | "receipt" | "promise" | "stage";
+
 export function OrderEditor({
   initial,
-  focusStock = false,
   focusSection,
+  cancelRef,
   source,
   companyId,
   companyName,
@@ -82,8 +86,8 @@ export function OrderEditor({
   reload,
 }: {
   initial?: FulfillmentRecord;
-  focusStock?: boolean;
-  focusSection?: "procurement" | "delivery";
+  focusSection?: OrderFocusSection;
+  cancelRef?: Ref<HTMLButtonElement>;
   source?: SourceOrderDraft;
   companyId?: string;
   companyName?: string;
@@ -127,13 +131,19 @@ export function OrderEditor({
   });
   const basisLocked = initial && hasSubmittedPr(initial.data.prStatus);
   const imported = !!initial && isImportedOrder(initial.data.orderNo);
-  const stockIndex = focusStock
-    ? Math.max(
-        0,
-        initial?.data.lines.findIndex((line) => line.allocatedQty === null) ??
+  const desktop = useDesktop();
+  const receiptIndex =
+    focusSection === "receipt"
+      ? initial?.data.shipments.findIndex((s) => !s.receivedDate)
+      : -1;
+  const stockIndex =
+    focusSection === "stock"
+      ? Math.max(
           0,
-      )
-    : -1;
+          initial?.data.lines.findIndex((line) => line.allocatedQty === null) ??
+            0,
+        )
+      : -1;
   const set = <K extends keyof FulfillmentOrder>(
     key: K,
     value: FulfillmentOrder[K],
@@ -227,14 +237,17 @@ export function OrderEditor({
               </p>
             )}
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="ff-outline"
-            onClick={() => leave(onClose)}
-          >
-            {t("ยกเลิก", "Cancel")}
-          </Button>
+          {!desktop && (
+            <Button
+              ref={cancelRef}
+              type="button"
+              variant="outline"
+              className="ff-outline"
+              onClick={() => leave(onClose)}
+            >
+              {t("ยกเลิก", "Cancel")}
+            </Button>
+          )}
         </div>
         <Section title={t("ลูกค้าและคำสั่งซื้อ", "Customer and order")}>
           {source && (
@@ -403,6 +416,7 @@ export function OrderEditor({
               <Input
                 type="date"
                 min={draft.orderDate}
+                autoFocus={focusSection === "promise"}
                 value={draft.promisedDate ?? ""}
                 onChange={(e) => set("promisedDate", e.target.value || null)}
               />
@@ -423,6 +437,7 @@ export function OrderEditor({
             <Field label={t("สถานะการทำงาน", "Work stage")}>
               <select
                 className={selectStyle}
+                autoFocus={focusSection === "stage"}
                 value={draft.stage}
                 onChange={(e) =>
                   set("stage", e.target.value as FulfillmentOrder["stage"])
@@ -844,6 +859,7 @@ export function OrderEditor({
                     type="date"
                     min={row.shippedDate}
                     max={today}
+                    autoFocus={index === receiptIndex}
                     value={row.receivedDate ?? ""}
                     onChange={(e) =>
                       shipmentField(row.id, {
@@ -933,25 +949,40 @@ export function OrderEditor({
             </fieldset>
           ))}
         </Section>
-        {error && (
-          <div className="space-y-2 text-sm text-destructive" role="alert">
-            {errorText(error, t)}
-            {error instanceof RegisterError &&
-              error.status === 409 &&
-              initial && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => leave(reload)}
-                >
-                  {t("เปิดข้อมูลล่าสุด", "Open latest revision")}
-                </Button>
-              )}
-          </div>
-        )}
-        <Button type="submit" className="ff-primary">
-          {saving ? t("กำลังบันทึก…", "Saving…") : t("บันทึกงาน", "Save order")}
-        </Button>
+        <div className={desktop ? "od-save-bar" : undefined}>
+          {error && (
+            <div className="space-y-2 text-sm text-destructive" role="alert">
+              {errorText(error, t)}
+              {error instanceof RegisterError &&
+                error.status === 409 &&
+                initial && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => leave(reload)}
+                  >
+                    {t("เปิดข้อมูลล่าสุด", "Open latest revision")}
+                  </Button>
+                )}
+            </div>
+          )}
+          {desktop && (
+            <Button
+              ref={cancelRef}
+              type="button"
+              variant="outline"
+              className="ff-outline"
+              onClick={() => leave(onClose)}
+            >
+              {t("ยกเลิก", "Cancel")}
+            </Button>
+          )}
+          <Button type="submit" className="ff-primary">
+            {saving
+              ? t("กำลังบันทึก…", "Saving…")
+              : t("บันทึกงาน", "Save order")}
+          </Button>
+        </div>
       </fieldset>
     </form>
   );

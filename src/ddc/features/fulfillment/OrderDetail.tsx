@@ -6,6 +6,9 @@ import { useDesktop } from "@/ddc/desktop/useDesktop";
 import { OrderExport } from "./OrderDesktop";
 import {
   ArrowLeft,
+  Maximize2,
+  CalendarDays,
+  ClipboardCheck,
   Clock3,
   Factory,
   Layers,
@@ -41,6 +44,7 @@ import {
   useText,
 } from "./presentation";
 import { ErpBridge } from "../ErpBridge";
+import type { OrderFocusSection } from "./OrderEditor";
 import { OrderProgress } from "./OrderProgress";
 import { OrderStock } from "./OrderStock";
 import { orderQuantityText, orderRow } from "./register";
@@ -103,7 +107,7 @@ export function OrderDetail({
   actorId,
   onBack,
   onEdit,
-  onCheckStock,
+  onExpand,
   initialTab,
   onSaved,
   refresh,
@@ -112,8 +116,8 @@ export function OrderDetail({
   company: string;
   actorId: number;
   onBack: () => void;
-  onEdit: () => void;
-  onCheckStock?: () => void;
+  onEdit: (section?: OrderFocusSection) => void;
+  onExpand?: (tab: DetailTab) => void;
   initialTab?: DetailTab;
   onSaved: (record: FulfillmentRecord) => void;
   refresh: () => void;
@@ -201,6 +205,14 @@ export function OrderDetail({
       : summary.finalReceiptDate
         ? "delivery"
         : "stock");
+  const [activeTab, setActiveTab] = useState<DetailTab>(defaultTab);
+  const pendingReceipt = summary.lines.some((line) => line.inTransitQty > 0);
+  const canDispatch =
+    !onHold && summary.lines.some((line) => line.toShipQty > 0);
+  const canReview =
+    data.prStatus === "submitted" &&
+    record.canApprove &&
+    record.submittedBy !== actorId;
   const relevantTab = onHold
     ? { ref: historyTab, label: t("ดูประวัติงาน", "View history") }
     : nextStep && data.shipments.length
@@ -212,18 +224,30 @@ export function OrderDetail({
   return (
     <div className={desktop ? "ff-detail od-detail" : "ff-detail"}>
       <nav className="ff-crumb" aria-label={t("เส้นทางการนำทาง", "Breadcrumb")}>
-        <button
-          type="button"
-          aria-label={t("กลับทะเบียนงาน", "Back to register")}
-          onClick={onBack}
-        >
-          <ArrowLeft aria-hidden="true" />
-          {!desktop && t("ทะเบียนงาน", "Order register")}
-        </button>
+        {!onExpand && (
+          <button
+            type="button"
+            aria-label={t("กลับทะเบียนงาน", "Back to register")}
+            onClick={onBack}
+          >
+            <ArrowLeft aria-hidden="true" />
+            {!desktop && t("ทะเบียนงาน", "Order register")}
+          </button>
+        )}
         {!desktop && <span aria-hidden="true">/</span>}
         <span aria-current="page" className={desktop ? "ag-title" : undefined}>
           {t("รายละเอียดออเดอร์", "Order details")}
         </span>
+        {onExpand && (
+          <button
+            type="button"
+            className="ff-outline"
+            onClick={() => onExpand(activeTab)}
+          >
+            <Maximize2 aria-hidden="true" />
+            {t("เปิดเต็มหน้า", "Open full page")}
+          </button>
+        )}
         {desktop && (
           <OrderExport
             entries={data.lines.map((_, index) => ({ row, index }))}
@@ -324,12 +348,99 @@ export function OrderDetail({
           )}
         </div>
         {record.canEdit && (
-          <Button type="button" className="ff-primary" onClick={onEdit}>
+          <Button type="button" className="ff-primary" onClick={() => onEdit()}>
             <Pencil aria-hidden="true" />
             {t("แก้ไขงาน", "Edit order")}
           </Button>
         )}
       </header>
+      {desktop &&
+        ((record.canEdit && !summary.finalReceiptDate) || canReview) && (
+          <div
+            className="od-work-actions"
+            role="group"
+            aria-label={t("ดำเนินการกับออเดอร์", "Order actions")}
+          >
+            {record.canEdit && onHold && (
+              <button
+                type="button"
+                className="ff-primary"
+                onClick={() => onEdit("stage")}
+              >
+                <Clock3 />
+                {t("ทบทวนสถานะพักงาน", "Review hold")}
+              </button>
+            )}
+            {record.canEdit && canDispatch && (
+              <>
+                <button
+                  type="button"
+                  className="ff-outline"
+                  onClick={() => onEdit("promise")}
+                >
+                  <CalendarDays />
+                  {data.promisedDate
+                    ? t("เปลี่ยนกำหนดส่ง", "Change delivery date")
+                    : t("ระบุกำหนดส่ง", "Set delivery date")}
+                </button>
+                <button
+                  type="button"
+                  className="ff-outline"
+                  onClick={() => onEdit("stock")}
+                >
+                  <Layers />
+                  {t("จัดสรรสต็อก", "Allocate stock")}
+                </button>
+                {data.prStatus !== "submitted" && (
+                  <button
+                    type="button"
+                    className="ff-outline"
+                    onClick={() => onEdit("procurement")}
+                  >
+                    <ShoppingCart />
+                    {t("จัดการ PR / PO", "Manage PR / PO")}
+                  </button>
+                )}
+              </>
+            )}
+            {canReview && (
+              <button
+                type="button"
+                className="ff-primary"
+                onClick={() => {
+                  procurementTab.current?.click();
+                  procurementTab.current?.focus();
+                  procurementTab.current?.scrollIntoView({ block: "center" });
+                }}
+              >
+                <ClipboardCheck />
+                {t("ตรวจคำขอ PR", "Review PR")}
+              </button>
+            )}
+            {record.canEdit && canDispatch && (
+              <button
+                type="button"
+                className={
+                  pendingReceipt || canReview ? "ff-outline" : "ff-primary"
+                }
+                onClick={() => onEdit("delivery")}
+              >
+                <Truck />
+                {t("บันทึกการส่ง", "Record dispatch")}
+              </button>
+            )}
+            {record.canEdit && pendingReceipt && (
+              <button
+                type="button"
+                className="ff-primary"
+                onClick={() => onEdit("receipt")}
+              >
+                <Package />
+                {t("บันทึกลูกค้ารับของ", "Record receipt")}
+              </button>
+            )}
+          </div>
+        )}
       <OrderProgress data={data} summary={summary} desktop={desktop} />
       <ErpBridge order={data} />
       {(onHold || nextStep || reviewStock) && (
@@ -369,13 +480,14 @@ export function OrderDetail({
               {relevantTab.label}
             </Button>
           ) : (
+            !desktop &&
             record.canEdit &&
             reviewStock && (
               <Button
                 type="button"
                 className="ff-outline"
                 variant="outline"
-                onClick={onCheckStock ?? onEdit}
+                onClick={() => onEdit("stock")}
               >
                 {t("ตรวจสอบสต็อก", "Check stock")}
               </Button>
@@ -383,7 +495,10 @@ export function OrderDetail({
           )}
         </div>
       )}
-      <Tabs.Root defaultValue={defaultTab}>
+      <Tabs.Root
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as DetailTab)}
+      >
         <Tabs.List
           className="ff-detail-tabs"
           aria-label={t("รายละเอียดออเดอร์", "Order details")}

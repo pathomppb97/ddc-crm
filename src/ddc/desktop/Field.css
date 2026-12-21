@@ -165,6 +165,10 @@
   }
   .fd-directory {
     padding: 16px;
+    --fd-action-width: 100px;
+  }
+  .fd-directory[data-visit="true"] {
+    --fd-action-width: 228px;
   }
   .fd-screen .fd-pagination {
     flex-wrap: wrap;
@@ -188,14 +192,75 @@
     border-color: transparent;
   }
   .fd-row {
+    position: relative;
+    isolation: isolate;
     display: grid;
-    grid-template-columns: minmax(0, 1.95fr) 1fr 1.2fr 1.2fr 1.15fr 0.85fr 20px;
+    grid-template-columns: minmax(0, 2.05fr) 1fr 1.2fr 1.2fr 1.15fr 0.85fr var(
+        --fd-action-width
+      );
     gap: 8px;
     align-items: center;
     min-height: 57px;
     border-bottom: 1px solid var(--fd-line);
     padding: 5px clamp(6px, 1vw, 18px);
     overflow-wrap: anywhere;
+  }
+  .fd-rows .fd-row {
+    font-size: clamp(15px, 1.08vw, 18px);
+  }
+  .fd-row > .fd-action-title {
+    justify-content: center;
+  }
+  .fd-row-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .fd-row-actions a {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 8px;
+    border: 1px solid var(--fd-line);
+    border-radius: 9px;
+    min-height: 39px;
+    color: var(--fd-green);
+    background: var(--card);
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .fd-row-actions a:focus-visible {
+    outline: 3px solid var(--fd-green);
+    outline-offset: 2px;
+  }
+  .fd-row-actions svg {
+    width: 17px;
+    height: 17px;
+  }
+  .fd-open-customer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .fd-row-actions .fd-open-customer:hover {
+    border-color: var(--fd-green);
+  }
+  .fd-row-actions .fd-log-visit {
+    position: relative;
+    background: #006837;
+    border-color: #006837;
+    color: white;
+  }
+  .fd-row-actions .fd-log-visit:hover {
+    background: #004827;
+  }
+  .fd-cards .fd-row-actions {
+    width: 100%;
+    margin-top: auto;
   }
   .fd-row > span,
   .fd-matrix :is(a, button),
@@ -563,9 +628,33 @@
     .fd-split > aside {
       min-height: 0;
     }
+    .fd-directory[data-visit] {
+      --fd-action-width: 101px;
+    }
+    .fd-rows .fd-row-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+    .fd-rows .fd-row-actions a {
+      font-size: 14px;
+      padding: 4px;
+      min-height: 34px;
+    }
+    .fd-rows .fd-row-actions svg {
+      display: none;
+    }
     .fd-rows .fd-row {
       font-size: 14px;
-      grid-template-columns: 1.6fr 1fr 1fr 1.1fr 1fr 0.8fr 15px;
+      grid-template-columns: 1.6fr 1fr 1fr 1.1fr 1fr 0.8fr var(
+          --fd-action-width
+        );
+    }
+    .fd-rows .fd-row > * {
+      min-width: 0;
+    }
+    .fd-rows .fd-avatar {
+      display: none;
     }
     .fd-rows .fd-row > span {
       gap: 4px;

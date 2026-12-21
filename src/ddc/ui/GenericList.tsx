@@ -1,3 +1,4 @@
+import { ActionTracker } from "../desktop/ActionItems";
 import { useDesktop } from "../desktop/useDesktop";
 import { FieldRegister } from "../desktop/FieldRegister";
 import { SalesRegister } from "../desktop/SalesDetails";
@@ -241,9 +242,12 @@ export const makeGenericList = (
 ) => {
   const GenericList = () => {
     const desktop = useDesktop();
+    const tracker = desktop && !isDesignPreview && def.name === "action_items";
+    const body = <GenericListBody def={def} ext={ext} />;
     const pageSizes: Record<string, number> = {
       companies: 7,
       customer_samples: 8,
+      action_items: 10,
       machine_models: 5,
     };
     const perPage =
@@ -270,7 +274,7 @@ export const makeGenericList = (
               chips={ext.statusChips !== false}
             />
             <div className="my-2 min-w-0">
-              <GenericListBody def={def} ext={ext} />
+              {tracker ? <ActionTracker>{body}</ActionTracker> : body}
             </div>
             <ListPagination />
           </Register>

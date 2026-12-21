@@ -35,15 +35,24 @@ export function OrderTable({
   rows,
   customer,
   onOpen,
+  onEdit,
 }: {
   desktop?: boolean;
   rows: OrderRow[];
   customer: (id: string) => string;
   onOpen: (id: string, tab?: DetailTab) => void;
+  onEdit?: (record: OrderRow["record"]) => void;
 }) {
   const t = useText();
   if (desktop)
-    return <DesktopTable rows={rows} customer={customer} onOpen={onOpen} />;
+    return (
+      <DesktopTable
+        rows={rows}
+        customer={customer}
+        onOpen={onOpen}
+        onEdit={onEdit}
+      />
+    );
   return (
     <table className="ff-table" aria-label={t("รายการออเดอร์", "Orders")}>
       <thead>
@@ -214,6 +223,7 @@ function DesktopTable({
   rows,
   customer,
   onOpen,
+  onEdit,
 }: Parameters<typeof OrderTable>[0]) {
   const t = useText();
   const navigate = useNavigate();
@@ -370,38 +380,62 @@ function DesktopTable({
                 )}
               </td>
               <td>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    className="ff-outline"
-                    aria-label={t("จัดการ", "Actions") + " · " + name}
+                <div className="od-row-actions">
+                  <button
+                    type="button"
+                    className="od-view"
+                    aria-label={
+                      t("ดูรายละเอียด", "View details") + " · " + name
+                    }
+                    onClick={() => onOpen(id)}
                   >
-                    <Ellipsis aria-hidden="true" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => onOpen(id, action.tab)}>
-                      {action.label}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onOpen(id, "stock")}>
-                      {t("สินค้าและสต็อก", "Products & stock")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onOpen(id, "procurement")}>
-                      {t("จัดซื้อ PR / PO", "Purchasing PR / PO")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() =>
-                        navigate(
-                          "/fulfillment?tab=shipments&shipment=" +
-                            encodeURIComponent(id),
-                        )
-                      }
+                    {t("รายละเอียด", "Details")}
+                  </button>
+                  {record.canEdit && onEdit && (
+                    <button
+                      type="button"
+                      className="od-edit"
+                      aria-label={t("แก้ไขงาน", "Edit order") + " · " + name}
+                      onClick={() => onEdit(record)}
                     >
-                      {t("ติดตามการจัดส่ง", "Track shipment")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onOpen(id, "history")}>
-                      {t("บันทึกและประวัติ", "History")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                      {t("แก้ไข", "Edit")}
+                    </button>
+                  )}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      className="ff-outline"
+                      aria-label={t("จัดการ", "Actions") + " · " + name}
+                    >
+                      <Ellipsis aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => onOpen(id, action.tab)}>
+                        {action.label}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onOpen(id, "stock")}>
+                        {t("สินค้าและสต็อก", "Products & stock")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => onOpen(id, "procurement")}
+                      >
+                        {t("จัดซื้อ PR / PO", "Purchasing PR / PO")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() =>
+                          navigate(
+                            "/fulfillment?tab=shipments&shipment=" +
+                              encodeURIComponent(id),
+                          )
+                        }
+                      >
+                        {t("ติดตามการจัดส่ง", "Track shipment")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onOpen(id, "history")}>
+                        {t("บันทึกและประวัติ", "History")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </td>
             </tr>
           );

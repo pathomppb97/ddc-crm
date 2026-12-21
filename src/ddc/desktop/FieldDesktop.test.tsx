@@ -15,6 +15,8 @@ import { machineModels } from "../resources/productResources";
 import type { ResourceDef } from "../resources/schema";
 import { downloadXlsx } from "../features/spreadsheet";
 import { PartCatalogPage } from "../features/field/PartCatalogPage";
+import { FieldVisitPage } from "../features/field/FieldVisitPage";
+import { visitDraftKey } from "../features/field/visitPersistence";
 import { FieldRegister } from "./FieldRegister";
 import "./agriculture.css";
 
@@ -25,7 +27,10 @@ vi.mock("../features/spreadsheet", () => ({
 }));
 
 const rows: Record<string, RaRecord[]> = {
-  companies: [{ id: 1, name: "Test farm", province: "Khon Kaen" }],
+  companies: [
+    { id: 1, name: "Test farm", province: "Khon Kaen" },
+    { id: 2, name: "West farm", province: "Udon Thani" },
+  ],
   products: [
     {
       id: 1,
@@ -70,18 +75,30 @@ const rows: Record<string, RaRecord[]> = {
   ],
 };
 
-async function mount(def?: ResourceDef) {
+const draftKey = visitDraftKey("field-desktop-test");
+async function mount(
+  def?: ResourceDef,
+  allowVisit = false,
+  visitCustomer?: number,
+) {
   await page.viewport(1586, 992);
   const auth: AuthProvider = {
     login: async () => undefined,
     logout: async () => undefined,
     checkAuth: async () => undefined,
     checkError: async () => undefined,
-    getIdentity: async () => ({ id: 1, fullName: "Test" }),
-    canAccess: async ({ action }) => action === "export" || action === "list",
+    getIdentity: async () => ({ id: "field-desktop-test", fullName: "Test" }),
+    canAccess: async ({ action, resource }) =>
+      action === "export" ||
+      action === "list" ||
+      (allowVisit && resource === "activities" && action === "create"),
   };
   return render(
-    <MemoryRouter>
+    <MemoryRouter
+      initialEntries={[
+        visitCustomer ? "/field-visit?companyId=" + visitCustomer : "/",
+      ]}
+    >
       <CoreAdminContext
         authProvider={auth}
         dataProvider={testDataProvider({
@@ -93,7 +110,9 @@ async function mount(def?: ResourceDef) {
       >
         <div className="ff-shell">
           <main id="main-content" style={{ width: "calc(100vw - 254px)" }}>
-            {def ? (
+            {visitCustomer ? (
+              <FieldVisitPage />
+            ) : def ? (
               <ListBase resource={def.name} disableSyncWithLocation>
                 <FieldRegister def={def}>
                   <div>Original table</div>
@@ -115,11 +134,17 @@ async function checkLayout() {
     expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
   }
 }
-afterEach(() => page.viewport(1280, 800));
+afterEach(() => {
+  localStorage.removeItem(draftKey);
+  return page.viewport(1280, 800);
+});
 
 describe("Desktop field workspaces", () => {
   it("retains customer links and the complete table on desktop and mobile", async () => {
     const view = await mount(customers);
+    await expect
+      .element(view.getByRole("link", { name: /Log visit/ }))
+      .not.toBeInTheDocument();
     await view.getByRole("button", { name: "Card" }).click();
     await expect
       .element(view.getByRole("link", { name: /Test farm/ }))
@@ -130,6 +155,61 @@ describe("Desktop field workspaces", () => {
     await view.getByRole("button", { name: "Back to overview" }).click();
     await page.viewport(390, 800);
     await expect.element(view.getByText("Original table")).toBeVisible();
+  });
+  it("links every table and card action to its own customer", async () => {
+    const view = await mount(customers, true);
+    for (const mode of ["Table", "Card"]) {
+      await view.getByRole("button", { name: mode }).click();
+      for (const row of rows.companies) {
+        await expect
+          .element(
+            view.getByRole("link", { name: new RegExp("Details " + row.name) }),
+          )
+          .toHaveAttribute("href", "/companies/" + row.id + "/show");
+        await expect
+          .element(
+            view.getByRole("link", {
+              name: new RegExp("Log visit " + row.name),
+            }),
+          )
+          .toHaveAttribute("href", "/field-visit?companyId=" + row.id);
+      }
+      await checkLayout();
+    }
+  });
+  it("prefills the visit and jumps to the review step", async () => {
+    const view = await mount(undefined, true, 2);
+    await expect.element(view.getByText("Customer selected")).toBeVisible();
+    await expect
+      .element(view.getByRole("complementary").getByText("West farm"))
+      .toBeVisible();
+    await expect
+      .element(view.getByRole("button", { name: "Next · Location" }))
+      .toBeVisible();
+    await view.getByRole("button", { name: "Go to review & save" }).click();
+    await expect
+      .element(view.getByRole("button", { name: "Save this visit" }))
+      .toBeVisible();
+    expect(document.activeElement?.id).toBe("visit-section-7");
+    await checkLayout();
+  });
+  it("does not overwrite another customer's draft when opened from a row", async () => {
+    localStorage.setItem(
+      draftKey,
+      JSON.stringify({ companyId: "1", summary: "For Test farm" }),
+    );
+    const view = await mount(undefined, true, 2);
+    await view.getByRole("button", { name: "Keep working on draft" }).click();
+    await expect
+      .element(view.getByRole("complementary").getByText("Test farm"))
+      .toBeVisible();
+    await expect
+      .element(view.getByLabelText("Visit notes"))
+      .toHaveValue("For Test farm");
+    expect(JSON.parse(localStorage.getItem(draftKey)!)).toMatchObject({
+      companyId: "1",
+      summary: "For Test farm",
+    });
   });
   it("uses only the reviewed sample to show the testing status", async () => {
     const view = await mount(customerSamples);

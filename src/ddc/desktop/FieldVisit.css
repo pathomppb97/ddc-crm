@@ -164,14 +164,58 @@
   }
   .fd-visit-summary dd {
     font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  .fd-visit-selected {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+    padding: 5px 10px;
+  }
+  .fd-visit-selected svg {
+    width: 18px;
+    height: 18px;
   }
   .fd-visit-actions {
+    position: sticky;
+    z-index: 1;
+    top: -22px;
+    padding-block: 12px;
+    background: var(--card);
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 8px;
   }
   .fd-visit-actions button {
-    padding-inline: 12px;
+    padding-inline: 9px;
+    font-size: clamp(14px, 1.06vw, 18px);
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .fd-visit-actions button svg {
+    width: 1.15em;
+    height: 1.15em;
+  }
+  .fd-visit-actions .fd-visit-next {
+    color: var(--fd-green);
+    background: var(--fd-pale);
+  }
+  .fd-visit-actions .fd-visit-next:hover {
+    border-color: var(--fd-green);
+  }
+  .fd-visit-actions .ag-primary {
+    flex-basis: 100%;
+  }
+  .fd-visit-help {
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+  .field-visit .visit-nav button:last-child:not([aria-current]) {
+    background: var(--fd-pale);
+    color: var(--fd-green);
+    border: 1px solid var(--fd-green);
   }
   .fd-visit-actions button:disabled {
     opacity: 0.45;
@@ -193,7 +237,12 @@
       display: block;
     }
     .fd-visit-actions {
-      flex-wrap: wrap;
+      top: -15px;
+      gap: 5px;
+    }
+    .fd-visit-actions button {
+      padding-inline: 6px;
+      gap: 4px;
     }
     .field-visit .visit-nav button > svg {
       display: none;

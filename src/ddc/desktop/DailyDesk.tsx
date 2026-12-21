@@ -189,7 +189,14 @@ export function DailyDesk({
       Icon: FlaskConical,
       title: t("รอผลตัวอย่าง", "Pending samples"),
       value: samplesAllowed && reviews.data ? waiting?.length : undefined,
-      to: "/customer_samples",
+      to:
+        "/customer_samples?filter=" +
+        encodeURIComponent(
+          JSON.stringify({
+            "id@in":
+              "(" + (waiting?.map((row) => row.id).join(",") || "-1") + ")",
+          }),
+        ),
     },
   ];
   const quick = [
@@ -328,7 +335,10 @@ export function DailyDesk({
                     {e.status}
                     {e.due && <small>{dateText(e.due, t)}</small>}
                   </b>
-                  <ChevronRight />
+                  <span className="day-inspect">
+                    {t("ดูรายละเอียด", "View")}
+                    <ChevronRight />
+                  </span>
                 </Link>
               );
             })}
@@ -337,6 +347,15 @@ export function DailyDesk({
                 {loading
                   ? t("กำลังโหลด", "Loading")
                   : t("ไม่มีรายการในหมวดนี้", "No items for this filter")}
+                {!loading && scope !== "all" && (
+                  <button
+                    type="button"
+                    className="day-inspect ml-2"
+                    onClick={() => setScope("all")}
+                  >
+                    {t("ดูงานทั้งหมด", "View all tasks")}
+                  </button>
+                )}
               </p>
             )}
           </div>
@@ -443,11 +462,18 @@ export function WeeklySchedule({ today }: { today: string }) {
     refetch,
   } = useAppointments(start, end, mine);
   const days = Array.from({ length: 7 }, (_, i) => shiftDate(start, i));
-  const timed = data.map((a) => ({
-    event: a,
-    day: activityDay(a.start_at),
-    hour: Number(time(a.start_at).slice(0, 2)),
-  }));
+  const [kind, setKind] = useState("all");
+  const { canAccess: canSchedule } = useCanAccess({
+    resource: "activities",
+    action: "create",
+  });
+  const timed = data
+    .filter((a) => kind === "all" || kindOf(a) === kind)
+    .map((a) => ({
+      event: a,
+      day: activityDay(a.start_at),
+      hour: Number(time(a.start_at).slice(0, 2)),
+    }));
   const from = Math.min(9, ...timed.map((x) => x.hour)),
     to = Math.max(16, ...timed.map((x) => x.hour));
   const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -506,18 +532,44 @@ export function WeeklySchedule({ today }: { today: string }) {
         </div>
         <div className="ag-flex">
           <strong>{t("ประเภทกิจกรรม", "Activity type")}</strong>
-          <span data-kind="visit">
+          <button
+            type="button"
+            className="week-choice"
+            aria-pressed={kind === "all"}
+            onClick={() => setKind("all")}
+          >
+            {t("ทั้งหมด", "All")}
+          </button>
+          <button
+            type="button"
+            className="week-choice"
+            data-kind="visit"
+            aria-pressed={kind === "visit"}
+            onClick={() => setKind(kind === "visit" ? "all" : "visit")}
+          >
             <Users />
             {t("เข้าพบลูกค้า", "Visit")}
-          </span>
-          <span data-kind="call">
+          </button>
+          <button
+            type="button"
+            className="week-choice"
+            data-kind="call"
+            aria-pressed={kind === "call"}
+            onClick={() => setKind(kind === "call" ? "all" : "call")}
+          >
             <Phone />
             {t("โทรติดตาม", "Call")}
-          </span>
-          <span data-kind="shipping">
+          </button>
+          <button
+            type="button"
+            className="week-choice"
+            data-kind="shipping"
+            aria-pressed={kind === "shipping"}
+            onClick={() => setKind(kind === "shipping" ? "all" : "shipping")}
+          >
             <Truck />
             {t("การจัดส่ง", "Shipping")}
-          </span>
+          </button>
           <label className="ml-auto">
             <input
               type="checkbox"
@@ -568,6 +620,50 @@ export function WeeklySchedule({ today }: { today: string }) {
                   <th>{String(hour).padStart(2, "0")}:00</th>
                   {columns.map((key) => (
                     <td key={key} data-current={key === today}>
+                      {canSchedule && (
+                        <Link
+                          className="week-add"
+                          title={
+                            t("สร้างกิจกรรม", "Create activity") +
+                            " · " +
+                            key +
+                            " " +
+                            hour +
+                            ":00"
+                          }
+                          aria-label={
+                            t("สร้างกิจกรรม", "Create activity") +
+                            " " +
+                            key +
+                            " " +
+                            hour +
+                            ":00"
+                          }
+                          to={
+                            "/activities/create?source=" +
+                            encodeURIComponent(
+                              JSON.stringify({
+                                start_at: new Date(
+                                  key +
+                                    "T" +
+                                    String(hour).padStart(2, "0") +
+                                    ":00:00+07:00",
+                                ).toISOString(),
+                                end_at: new Date(
+                                  Date.parse(
+                                    key +
+                                      "T" +
+                                      String(hour).padStart(2, "0") +
+                                      ":00:00+07:00",
+                                  ) + 3600000,
+                                ).toISOString(),
+                              }),
+                            )
+                          }
+                        >
+                          <Plus />
+                        </Link>
+                      )}
                       {timed
                         .filter((a) => a.day === key && a.hour === hour)
                         .map(({ event }) => (
@@ -579,7 +675,7 @@ export function WeeklySchedule({ today }: { today: string }) {
               ))}
             </tbody>
           </table>
-          {!data.length && (
+          {!timed.length && (
             <p className="day-message">
               {t("ไม่มีนัดหมายในสัปดาห์นี้", "No appointments this week")}
             </p>

@@ -1,3 +1,4 @@
+import { ActionDetails } from "../desktop/ActionItems";
 import { useDesktop } from "../desktop/useDesktop";
 import { SalesCase, SalesProject } from "../desktop/SalesDetails";
 import { SalesQuote } from "../desktop/SalesQuote";
@@ -251,6 +252,8 @@ const ShowBody = ({
   const record = useRecordContext();
   const locked = Boolean(record && ext.isLocked?.(record));
   const desktop = useDesktop();
+  if (record && desktop && !isDesignPreview && def.name === "action_items")
+    return <ActionDetails row={record} />;
   return (
     <ParentLockedContext.Provider value={locked}>
       <div className="flex flex-col gap-4">
@@ -299,11 +302,13 @@ export const makeGenericShow = (
       label = useLabel();
     const field = desktop && ["companies", "products"].includes(def.name);
     const title =
-      def.name === "service_cases"
-        ? label({ th: "บริการและข้อร้องเรียน", en: "Service & claims" })
-        : def.name === "dev_projects"
-          ? label({ th: "โครงการพัฒนาสินค้า", en: "Product development" })
-          : null;
+      def.name === "action_items"
+        ? label({ th: "รายละเอียดงานติดตาม", en: "Task details" })
+        : def.name === "service_cases"
+          ? label({ th: "บริการและข้อร้องเรียน", en: "Service & claims" })
+          : def.name === "dev_projects"
+            ? label({ th: "โครงการพัฒนาสินค้า", en: "Product development" })
+            : null;
     return (
       <Show
         disableBreadcrumb={field || Boolean(desktop && title)}

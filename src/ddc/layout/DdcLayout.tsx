@@ -1,4 +1,12 @@
-import { createElement, Suspense, useState, type ReactNode } from "react";
+import {
+  createElement,
+  Suspense,
+  useEffect,
+  useState,
+  lazy,
+  type ReactNode,
+  type MouseEvent,
+} from "react";
 import {
   useCanAccess,
   useCanAccessResources,
@@ -103,6 +111,12 @@ import {
 } from "./roleNav";
 import { MobileBottomBar } from "./MobileBottomBar";
 import { useRoleLanding } from "./useRoleLanding";
+import { isPreview, PreviewContext } from "../desktop/preview";
+const DesktopPreview = lazy(() =>
+  import("../desktop/DesktopPreview").then((m) => ({
+    default: m.DesktopPreview,
+  })),
+);
 import { CRM_SETTINGS_PATH } from "../features/settings/settingsLinks";
 import ddcLogo from "./ddc-logo.png";
 import "./fulfillment-shell.css";
@@ -323,6 +337,18 @@ const desktopExtras: NavItem[] = [
     label: { th: "วิเคราะห์ยอดขาย", en: "Sales analytics" },
     resource: "dashboard",
     icon: ChartColumn,
+  },
+  {
+    to: "/action_items",
+    label: { th: "งานติดตาม", en: "Follow-ups" },
+    resource: "action_items",
+    icon: Briefcase,
+  },
+  {
+    to: "/reports",
+    label: { th: "รายงาน", en: "Reports" },
+    resource: "dashboard",
+    icon: FileText,
   },
   {
     to: "/coverage",
@@ -564,6 +590,8 @@ function FieldNavigation({ nav }: { nav: Navigation }) {
       : pathname;
   const secondary = [
     "/analytics",
+    "/reports",
+    "/action_items",
     "/coverage",
     "/fulfillment?tab=requests",
     "/fulfillment?tab=procurement",
@@ -834,6 +862,40 @@ export const DdcLayout = ({
   useRoleLanding(nav.roleKey);
   const { pathname } = useLocation();
   const [errorInfo, setErrorInfo] = useState<React.ErrorInfo | undefined>();
+  const desktop = useDesktop();
+  const [preview, setPreview] = useState<string | null>(null);
+  const location = useLocation();
+  useEffect(() => {
+    setPreview(null);
+  }, [location.key]);
+  const inspect = (event: MouseEvent<HTMLElement>) => {
+    if (
+      !desktop ||
+      preview ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey ||
+      !(event.target instanceof Element)
+    )
+      return;
+    const anchor = event.target.closest("a");
+    if (
+      !anchor ||
+      anchor.target ||
+      anchor.hasAttribute("download") ||
+      anchor.closest("[data-no-preview],[role=dialog]") ||
+      !event.currentTarget.contains(anchor)
+    )
+      return;
+    const href = anchor.getAttribute("href") || "";
+    if (!href.startsWith("#/") || !isPreview(href.slice(1), pathname)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setPreview(href.slice(1));
+  };
   return (
     <DataImportProvider>
       <SidebarProvider className="ff-shell">
@@ -843,6 +905,7 @@ export const DdcLayout = ({
           <Header nav={nav} />
           <main
             id="main-content"
+            onClickCapture={inspect}
             tabIndex={-1}
             className="mx-auto w-full min-w-0 max-w-screen-2xl flex-1 overflow-x-clip px-4 pb-20 md:px-6 md:pb-6 xl:px-9"
           >
@@ -860,8 +923,19 @@ export const DdcLayout = ({
               <Suspense fallback={<Loading />}>
                 <WorkflowTrail />
                 <PageIntroduction />
-                {children}
+                <PreviewContext.Provider value={desktop ? setPreview : null}>
+                  {children}
+                </PreviewContext.Provider>
               </Suspense>
+              {preview && (
+                <Suspense fallback={<Loading />}>
+                  <DesktopPreview
+                    key={preview}
+                    path={preview}
+                    close={() => setPreview(null)}
+                  />
+                </Suspense>
+              )}
             </ErrorBoundary>
           </main>
         </div>

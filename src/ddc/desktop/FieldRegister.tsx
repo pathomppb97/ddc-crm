@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { CanAccess, useListContext } from "ra-core";
+import { CanAccess, useCanAccess, useListContext } from "ra-core";
 import { Link } from "react-router";
 import {
   ArrowLeft,
   Calendar,
-  ChevronRight,
+  ContactRound,
   Map as MapIcon,
   MapPin,
   Plus,
@@ -39,9 +39,11 @@ import "./Field.css";
 export function FieldRegister({
   def,
   children,
+  preview = false,
 }: {
   def: ResourceDef;
   children: ReactNode;
+  preview?: boolean;
 }) {
   const desktop = useDesktop();
   const t = useText();
@@ -68,7 +70,9 @@ export function FieldRegister({
         {children}
       </>
     );
-  const advanced = (
+  const advanced = preview ? (
+    children
+  ) : (
     <button type="button" className="fd-control" onClick={() => setFull(true)}>
       <SlidersHorizontal />
       {t("ตัวกรองและตารางเต็ม", "Filters & full table")}
@@ -120,6 +124,10 @@ function Companies({ tools }: { tools: ReactNode }) {
     displayedFilters,
   } = useListContext();
   const { resolveForCompany } = useCustomerGroupOptions();
+  const { canAccess: canVisit } = useCanAccess({
+    resource: "activities",
+    action: "create",
+  });
   const { data: all = [] } = useRows("companies");
   const { data: staff = [] } = useRows("sales");
   const { data: activities = [] } = useRows("activities");
@@ -226,7 +234,7 @@ function Companies({ tools }: { tools: ReactNode }) {
           </Link>
         </div>
       </div>
-      <section className="fd-directory ag-card">
+      <section className="fd-directory ag-card" data-visit={!!canVisit}>
         <div className={cards ? "fd-cards" : "fd-rows"}>
           {!cards && (
             <div className="fd-row fd-head">
@@ -236,6 +244,9 @@ function Companies({ tools }: { tools: ReactNode }) {
               <span>{t("ยอดออกบิล (บาท)", "Net billed (THB)")}</span>
               <span>{t("ติดต่อล่าสุด", "Last contact")}</span>
               <span>{t("ผู้ดูแล", "Owner")}</span>
+              <span className="fd-action-title">
+                {t("ดำเนินการ", "Actions")}
+              </span>
             </div>
           )}
           {data.map((row) => {
@@ -246,12 +257,9 @@ function Companies({ tools }: { tools: ReactNode }) {
             const last = latest.get(String(row.id)) || row.last_activity_at;
             const amount = invoices.get(String(row.id));
             const name = customerHeading(row.name, locale);
+            const label = [name, row.customer_code || "#" + row.id].join(" · ");
             return (
-              <Link
-                className="fd-row"
-                key={row.id}
-                to={"/companies/" + encodeURIComponent(row.id) + "/show"}
-              >
+              <div className="fd-row" key={row.id}>
                 <span title={name}>
                   <b className="fd-avatar">{customerInitials(row.name)}</b>
                   <strong>
@@ -297,8 +305,29 @@ function Companies({ tools }: { tools: ReactNode }) {
                   <User />
                   {salesName(owner) || owner?.username || "—"}
                 </span>
-                <ChevronRight />
-              </Link>
+                <div className="fd-row-actions">
+                  <Link
+                    className="fd-open-customer"
+                    aria-label={t("ดูข้อมูล", "Details") + " " + label}
+                    to={"/companies/" + encodeURIComponent(row.id) + "/show"}
+                  >
+                    <ContactRound aria-hidden="true" />
+                    {t("ดูข้อมูล", "Details")}
+                  </Link>
+                  {canVisit && (
+                    <Link
+                      className="fd-log-visit"
+                      aria-label={t("บันทึกเข้าพบ", "Log visit") + " " + label}
+                      to={
+                        "/field-visit?companyId=" + encodeURIComponent(row.id)
+                      }
+                    >
+                      <MapPin aria-hidden="true" />
+                      {t("บันทึกเข้าพบ", "Log visit")}
+                    </Link>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>
