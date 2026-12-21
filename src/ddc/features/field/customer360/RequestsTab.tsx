@@ -11,6 +11,7 @@ import { fmt, stageLabel } from "../../fulfillment/requests/stage";
 import { ReportIssueButton } from "../../serviceCases/ServiceCaseSo";
 import { useCompanyErpOrders, useCompanyRequests } from "./c360Data";
 import { useDdcLocale } from "../../../ui/labels";
+import { purchaseHistory } from "./c360Model";
 
 const STAGE_STATUS: Record<Stage, StatusTone> = {
   awaiting: "info",
@@ -53,6 +54,7 @@ export function RequestsTab({
     true,
   );
   const erp = useCompanyErpOrders(account, true);
+  const { d365 } = purchaseHistory(erp.data?.rows ?? [], account, []);
   return (
     <div className="space-y-3">
       {canCreate && (
@@ -127,7 +129,7 @@ export function RequestsTab({
         <ErrorState onRetry={() => void erp.refetch()} />
       ) : (
         <ul className="space-y-2">
-          {(erp.data?.rows ?? []).slice(0, 10).map((o) => (
+          {d365.slice(0, 10).map((o) => (
             <li
               key={o.so}
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"
@@ -139,7 +141,7 @@ export function RequestsTab({
               <ReportIssueButton so={o.so} companyId={companyId} />
             </li>
           ))}
-          {erp.data && erp.data.rows.length === 0 && (
+          {erp.data && d365.length === 0 && (
             <li className="text-sm text-muted-foreground">
               {t("ยังไม่มีใบสั่งขายใน D365", "No D365 sales orders")}
             </li>
