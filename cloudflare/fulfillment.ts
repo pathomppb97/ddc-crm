@@ -399,6 +399,10 @@ export async function handleFulfillmentApi(
     const { listMirrored } = await import("./salesOrderMirror.ts");
     return listMirrored(db, url);
   }
+  if (id === "forecast-actual" && segments.length === 1) {
+    const { handleForecastActual } = await import("./forecastActual.ts");
+    return handleForecastActual(request, url, db, account, can);
+  }
   if (id === "so-requests" && segments.length === 1) {
     const { handleRequests } = await import("./soRequests.ts");
     return handleRequests(request, db, account, can, testConfig);
