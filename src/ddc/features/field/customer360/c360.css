@@ -123,6 +123,7 @@
   border-radius: 0;
   box-shadow: none;
 }
+.c360-tab[data-active],
 .c360-tab[data-state="active"] {
   color: var(--c360-green-deep);
   font-weight: 700;
