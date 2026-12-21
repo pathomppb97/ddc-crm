@@ -42,8 +42,6 @@ import {
 import { downloadXlsx } from "./spreadsheet";
 import { useDdcDataProvider } from "./useDdcDataProvider";
 import { remoteWorkspaceEnabled } from "../providers/remoteWorkspace";
-import { DashboardEvidence } from "./DashboardEvidence";
-import { DashboardHistory } from "./DashboardHistory";
 import {
   DashboardSalesTrend,
   type SalesTrendMeasure,
@@ -63,6 +61,7 @@ import {
 } from "../providers/useDashboardEvidence";
 import { useDashboardHistory } from "../providers/useDashboardHistory";
 import { ManagerHome } from "./managerHome/ManagerHome";
+import { RealDataSnapshot } from "./managerHome/RealDataSnapshot";
 import "./managerHome/managerHome.css";
 import { DashboardSourceTag } from "./DashboardSourceTag";
 import { dateText } from "./fulfillment/presentation";
@@ -1613,21 +1612,7 @@ export const DdcDashboard = () => {
         </div>
       </section>
 
-      {remoteWorkspaceEnabled && (
-        <details className="rounded-[var(--radius-card)] border border-[var(--color-rule)] bg-[var(--color-cotton)] p-4">
-          <summary className="cursor-pointer select-none text-sm font-semibold text-[var(--color-ink-2)]">
-            {locale === "th"
-              ? "รายละเอียดเพิ่มเติม: ตรวจความครบถ้วนของข้อมูล และเอกสารต้นทางจาก Excel (คลิกเพื่อกางดู)"
-              : "Advanced: Data completeness audit & Excel source ledger (click to expand)"}
-          </summary>
-          <div className="mt-4 space-y-6">
-            <DashboardEvidence />
-            <div id="dashboard-history-ledger" tabIndex={-1}>
-              <DashboardHistory />
-            </div>
-          </div>
-        </details>
-      )}
+      {remoteWorkspaceEnabled && <RealDataSnapshot actor={identity?.id} />}
     </div>
   );
 };
