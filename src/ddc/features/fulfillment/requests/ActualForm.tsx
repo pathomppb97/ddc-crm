@@ -1,10 +1,18 @@
 import { useState } from "react";
+import { Send } from "lucide-react";
 import { fulfillmentRequest } from "../client";
-import { useText } from "../presentation";
-import { confirmationLines, validateActual, type ActualEntry } from "./actual";
+import { dateText, useText } from "../presentation";
+import {
+  actualLineError,
+  confirmationLines,
+  validateActual,
+  type ActualEntry,
+} from "./actual";
+import { D365LookupSection, type Environment } from "./D365LookupSection";
 import type { RequestGroup } from "./groups";
 import { fmt } from "./stage";
 import type { Lookup, Queue } from "./types";
+import { ActionBar, ActionButton, FormField, fieldClass } from "./ui";
 
 type Props = {
   group: RequestGroup;
@@ -12,8 +20,6 @@ type Props = {
   suggested: string;
   reload: () => Promise<unknown>;
 };
-
-const field = "block w-full rounded-md border bg-background p-2";
 
 /** Sales Admin: confirm Actual per line with the customer, then send to co-check. */
 export function ActualForm({ group, queue, suggested, reload }: Props) {
@@ -24,7 +30,7 @@ export function ActualForm({ group, queue, suggested, reload }: Props) {
       reason: l.reason ?? "",
     })),
   );
-  const [environment, setEnvironment] = useState<"test" | "production">("test");
+  const [environment, setEnvironment] = useState<Environment>("test");
   const [account, setAccount] = useState("");
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [locationId, setLocationId] = useState("");
@@ -70,6 +76,7 @@ export function ActualForm({ group, queue, suggested, reload }: Props) {
       setMessage(invalid);
       return;
     }
+    if (!form.reportValidity()) return;
     const v = new FormData(form);
     setBusy(true);
     setMessage("");
@@ -102,7 +109,7 @@ export function ActualForm({ group, queue, suggested, reload }: Props) {
   }
   if (missingItem)
     return (
-      <p role="status">
+      <p role="status" className="rounded-lg border p-3">
         {t(
           "ทุกบรรทัดต้องมีลูกค้า CRM และรหัสสินค้า D365 ก่อนยืนยัน",
           "Every line needs a CRM customer and a D365 item before confirmation",
@@ -111,204 +118,142 @@ export function ActualForm({ group, queue, suggested, reload }: Props) {
     );
   return (
     <form
-      className="space-y-3 rounded-lg border p-3"
+      className="space-y-4 rounded-lg border bg-card p-3 sm:p-4"
       onSubmit={(e) => {
         e.preventDefault();
         void submit(e.currentTarget);
       }}
     >
-      <fieldset disabled={busy} className="space-y-3">
-        <legend className="font-semibold">
+      <fieldset disabled={busy} className="space-y-4">
+        <legend className="text-base font-semibold">
           Sales Admin ·{" "}
           {t("ยืนยันยอดกับลูกค้า (Actual)", "Confirm Actual with the customer")}
         </legend>
-        <table className="rq-lines">
-          <thead>
-            <tr>
-              <th>{t("สินค้า", "Item")}</th>
-              <th>Forecast</th>
-              <th>Actual</th>
-              <th>{t("เหตุผล (บังคับเมื่อ 0)", "Reason (required for 0)")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {group.plans.map((p, i) => (
-              <tr key={p.id}>
-                <td className="rq-item">
-                  {p.data.item} · {p.data.description}
-                </td>
-                <td data-label="Forecast">
-                  {fmt(p.data.qty)} {p.data.unit}
-                </td>
-                <td>
+        <ol className="rq-editor">
+          {group.plans.map((p, i) => {
+            const error = actualLineError(entries[i], t);
+            const id = "rq-actual-" + p.id;
+            return (
+              <li key={p.id} className="rq-line rq-actual-line">
+                <div className="rq-line-head">
+                  <span className="min-w-0">
+                    <strong className="font-mono">{p.data.item}</strong> ·{" "}
+                    {p.data.description}
+                  </span>
+                  <span className="whitespace-nowrap tabular-nums">
+                    Forecast {fmt(p.data.qty)} {p.data.unit}
+                  </span>
+                </div>
+                <FormField
+                  label="Actual"
+                  htmlFor={id}
+                  error={error}
+                  errorId={id + "-error"}
+                >
                   <input
-                    className={field}
+                    id={id}
+                    className={fieldClass + " tabular-nums"}
                     aria-label={"Actual " + p.data.item}
-                    required
-                    type="number"
-                    min="0"
-                    step="0.001"
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? id + "-error" : undefined}
+                    inputMode="decimal"
                     value={entries[i].qty}
                     onChange={(e) => update(i, { qty: e.target.value })}
                   />
-                </td>
-                <td>
+                </FormField>
+                <FormField
+                  label={t("เหตุผล (บังคับเมื่อ 0)", "Reason (required for 0)")}
+                  htmlFor={id + "-reason"}
+                >
                   <input
-                    className={field}
+                    id={id + "-reason"}
+                    className={fieldClass}
                     aria-label={t("เหตุผล", "Reason") + " " + p.data.item}
                     maxLength={240}
-                    required={
-                      entries[i].qty.trim() !== "" &&
-                      Number(entries[i].qty) === 0
-                    }
                     value={entries[i].reason}
                     onChange={(e) => update(i, { reason: e.target.value })}
                   />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>
-            {t("วันนัดรับที่ยืนยัน", "Confirmed receipt date")}
-            <input className={field} type="date" required name="date" />
-          </label>
-          <label>
-            {t(
+                </FormField>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            label={t("วันนัดรับที่ยืนยัน", "Confirmed receipt date")}
+            htmlFor="rq-receipt"
+            hint={
+              group.requestedDate
+                ? t("ลูกค้าขอรับ", "Customer requested") +
+                  " " +
+                  dateText(group.requestedDate, t)
+                : undefined
+            }
+          >
+            <input
+              id="rq-receipt"
+              className={fieldClass}
+              type="date"
+              required
+              name="date"
+              defaultValue={group.requestedDate ?? ""}
+            />
+          </FormField>
+          <FormField
+            label={t(
               "บันทึกการยืนยัน เช่น โทรคุยกับใคร",
               "Confirmation note / contact",
             )}
+            htmlFor="rq-confirmation"
+          >
             <input
-              className={field}
+              id="rq-confirmation"
+              className={fieldClass}
               required
               name="confirmation"
               maxLength={240}
             />
-          </label>
+          </FormField>
         </div>
-        <div className="space-y-2 rounded-lg bg-muted/40 p-3">
-          {queue.productionEnabled && (
-            <label>
-              D365 · {t("ปลายทาง", "Destination")}
-              <select
-                className={field}
-                value={environment}
-                onChange={(e) => {
-                  setEnvironment(
-                    e.target.value === "production" ? "production" : "test",
-                  );
-                  setAccount("");
-                  reset();
-                }}
-              >
-                <option value="test">TEST</option>
-                <option value="production">
-                  PRODUCTION · {t("ใบขายจริง", "Real order")}
-                </option>
-              </select>
-            </label>
-          )}
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-1">
-              {t("รหัสลูกค้า D365", "D365 customer account")}
-              <input
-                className={field}
-                required
-                maxLength={60}
-                value={account}
-                onChange={(e) => {
-                  setAccount(e.target.value);
-                  reset();
-                }}
-              />
-            </label>
-            {suggested && (
-              <button
-                type="button"
-                className="ff-outline"
-                onClick={() => {
-                  setAccount(suggested);
-                  reset();
-                }}
-              >
-                {t("ใช้รหัสอ้างอิง", "Use reference")} {suggested}
-              </button>
-            )}
-            <button
-              type="button"
-              className="ff-outline"
-              disabled={!account.trim() || !queue.enabled}
-              onClick={() => void check()}
-            >
-              {environment === "production"
-                ? t("ตรวจ D365 Production", "Check D365 Production")
-                : t("ตรวจ D365 Test", "Check D365 Test")}
-            </button>
-          </div>
-          {lookup && (
-            <>
-              <p className="font-medium">
-                {lookup.account} · {lookup.name}
-              </p>
-              <label>
-                {t("ที่อยู่จัดส่ง", "Delivery address")}
-                <select
-                  required
-                  className={field}
-                  value={locationId}
-                  onChange={(e) => setLocationId(e.target.value)}
-                >
-                  <option value="">
-                    {t("เลือกสถานที่นัดส่ง", "Choose delivery address")}
-                  </option>
-                  {lookup.locations.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.address}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <details>
-                <summary>
-                  {t("รหัส D365 (อัตโนมัติ)", "D365 codes (automatic)")}
-                </summary>
-                <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                  <label>
-                    Invoice Account
-                    <input className={field} readOnly value={lookup.invoice} />
-                  </label>
-                  <label>
-                    Site
-                    <input
-                      className={field}
-                      required
-                      name="site"
-                      defaultValue={lookup.site}
-                    />
-                  </label>
-                  <label>
-                    Warehouse
-                    <input
-                      className={field}
-                      required
-                      name="warehouse"
-                      defaultValue={lookup.warehouse}
-                    />
-                  </label>
-                </div>
-              </details>
-            </>
-          )}
-        </div>
-        <button disabled={!lookup || !locationId} className="ff-primary">
+        <D365LookupSection
+          productionEnabled={queue.productionEnabled}
+          enabled={queue.enabled}
+          environment={environment}
+          setEnvironment={(value) => {
+            setEnvironment(value);
+            setAccount("");
+            reset();
+          }}
+          account={account}
+          setAccount={(value) => {
+            setAccount(value);
+            reset();
+          }}
+          suggested={suggested}
+          lookup={lookup}
+          locationId={locationId}
+          setLocationId={setLocationId}
+          check={() => void check()}
+        />
+      </fieldset>
+      {message && (
+        <p role="status" className="font-medium">
+          {message}
+        </p>
+      )}
+      <ActionBar>
+        <ActionButton
+          tone="primary"
+          type="submit"
+          disabled={busy || !lookup || !locationId}
+        >
+          <Send aria-hidden="true" />
           {t(
             "ส่งให้ Sales Manager ตรวจร่วม",
             "Send to Sales Manager for co-check",
           )}
-        </button>
-      </fieldset>
-      {message && <p role="status">{message}</p>}
+        </ActionButton>
+      </ActionBar>
     </form>
   );
 }

@@ -76,6 +76,8 @@ export const forecastSchema = z.object({
   delivery: z.string().trim().max(240),
   /** Shared by all forecasts submitted together in one Sales form. */
   batch: z.string().uuid().optional(),
+  /** Date the customer asked to receive the goods; defaults the Sales Admin receipt date. */
+  requestedDate: date.optional(),
 });
 export type Forecast = z.output<typeof forecastSchema>;
 export type Plan = {

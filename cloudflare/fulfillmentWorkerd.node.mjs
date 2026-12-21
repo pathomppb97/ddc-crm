@@ -1024,3 +1024,43 @@ test("Sales Admin can key in a forecast but another Sales Admin must confirm it"
   await request("salesAdmin", "POST", base + "/so-requests", body, 409);
   await request("salesAdmin2", "POST", base + "/so-requests", body, 201);
 });
+
+test("forecast keeps the optional customer requested date and rejects invalid dates", async (t) => {
+  const { request } = await fixture(t);
+  const path = base + "/forecasts";
+  const data = {
+    season: "2027",
+    customer: "Farm",
+    companyId: "",
+    item: "P1",
+    description: "Part",
+    unit: "pcs",
+    qty: 12,
+    invoice: "",
+    delivery: "Gate 2",
+  };
+  const id = randomUUID();
+  await request(
+    "seller",
+    "POST",
+    path,
+    { id, expectedRevision: 0, data: { ...data, requestedDate: "2099-01-15" } },
+    200,
+  );
+  await request(
+    "seller",
+    "POST",
+    path,
+    {
+      id: randomUUID(),
+      expectedRevision: 0,
+      data: { ...data, requestedDate: "2099-02-30" },
+    },
+    400,
+  );
+  const plans = (await request("seller", "GET", path, null, 200)).plans;
+  assert.equal(plans.length, 1);
+  assert.equal(plans[0].id, id);
+  assert.equal(plans[0].data.requestedDate, "2099-01-15");
+  assert.equal(plans[0].data.delivery, "Gate 2");
+});

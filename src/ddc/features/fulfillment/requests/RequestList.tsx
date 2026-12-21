@@ -1,7 +1,28 @@
 import { useState } from "react";
-import { useText } from "../presentation";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Eye,
+  Loader2,
+  Phone,
+  Plus,
+  Search,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
+import { dateText, useText } from "../presentation";
 import { isMine, type RequestGroup, type Role, type Stage } from "./groups";
 import { fmt, nextActionLabel, STAGE_TONE, STAGES, stageLabel } from "./stage";
+import { ActionButton, fieldClass } from "./ui";
+
+const STAGE_ICON: Record<Stage, LucideIcon> = {
+  awaiting: Phone,
+  cocheck: Eye,
+  opening: Loader2,
+  verify: AlertTriangle,
+  issued: CheckCircle2,
+  returned: Undo2,
+};
 
 type Props = {
   groups: RequestGroup[];
@@ -11,15 +32,18 @@ type Props = {
   create: () => void;
 };
 
+/** Stage status: icon + text, never colour alone. */
 export function StageBadge({ stage }: { stage: Stage }) {
   const t = useText();
+  const Icon = STAGE_ICON[stage];
   return (
     <span
       className={
-        "inline-block rounded-full px-2 py-0.5 text-xs font-medium " +
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium " +
         STAGE_TONE[stage]
       }
     >
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
       {stageLabel(stage, t)}
     </span>
   );
@@ -51,49 +75,62 @@ export function RequestList({
           .toLowerCase()
           .includes(q)),
   );
+  const receipt = (g: RequestGroup) => {
+    const value = g.request?.body.receiptDate || g.requestedDate;
+    return value ? dateText(value, t) : "—";
+  };
   const chip = (id: Stage | "all", label: string, count: number) => (
-    <button
+    <ActionButton
       key={id}
-      type="button"
+      tone={stage === id ? "primary" : "secondary"}
       aria-pressed={stage === id}
-      className={stage === id ? "ff-primary" : "ff-outline"}
+      className="shrink-0 whitespace-nowrap"
       onClick={() => setStage(id)}
     >
       {label} · {count}
-    </button>
+    </ActionButton>
   );
   return (
     <div className="space-y-3 text-sm">
-      <div
-        className="flex flex-wrap gap-2"
-        role="group"
-        aria-label="SO workflow"
-      >
+      <div className="rq-chips" role="group" aria-label="SO workflow">
         {chip("all", t("ทั้งหมด", "All"), scoped.length)}
         {STAGES.map((s) =>
           chip(s, stageLabel(s, t), scoped.filter((g) => g.stage === s).length),
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 whitespace-nowrap">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border bg-card px-3 whitespace-nowrap">
           <input
             type="checkbox"
+            className="size-5 accent-primary"
             checked={mine}
             onChange={(e) => setMine(e.target.checked)}
           />
           {t("งานของฉัน", "My work")}
         </label>
-        <input
-          className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2"
-          aria-label={t("ค้นหาคำขอ", "Search requests")}
-          placeholder={t("ลูกค้า สินค้า หรือเลข SO", "Customer, item or SO")}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
+        <div className="relative min-w-48 flex-1">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground"
+          />
+          <input
+            type="search"
+            className={fieldClass + " pl-9"}
+            aria-label={t("ค้นหาคำขอ", "Search requests")}
+            placeholder={t("ลูกค้า สินค้า หรือเลข SO", "Customer, item or SO")}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </div>
         {canCreate && (
-          <button type="button" className="ff-primary" onClick={create}>
-            + {t("คำขอเปิด SO", "New SO request")}
-          </button>
+          <ActionButton
+            tone="primary"
+            className="w-full sm:w-auto"
+            onClick={create}
+          >
+            <Plus aria-hidden="true" />
+            {t("คำขอเปิด SO", "New SO request")}
+          </ActionButton>
         )}
       </div>
       <ul className="rq-list" aria-label={t("คำขอเปิด SO", "SO requests")}>
@@ -113,7 +150,7 @@ export function RequestList({
             <li key={g.key} className="rq-row" data-testid="request-row">
               <button
                 type="button"
-                className="rq-customer text-left font-semibold text-primary underline-offset-2 hover:underline"
+                className="rq-customer flex min-h-11 items-center text-left font-semibold text-primary underline-offset-2 hover:underline"
                 onClick={() => select(g.key)}
               >
                 {g.customer}
@@ -129,22 +166,25 @@ export function RequestList({
                 <span className="rq-k">Actual </span>
                 {g.actualTotal === null ? "—" : fmt(g.actualTotal)}
               </span>
-              <span>{g.request?.body.receiptDate || "—"}</span>
+              <span>
+                <span className="rq-k">{t("วันรับ", "Receipt")} </span>
+                {receipt(g)}
+              </span>
               <span>{g.requester || "—"}</span>
               <span>
                 <StageBadge stage={g.stage} />
               </span>
-              <span>
+              <span className="rq-next">
                 {action ? (
-                  <button
-                    type="button"
-                    className="ff-outline"
+                  <ActionButton
+                    tone="primary"
+                    className="w-full sm:w-auto"
                     onClick={() => select(g.key)}
                   >
                     {action}
-                  </button>
+                  </ActionButton>
                 ) : (
-                  "—"
+                  <span aria-hidden="true">—</span>
                 )}
               </span>
             </li>

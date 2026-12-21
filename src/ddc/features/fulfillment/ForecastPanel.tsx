@@ -8,6 +8,7 @@ import { NewRequestForm } from "./requests/NewRequestForm";
 import { RequestDetail } from "./requests/RequestDetail";
 import { RequestList } from "./requests/RequestList";
 import type { Queue } from "./requests/types";
+import { ActionButton } from "./requests/ui";
 import "./requests/requests.css";
 
 export type { Queue } from "./requests/types";
@@ -66,12 +67,12 @@ export function ForecastPanel({
   }
   if (forecasts.isError)
     return (
-      <p role="alert">
-        {t("โหลดคำขอไม่ได้", "Requests unavailable")} ·{" "}
-        <button onClick={() => void forecasts.refetch()}>
+      <div role="alert" className="my-4 flex flex-wrap items-center gap-3">
+        {t("โหลดคำขอไม่ได้", "Requests unavailable")}
+        <ActionButton onClick={() => void forecasts.refetch()}>
           {t("ลองใหม่", "Retry")}
-        </button>
-      </p>
+        </ActionButton>
+      </div>
     );
   if (!forecasts.data) return <p>{t("กำลังโหลด…", "Loading…")}</p>;
   const queue = requests.isError ? undefined : requests.data;

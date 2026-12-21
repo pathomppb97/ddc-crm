@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Plan } from "../../../domain/fulfillment";
-import { validateActual, confirmationLines } from "./actual";
+import { actualLineError, validateActual, confirmationLines } from "./actual";
 import { buildGroups, isMine, stageOf } from "./groups";
 import type { RequestRow } from "./types";
 
@@ -70,6 +70,17 @@ describe("buildGroups", () => {
     ]);
     expect(groups[0].forecastTotal).toBe(15);
     expect(groups[0].actualTotal).toBeNull();
+  });
+
+  it("exposes the Sales requested date shared by the batch", () => {
+    const dated = plan("b", 5, "b1");
+    dated.data.requestedDate = "2027-01-15";
+    const [batch, lone] = buildGroups(
+      [plan("a", 10, "b1"), dated, plan("c", 7)],
+      [],
+    );
+    expect(batch.requestedDate).toBe("2027-01-15");
+    expect(lone.requestedDate).toBeUndefined();
   });
 
   it("groups by the newest request's lines and counts Actual 0 in totals", () => {
@@ -158,6 +169,17 @@ describe("Actual entries", () => {
         t,
       ),
     ).toBe("");
+  });
+
+  it("flags a single line inline only once it has a value", () => {
+    expect(actualLineError({ qty: "", reason: "" }, t)).toBe("");
+    expect(actualLineError({ qty: "0", reason: "" }, t)).toBe(
+      "Actual 0 needs a reason",
+    );
+    expect(actualLineError({ qty: "0", reason: "No stock" }, t)).toBe("");
+    expect(actualLineError({ qty: "-1", reason: "" }, t)).toBe(
+      "Actual must be 0 or more",
+    );
   });
 
   it("builds a primary line plus extra lines with reasons", () => {

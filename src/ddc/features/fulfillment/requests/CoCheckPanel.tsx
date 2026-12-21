@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { CheckCircle2, RefreshCw, Undo2 } from "lucide-react";
 import { fulfillmentRequest } from "../client";
 import { useText } from "../presentation";
 import type { RequestGroup } from "./groups";
 import type { Queue, RequestRow } from "./types";
+import { ActionBar, ActionButton, FormField, textareaClass } from "./ui";
 
 type Props = {
   group: RequestGroup;
@@ -68,60 +70,75 @@ export function CoCheckPanel({ group, request: r, queue, reload }: Props) {
     }
   }
   return (
-    <section className="space-y-2 rounded-lg border p-3">
-      <h3 className="font-semibold">
+    <section className="space-y-3 rounded-lg border bg-card p-3 sm:p-4">
+      <h3 className="text-base font-semibold">
         Sales Manager · {t("ตรวจร่วม", "Co-check")}
       </h3>
       {r.status === "pending" ? (
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-0 flex-1">
-            {t("เหตุผลเมื่อส่งกลับ", "Reason for return")}
-            <input
-              className="block w-full rounded-md border bg-background p-2"
+        <>
+          <FormField
+            label={t("เหตุผลเมื่อส่งกลับ", "Reason for return")}
+            htmlFor="rq-return-reason"
+            hint={t(
+              "บังคับเมื่อกดส่งกลับ · คำขอจะกลับไปที่ Sales Admin",
+              "Required to return · goes back to Sales Admin",
+            )}
+          >
+            <textarea
+              id="rq-return-reason"
+              className={textareaClass}
               maxLength={500}
+              rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
-          </label>
-          <button
-            type="button"
-            className="ff-outline"
-            disabled={busy}
-            onClick={() => void send("reject")}
-          >
-            {t("ส่งกลับ", "Return")}
-          </button>
-          <button
-            type="button"
-            className="ff-primary"
-            disabled={busy || !ready}
-            onClick={() => void send("approve")}
-          >
-            {production
-              ? t(
-                  "อนุมัติและเปิด SO จริง · PRODUCTION",
-                  "Approve real PRODUCTION SO",
-                )
-              : t(
-                  "อนุมัติและเปิด SO ใน D365 TEST",
-                  "Approve and open SO in D365 TEST",
-                )}
-          </button>
-        </div>
+          </FormField>
+          <ActionBar>
+            <ActionButton
+              tone="primary"
+              disabled={busy || !ready}
+              onClick={() => void send("approve")}
+            >
+              <CheckCircle2 aria-hidden="true" />
+              {production
+                ? t(
+                    "อนุมัติและเปิด SO จริง · PRODUCTION",
+                    "Approve real PRODUCTION SO",
+                  )
+                : t(
+                    "อนุมัติและเปิด SO ใน D365 TEST",
+                    "Approve and open SO in D365 TEST",
+                  )}
+            </ActionButton>
+            <ActionButton
+              tone="destructive"
+              disabled={busy}
+              onClick={() => void send("reject")}
+            >
+              <Undo2 aria-hidden="true" />
+              {t("ส่งกลับ", "Return")}
+            </ActionButton>
+          </ActionBar>
+        </>
       ) : (
-        <button
-          type="button"
-          className="ff-outline"
-          disabled={busy || !ready}
-          onClick={() => void send("verify")}
-        >
-          {t("ตรวจ ERP อีกครั้ง (อ่านเท่านั้น)", "Recheck ERP (read only)")}
-        </button>
+        <ActionBar>
+          <ActionButton
+            disabled={busy || !ready}
+            onClick={() => void send("verify")}
+          >
+            <RefreshCw aria-hidden="true" />
+            {t("ตรวจ ERP อีกครั้ง (อ่านเท่านั้น)", "Recheck ERP (read only)")}
+          </ActionButton>
+        </ActionBar>
       )}
       {!queue.enabled && (
         <p>{t("ยังไม่ได้ตั้งค่า D365 Test", "D365 Test not configured")}</p>
       )}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p role="status" className="font-medium">
+          {message}
+        </p>
+      )}
     </section>
   );
 }

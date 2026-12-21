@@ -1,9 +1,25 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGetList } from "ra-core";
+import { Send, X } from "lucide-react";
+import { bangkokToday } from "../../../domain/fulfillment";
 import { fulfillmentRequest } from "../client";
-import { useText } from "../presentation";
-
-type Line = { item: string; description: string; unit: string; qty: string };
+import { dateText, useText } from "../presentation";
+import { LineItemsEditor } from "./LineItemsEditor";
+import {
+  applyProduct,
+  hasLineErrors,
+  newLine,
+  requestedDateError,
+  type LineDraft,
+} from "./lineDraft";
+import { findProduct, productOptions } from "./products";
+import {
+  ActionBar,
+  ActionButton,
+  FormField,
+  fieldClass,
+  textareaClass,
+} from "./ui";
 
 type Props = {
   company: string | null;
@@ -11,9 +27,6 @@ type Props = {
   done: () => Promise<unknown>;
   cancel: () => void;
 };
-
-const field = "block w-full min-w-0 rounded-md border bg-background p-2";
-const blank: Line = { item: "", description: "", unit: "", qty: "" };
 
 /** Sales / Sales Engineer: one customer, several lines; one forecast per line sharing a batch. */
 export function NewRequestForm({ company, item, done, cancel }: Props) {
@@ -26,23 +39,49 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
     pagination: { page: 1, perPage: 10000 },
     sort: { field: "part_number", order: "ASC" },
   });
+  const options = useMemo(() => productOptions(products.data), [products.data]);
   const [companyId, setCompanyId] = useState(company ?? "");
   const [customerName, setCustomerName] = useState("");
   const [season, setSeason] = useState("");
-  const [delivery, setDelivery] = useState("");
-  const [lines, setLines] = useState<Line[]>([{ ...blank, item: item ?? "" }]);
+  const [requestedDate, setRequestedDate] = useState("");
+  const [note, setNote] = useState("");
+  const [lines, setLines] = useState<LineDraft[]>(() => [newLine(item ?? "")]);
+  const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const crmName = String(
     customers.data?.find((c) => String(c.id) === companyId)?.name ?? "",
   );
-  const product = (code: string) =>
-    products.data?.find((r) => r.part_number === code);
-  function update(i: number, patch: Partial<Line>) {
-    setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
-  }
+  // A deep-linked customer stays fixed only once it resolves to a CRM record.
+  const lockedCustomer = !!company && !!crmName;
+  // Deep-linked item (catalog / Customer 360): fill description and unit once the catalog loads.
+  useEffect(() => {
+    const match = item ? findProduct(options, item) : undefined;
+    if (!match) return;
+    setLines((current) =>
+      current.map((l, i) =>
+        i === 0 && l.item === item && !l.description
+          ? applyProduct(l, match)
+          : l,
+      ),
+    );
+  }, [options, item]);
+  const dateError = requestedDateError(requestedDate, t);
+  const customerError =
+    !crmName && !customerName.trim()
+      ? t("เลือกลูกค้าหรือกรอกชื่อลูกค้า", "Choose or name the customer")
+      : "";
+  const seasonError = !season.trim() ? t("กรอกซีซัน", "Enter the season") : "";
+  const show = (message: string) => (submitted ? message : "");
   const batchRef = useRef<string | undefined>(undefined);
   async function submit() {
+    setSubmitted(true);
+    if (customerError || seasonError || dateError || hasLineErrors(lines, t)) {
+      setError(
+        t("ตรวจสอบช่องที่มีข้อความสีแดง", "Check the fields marked in red"),
+      );
+      return;
+    }
     setBusy(true);
     setError("");
     // Keep one batch across retries so lines saved earlier stay in the same request group.
@@ -50,7 +89,6 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
     let saved = 0;
     try {
       for (const l of lines) {
-        const match = product(l.item);
         await fulfillmentRequest("/forecasts", {
           method: "POST",
           body: {
@@ -58,15 +96,16 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
             expectedRevision: 0,
             data: {
               batch,
-              season,
+              season: season.trim(),
               companyId,
-              customer: crmName || customerName,
+              customer: crmName || customerName.trim(),
               item: l.item.trim(),
-              description: l.description || String(match?.name ?? ""),
-              unit: l.unit,
+              description: l.description.trim(),
+              unit: l.unit.trim(),
               qty: Number(l.qty),
               invoice: "",
-              delivery,
+              delivery: note.trim(),
+              requestedDate: requestedDate || undefined,
             },
           },
         });
@@ -78,12 +117,7 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
       setError(
         String(err) +
           (saved
-            ? " · " +
-              t("บันทึกแล้ว", "Saved") +
-              " " +
-              saved +
-              "/" +
-              lines.length
+            ? ` · ${t("บันทึกแล้ว", "Saved")} ${saved}/${lines.length}`
             : ""),
       );
       if (saved) setLines(lines.slice(saved));
@@ -93,7 +127,8 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
   }
   return (
     <form
-      className="rq-detail space-y-3 rounded-lg bg-muted/40 p-4 text-sm"
+      noValidate
+      className="rq-detail rq-form space-y-5 rounded-lg border bg-card p-3 text-sm sm:p-5"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -102,14 +137,13 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
       <h2 className="text-lg font-semibold">
         {t("คำขอเปิด SO ใหม่ (Forecast)", "New SO request (Forecast)")}
       </h2>
-      <fieldset disabled={busy} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>
-            {t("ลูกค้า", "Customer")}
+      <fieldset disabled={busy} className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label={t("ลูกค้า", "Customer")} htmlFor="rq-customer">
             <select
-              className={field}
-              required
-              disabled={!!company}
+              id="rq-customer"
+              className={fieldClass}
+              disabled={lockedCustomer}
               value={companyId}
               onChange={(e) => setCompanyId(e.target.value)}
             >
@@ -122,157 +156,98 @@ export function NewRequestForm({ company, item, done, cancel }: Props) {
                 </option>
               ))}
             </select>
-          </label>
+          </FormField>
           {!crmName && (
-            <label>
-              {t("ชื่อลูกค้า", "Customer name")}
+            <FormField
+              label={t("ชื่อลูกค้า", "Customer name")}
+              htmlFor="rq-customer-name"
+              error={show(customerError)}
+            >
               <input
-                className={field}
-                required
+                id="rq-customer-name"
+                className={fieldClass}
                 maxLength={160}
+                aria-invalid={show(customerError) ? true : undefined}
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
               />
-            </label>
+            </FormField>
           )}
-          <label>
-            {t("ซีซัน", "Season")}
+          <FormField
+            label={t("ซีซัน", "Season")}
+            htmlFor="rq-season"
+            error={show(seasonError)}
+          >
             <input
-              className={field}
-              required
+              id="rq-season"
+              className={fieldClass}
               maxLength={160}
+              aria-invalid={show(seasonError) ? true : undefined}
               value={season}
               onChange={(e) => setSeason(e.target.value)}
             />
-          </label>
-          <label>
-            {t(
-              "วันรับที่ขอ / ที่อยู่ / หมายเหตุ",
-              "Requested receipt date / address / note",
-            )}
+          </FormField>
+          <FormField
+            label={t("วันที่ลูกค้าต้องการรับ", "Customer requested date")}
+            htmlFor="rq-requested-date"
+            error={dateError}
+            hint={
+              requestedDate
+                ? dateText(requestedDate, t)
+                : t("ไม่บังคับ", "Optional")
+            }
+          >
             <input
-              className={field}
-              maxLength={240}
-              value={delivery}
-              onChange={(e) => setDelivery(e.target.value)}
+              id="rq-requested-date"
+              type="date"
+              className={fieldClass}
+              min={bangkokToday()}
+              aria-invalid={dateError ? true : undefined}
+              value={requestedDate}
+              onChange={(e) => setRequestedDate(e.target.value)}
             />
-          </label>
+          </FormField>
+          <FormField
+            className="sm:col-span-2"
+            label={t(
+              "หมายเหตุ / ที่อยู่จัดส่งที่ขอ",
+              "Note / requested delivery address",
+            )}
+            htmlFor="rq-note"
+          >
+            <textarea
+              id="rq-note"
+              className={textareaClass}
+              maxLength={240}
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </FormField>
         </div>
-        <table className="rq-lines">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>{t("รหัสสินค้า D365", "D365 item")}</th>
-              <th>{t("รายการ", "Description")}</th>
-              <th>{t("หน่วย", "Unit")}</th>
-              <th>Forecast</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l, i) => (
-              <tr key={i}>
-                <td>{i + 1}</td>
-                <td className="rq-item">
-                  <input
-                    className={field}
-                    aria-label={t("รหัสสินค้า", "Item") + " " + (i + 1)}
-                    list="rq-products"
-                    maxLength={160}
-                    value={l.item}
-                    onChange={(e) => {
-                      const match = product(e.target.value);
-                      update(
-                        i,
-                        match
-                          ? {
-                              item: e.target.value,
-                              description: String(match.name ?? ""),
-                            }
-                          : { item: e.target.value },
-                      );
-                    }}
-                  />
-                </td>
-                <td className="rq-item">
-                  <input
-                    className={field}
-                    aria-label={t("รายการ", "Description") + " " + (i + 1)}
-                    required
-                    maxLength={160}
-                    placeholder={String(product(l.item)?.name ?? "")}
-                    value={l.description}
-                    onChange={(e) => update(i, { description: e.target.value })}
-                  />
-                </td>
-                <td>
-                  <input
-                    className={field}
-                    aria-label={t("หน่วย", "Unit") + " " + (i + 1)}
-                    required
-                    maxLength={160}
-                    value={l.unit}
-                    onChange={(e) => update(i, { unit: e.target.value })}
-                  />
-                </td>
-                <td>
-                  <input
-                    className={field}
-                    aria-label={"Forecast " + (i + 1)}
-                    required
-                    type="number"
-                    min="0.001"
-                    step="0.001"
-                    value={l.qty}
-                    onChange={(e) => update(i, { qty: e.target.value })}
-                  />
-                </td>
-                <td>
-                  {lines.length > 1 && (
-                    <button
-                      type="button"
-                      className="ff-outline"
-                      onClick={() => setLines(lines.filter((_, j) => j !== i))}
-                    >
-                      {t("ลบ", "Remove")}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <button
-          type="button"
-          className="ff-outline"
-          onClick={() => setLines([...lines, { ...blank }])}
-        >
-          + {t("เพิ่มรายการ", "Add line")}
-        </button>
+        <LineItemsEditor
+          lines={lines}
+          onChange={setLines}
+          products={options}
+          loadingProducts={products.isPending}
+          showAll={submitted}
+        />
       </fieldset>
-      <datalist id="rq-products">
-        {products.data
-          ?.filter((a) => a.part_number)
-          .map((a) => (
-            <option key={a.id} value={String(a.part_number)}>
-              {String(a.name)}
-            </option>
-          ))}
-      </datalist>
-      {error && <p role="alert">{error}</p>}
-      <div className="flex gap-2">
-        <button disabled={busy} className="ff-primary">
+      {error && (
+        <p role="alert" className="font-medium text-destructive">
+          {error}
+        </p>
+      )}
+      <ActionBar>
+        <ActionButton tone="primary" type="submit" disabled={busy}>
+          <Send aria-hidden="true" />
           {t("ส่งให้ Sales Admin", "Send to Sales Admin")}
-        </button>
-        <button
-          disabled={busy}
-          type="button"
-          className="ff-outline"
-          onClick={cancel}
-        >
+        </ActionButton>
+        <ActionButton tone="secondary" disabled={busy} onClick={cancel}>
+          <X aria-hidden="true" />
           {t("ยกเลิก", "Cancel")}
-        </button>
-      </div>
+        </ActionButton>
+      </ActionBar>
     </form>
   );
 }
