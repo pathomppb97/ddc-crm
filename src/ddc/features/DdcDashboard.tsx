@@ -62,7 +62,8 @@ import {
   useDashboardEvidence,
 } from "../providers/useDashboardEvidence";
 import { useDashboardHistory } from "../providers/useDashboardHistory";
-import { ForecastActualPanel } from "./forecastActual/ForecastActualPanel";
+import { ManagerHome } from "./managerHome/ManagerHome";
+import "./managerHome/managerHome.css";
 import { DashboardSourceTag } from "./DashboardSourceTag";
 import { dateText } from "./fulfillment/presentation";
 
@@ -760,7 +761,21 @@ export const DdcDashboard = () => {
       </header>
 
       {remoteWorkspaceEnabled && identity && canReadOrders && (
-        <ForecastActualPanel />
+        <ManagerHome
+          actor={identity.id}
+          name={identity.fullName}
+          from={filters.from!}
+          to={filters.to!}
+          day={today()}
+          onRange={(from, to) => {
+            const next = new URLSearchParams(params);
+            next.set("from", from);
+            next.set("to", to);
+            setSelectedMeasure(null);
+            setSelectedDemand(null);
+            setParams(next, { replace: true });
+          }}
+        />
       )}
       {remoteWorkspaceEnabled &&
         identity &&

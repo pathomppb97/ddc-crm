@@ -22,8 +22,10 @@ import {
   useText,
   type Translate,
 } from "../fulfillment/presentation";
+import { BarsLegend, ForecastActualBars } from "./ForecastActualBars";
 import { ForecastActualList, StatusCount } from "./ForecastActualList";
 import { ForecastActualZero } from "./ForecastActualZero";
+import "./forecastActual.css";
 import {
   groupText,
   hitRateText,
@@ -38,6 +40,9 @@ type Props = {
   companyId?: string;
   /** Smaller heading, top rows only; for embedding beside other content. */
   compact?: boolean;
+  /** Optional receipt-date window (YYYY-MM-DD) from the dashboard period. */
+  from?: string | null;
+  to?: string | null;
 };
 
 function Tile({
@@ -52,13 +57,13 @@ function Tile({
   hint?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-lg border bg-card p-3">
-      <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+    <div className="fa-tile">
+      <span className="fa-tile-label">
         <Icon className="size-4" aria-hidden="true" />
         {label}
       </span>
-      <span className="text-xl font-semibold tabular-nums">{value}</span>
-      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      <span className="fa-tile-value">{value}</span>
+      {hint && <span className="fa-tile-hint">{hint}</span>}
     </div>
   );
 }
@@ -133,12 +138,17 @@ function Kpis({ report, t }: { report: FaReport; t: Translate }) {
   );
 }
 
-export function ForecastActualPanel({ companyId, compact = false }: Props) {
+export function ForecastActualPanel({
+  companyId,
+  compact = false,
+  from,
+  to,
+}: Props) {
   const t = useText();
   const [group, setGroup] = useState<FaGroup>("item");
   const [expanded, setExpanded] = useState(false);
   const titleId = useId();
-  const query = useForecastActual({ group, companyId });
+  const query = useForecastActual({ group, companyId, from, to });
   const report = query.data;
   const Heading = compact ? "h3" : "h2";
   const rows = report?.groups ?? [];
@@ -148,10 +158,7 @@ export function ForecastActualPanel({ companyId, compact = false }: Props) {
     : FA_GROUPS;
 
   return (
-    <section
-      aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-xl border bg-background p-3 sm:p-4"
-    >
+    <section aria-labelledby={titleId} className="fa-panel">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <Heading
@@ -189,23 +196,23 @@ export function ForecastActualPanel({ companyId, compact = false }: Props) {
       <div
         role="group"
         aria-label={t("จัดกลุ่มตาม", "Group by")}
-        className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+        className="fa-chips"
       >
         {groups.map((g) => (
-          <Button
+          <button
             key={g}
             type="button"
-            variant={group === g ? "default" : "outline"}
             aria-pressed={group === g}
-            className="min-h-11"
+            className="fa-chip"
             onClick={() => {
               setGroup(g);
               setExpanded(false);
             }}
           >
             {groupText(g, t)}
-          </Button>
+          </button>
         ))}
+        {report && rows.length > 0 && <BarsLegend t={t} />}
       </div>
 
       {query.isPending && (
@@ -240,7 +247,13 @@ export function ForecastActualPanel({ companyId, compact = false }: Props) {
             </p>
           ) : (
             <>
-              <ForecastActualList rows={shown} group={group} t={t} />
+              <ForecastActualBars rows={shown} group={group} t={t} />
+              <details className="fa-details">
+                <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">
+                  {t("ดูตารางรายละเอียด", "Show detail table")}
+                </summary>
+                <ForecastActualList rows={shown} group={group} t={t} />
+              </details>
               {compact && rows.length > COMPACT_ROWS && (
                 <Button
                   type="button"
