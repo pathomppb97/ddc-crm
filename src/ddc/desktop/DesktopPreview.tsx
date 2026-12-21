@@ -1,3 +1,4 @@
+import { adminView } from "../providers/viewAs";
 import {
   lazy,
   Suspense,
@@ -282,6 +283,11 @@ function PreviewWindow({ path, close }: Props) {
             </button>
           )}
           <DialogTitle>{title}</DialogTitle>
+          {adminView && (
+            <small className="rounded-lg bg-amber-100 px-2 py-1 text-amber-950">
+              {t("โหมดดูอย่างเดียว", "Read-only preview")}
+            </small>
+          )}
           {!editing && !dirty && (
             <Link data-no-preview to={current.url} onClick={close}>
               <Expand />

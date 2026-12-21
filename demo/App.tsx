@@ -1,3 +1,4 @@
+import { adminView, switchView } from "@/ddc/providers/viewAs";
 import { memoryStore } from "ra-core";
 import { CRM } from "@/components/atomic-crm/root/CRM";
 import { createAuthProvider } from "@/components/atomic-crm/providers/fakerest/authProvider";
@@ -86,6 +87,15 @@ const App = () =>
         >
           ลองโหลดอีกครั้ง
         </button>
+        {adminView && (
+          <button
+            type="button"
+            className="ml-3 underline"
+            onClick={() => switchView(null)}
+          >
+            กลับเป็น Super Admin
+          </button>
+        )}
       </section>
     </main>
   ) : (

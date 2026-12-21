@@ -1,3 +1,4 @@
+import { crmFetch } from "@/ddc/providers/viewAs";
 import { useQuery } from "@tanstack/react-query";
 import { useGetIdentity } from "ra-core";
 import type { DashboardLineOrder } from "../domain/dashboardEvidenceTypes";
@@ -48,7 +49,7 @@ export function useDashboardHistory(enabled = true) {
     retry: false,
     gcTime: 0,
     queryFn: async ({ signal }): Promise<DashboardHistoryPayload | null> => {
-      const response = await fetch("/api/crm/dashboard-history", {
+      const response = await crmFetch("/api/crm/dashboard-history", {
         signal,
         cache: "no-store",
       });

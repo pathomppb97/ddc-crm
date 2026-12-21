@@ -1,5 +1,9 @@
 # DDC Agriculture CRM — Enterprise Changelog
 
+## 2026-12-21 — Super Admin view switcher
+
+Desktop Super Admins can preview an active employee or a role, compare the current route, then return without changing the authenticated session. The Worker permits reads only in the preview namespace. See [desktop preview behavior](ddc/brand-spec.md#super-admin-view-as).
+
 ## 2026-12-21 — Sales history
 
 Customer 360 reads all years for assigned Sales customers. Scoped recent register and dashboard history. Protected CRM assignments and D365 mappings.

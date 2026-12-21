@@ -1,3 +1,4 @@
+import { crmFetch } from "@/ddc/providers/viewAs";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -254,7 +255,9 @@ function Quality({
     queryKey: ["ownership-events", identity?.id, version],
     enabled: manage && transfer,
     queryFn: async () => {
-      const res = await fetch("/api/crm/owner-history", { cache: "no-store" });
+      const res = await crmFetch("/api/crm/owner-history", {
+        cache: "no-store",
+      });
       if (!res.ok) throw Error("History unavailable");
       return (await res.json()).results as {
         actor_id: string;
@@ -273,7 +276,7 @@ function Quality({
   };
   const download = async () => {
     try {
-      const res = await fetch("/api/crm/quality-export", {
+      const res = await crmFetch("/api/crm/quality-export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

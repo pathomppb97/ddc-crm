@@ -56,6 +56,8 @@ import { Loading } from "@/components/admin/loading";
 import { LocalesMenuButton } from "@/components/admin/locales-menu-button";
 import { Notification } from "@/components/admin/notification";
 import { useTheme } from "@/components/admin/use-theme";
+import { ViewAs } from "./ViewAs";
+import { adminView } from "../providers/viewAs";
 import { UserMenu } from "@/components/admin/user-menu";
 import { Button } from "@/components/ui/button";
 import {
@@ -805,6 +807,7 @@ const Header = ({ nav }: { nav: Navigation }) => {
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <DdcSearch items={nav.destinations} canReadOrders={nav.orders} />
       </div>
+      {remoteWorkspaceEnabled && <ViewAs roleKey={nav.roleKey} />}
       {remoteWorkspaceEnabled && <WorkspaceSync />}
       <div className="ddc-header-actions flex items-center gap-1">
         <DemoEnvironmentBadge />
@@ -824,7 +827,7 @@ const Header = ({ nav }: { nav: Navigation }) => {
         <div className="ddc-order-locale">
           <LocalesMenuButton />
         </div>
-        <UserMenu>
+        <UserMenu showLogout={!adminView}>
           <UserMenuLink
             to={lanAccountsEnabled ? "/lan-account" : "/profile"}
             icon={UserRound}

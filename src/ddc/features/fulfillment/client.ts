@@ -1,3 +1,4 @@
+import { crmFetch, readCrmJson } from "@/ddc/providers/viewAs";
 import type { FulfillmentOrder } from "@/ddc/domain/fulfillment";
 
 export interface FulfillmentRecord {
@@ -70,7 +71,7 @@ export async function fulfillmentRequest<T>(
     signal?: AbortSignal;
   } = {},
 ): Promise<T> {
-  const response = await fetch(`/api/crm/fulfillment${path}`, {
+  const response = await crmFetch(`/api/crm/fulfillment${path}`, {
     method: options.method ?? "GET",
     credentials: "same-origin",
     cache: "no-store",
@@ -81,7 +82,7 @@ export async function fulfillmentRequest<T>(
     },
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
-  const result = await response.json().catch(() => null);
+  const result = await readCrmJson(response).catch(() => null);
   if (!response.ok || !result) {
     throw new RegisterError(
       response.status,

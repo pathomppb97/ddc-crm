@@ -1,3 +1,5 @@
+import { roleLabels } from "../domain/roleLabels";
+import { crmFetch } from "@/ddc/providers/viewAs";
 import {
   useCallback,
   useEffect,
@@ -62,24 +64,6 @@ interface UserProfile {
 }
 
 const roles = DEFAULT_ROLE_KEYS.filter((role) => role !== "super_admin");
-const roleLabels: Record<string, [string, string]> = {
-  super_admin: ["ผู้ดูแลระบบสูงสุด", "Super Admin"],
-  system_admin: ["ผู้ดูแลระบบ", "System Administrator"],
-  data_admin: ["ผู้ดูแลข้อมูล", "Data Admin"],
-  release_manager: ["ผู้จัดการการปล่อยระบบ", "Release Manager"],
-  executive_viewer: ["ผู้บริหารดูรายงาน", "Executive Viewer"],
-  management: ["ผู้บริหาร", "Management"],
-  sales_manager: ["ผู้จัดการฝ่ายขาย", "Sales Manager"],
-  sales_admin: ["แอดมินฝ่ายขาย", "Sales Admin"],
-  sales_engineer: ["วิศวกรฝ่ายขาย", "Sales Engineer"],
-  sales_rep: ["พนักงานขาย", "Sales Representative"],
-  marketing: ["การตลาด", "Marketing"],
-  engineering: ["วิศวกรรม", "Engineering"],
-  finance: ["การเงิน", "Finance"],
-  quality: ["คุณภาพ", "Quality"],
-  read_only: ["อ่านอย่างเดียว", "Read-Only"],
-};
-
 type Change = { account: LanAccount } & (
   | { operation: "reset" | "disable" | "enable" }
   | { operation: "role"; roleKey: string }
@@ -181,7 +165,7 @@ function AccountSettings() {
     setExporting(true);
     setResult(undefined);
     try {
-      const response = await fetch("/api/crm/export", {
+      const response = await crmFetch("/api/crm/export", {
         credentials: "same-origin",
       });
       if (!response.ok) {
@@ -218,7 +202,7 @@ function AccountSettings() {
       for (const file of snapshot.mediaManifest) {
         if (!/^media\/d1-[a-z-]+\/[a-f0-9-]+\.[a-z]+$/.test(file.media_key))
           throw new Error("Invalid media reference");
-        const download = await fetch("/api/media/" + file.media_key, {
+        const download = await crmFetch("/api/media/" + file.media_key, {
           credentials: "same-origin",
           cache: "no-store",
         });
@@ -280,7 +264,7 @@ function AccountSettings() {
     setLoadingLogs(true);
     setResult(undefined);
     try {
-      const response = await fetch("/api/crm/audit-logs?limit=50", {
+      const response = await crmFetch("/api/crm/audit-logs?limit=50", {
         credentials: "same-origin",
       });
       const body = (await response.json().catch(() => ({}))) as {

@@ -76,13 +76,16 @@ const encoder = new TextEncoder();
 const DUMMY_SALT = "00112233445566778899aabbccddeeff";
 const DUMMY_HASH = "00".repeat(32);
 
-interface AccountRow {
+interface AccountIdentity {
   id: number;
   username: string;
   role_key: string;
+  disabled: number;
+}
+
+interface AccountRow extends AccountIdentity {
   salt: string;
   hash: string;
-  disabled: number;
 }
 
 function toHex(bytes: ArrayBuffer | Uint8Array): string {
@@ -200,13 +203,42 @@ async function findAuthenticatedAccount(
   return row ?? null;
 }
 
+// Never accept a caller-supplied role for an employee. Recheck both accounts
+// on every read so that a disabled account cannot remain in preview.
+async function previewAccount(
+  db: D1Database,
+  target: string,
+): Promise<AccountIdentity | null> {
+  if (target.startsWith("role:")) {
+    const role = target.slice(5);
+    if (!EMPLOYEE_ROLES.has(role)) return null;
+    // Neither the raw ID nor its CRM offset represents an employee or an empty owner.
+    return {
+      id: -2_000_000,
+      username: "Preview · " + role,
+      role_key: role,
+      disabled: 0,
+    };
+  }
+  if (!/^user:[1-9]\d*$/.test(target)) return null;
+  const publicId = Number(target.slice(5));
+  if (!Number.isSafeInteger(publicId) || publicId <= 1_000_000) return null;
+  const row = await db
+    .prepare(
+      "SELECT id, username, role_key, disabled FROM crm_accounts WHERE id=? AND disabled=0",
+    )
+    .bind(publicId - 1_000_000)
+    .first<AccountIdentity>();
+  return row && EMPLOYEE_ROLES.has(row.role_key) ? row : null;
+}
+
 async function handleAccountApi(
   request: Request,
   env: Env,
   ctx: ExecutionContext,
   url: URL,
   action: string,
-  account: AccountRow | null,
+  account: AccountIdentity | AccountRow | null,
   tokenHash: string | null,
   cookieName: string,
 ): Promise<Response> {
@@ -358,7 +390,7 @@ async function handleAccountApi(
     return jsonResponse(200, publicAccount(account));
   }
 
-  if (action === "password" && request.method === "POST") {
+  if (action === "password" && request.method === "POST" && "salt" in account) {
     const body = await readJsonObject(request, 8192);
     if (body instanceof Response) return body;
 
@@ -713,7 +745,7 @@ async function upsertSalesProfile(
 
 function prepareAuditLog(
   env: WorkerEnv,
-  account: AccountRow,
+  account: AccountIdentity,
   action: string,
   target: string | null,
   revision: number | null,
@@ -735,7 +767,7 @@ function prepareAuditLog(
 
 async function writeAuditLog(
   env: WorkerEnv,
-  account: AccountRow,
+  account: AccountIdentity,
   action: string,
   target: string | null,
   revision: number | null,
@@ -776,7 +808,7 @@ async function handleMediaApi(
   request: Request,
   env: WorkerEnv,
   url: URL,
-  account: AccountRow | null,
+  account: AccountIdentity | null,
 ): Promise<Response> {
   if (!account) {
     return jsonResponse(401, {
@@ -883,7 +915,9 @@ async function handleMediaApi(
       headers: {
         "Content-Type":
           object.httpMetadata?.contentType || "application/octet-stream",
-        "Cache-Control": "private, max-age=3600",
+        "Cache-Control": request.url.includes("/api/view-as/")
+          ? "private, no-store"
+          : "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -909,7 +943,7 @@ async function handleWorkspaceApi(
   request: Request,
   env: WorkerEnv,
   url: URL,
-  account: AccountRow | null,
+  account: AccountIdentity | null,
 ): Promise<Response> {
   if (!account) {
     return jsonResponse(401, {
@@ -1590,7 +1624,7 @@ async function handleErpApi(
   request: Request,
   url: URL,
   env: WorkerEnv,
-  account: AccountRow | null,
+  account: AccountIdentity | null,
   sessionHash: string | null,
   ctx: ExecutionContext,
 ): Promise<Response> {
@@ -1886,7 +1920,7 @@ async function handleErpDemand(
     });
   }
   const url = new URL(request.url);
-  const inventory = url.pathname === "/api/erp/inventory";
+  const inventory = url.pathname.endsWith("/erp/inventory");
   const codes = [...new Set((url.searchParams.get("items") ?? "").split(","))];
   const items = inventory
     ? validDemandItems(codes)
@@ -1919,7 +1953,7 @@ async function handleErpDemand(
       }),
     );
     const readAt = new Date().toISOString();
-    if (inventory)
+    if (inventory && !url.pathname.startsWith("/api/view-as/"))
       ctx.waitUntil(
         env.DB.prepare(
           "INSERT INTO crm_inventory_cache(item,read_at,payload) SELECT json_extract(value,'$.itemNumber'),?,value FROM json_each(?) WHERE 1 ON CONFLICT(item) DO UPDATE SET read_at=excluded.read_at,payload=excluded.payload WHERE excluded.read_at>crm_inventory_cache.read_at",
@@ -2101,7 +2135,42 @@ export default {
       const cookieName = cookieNameFor(url);
       const token = extractCookie(request, cookieName);
       const tokenHash = token ? await sha256Hex(token) : null;
-      const account = await findAuthenticatedAccount(env, tokenHash);
+      const session = await findAuthenticatedAccount(env, tokenHash);
+      let account: AccountIdentity | AccountRow | null = session;
+      // Use a distinct API namespace, including for native media links.
+      // No session cookie or account is replaced when a preview starts.
+      if (url.pathname.startsWith("/api/view-as/")) {
+        if (!session) return jsonResponse(401, { error: "Sign in required" });
+        if (session.role_key !== "super_admin")
+          return jsonResponse(
+            403,
+            { error: "Super Admin access required" },
+            { "X-DDC-Preview": "unavailable" },
+          );
+        if (request.method !== "GET" && request.method !== "HEAD")
+          return jsonResponse(403, {
+            error: "Read-only preview",
+            code: "preview_read_only",
+          });
+        const [, , , target, ...path] = url.pathname.split("/");
+        url.pathname = "/api/" + path.join("/");
+        account = await previewAccount(env.DB, target);
+        if (!account)
+          return jsonResponse(
+            403,
+            { error: "Preview unavailable" },
+            { "X-DDC-Preview": "unavailable" },
+          );
+        if (url.pathname === "/api/crm/workspace")
+          console.log(
+            JSON.stringify({
+              event: "admin_view_preview",
+              actorId: session.id,
+              targetId: account.id,
+              role: account.role_key,
+            }),
+          );
+      }
 
       if (url.pathname.startsWith("/api/lan-accounts/")) {
         const action = url.pathname.slice("/api/lan-accounts/".length);

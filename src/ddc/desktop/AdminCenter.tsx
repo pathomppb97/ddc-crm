@@ -1,3 +1,4 @@
+import { crmFetch } from "@/ddc/providers/viewAs";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCanAccess } from "ra-core";
@@ -80,7 +81,7 @@ export function AdminCenter({ actor }: { actor: number | string }) {
   const audit = useQuery({
     queryKey: ["admin-recent-activity", actor],
     queryFn: async ({ signal }) => {
-      const response = await fetch("/api/crm/audit-logs?limit=5", {
+      const response = await crmFetch("/api/crm/audit-logs?limit=5", {
         signal,
         credentials: "same-origin",
       });

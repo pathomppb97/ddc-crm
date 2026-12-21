@@ -1,3 +1,4 @@
+import { crmFetch } from "@/ddc/providers/viewAs";
 export type MediaFolder = "parts" | "field-visits" | "attachments" | "avatars";
 
 export interface UploadedMedia {
@@ -37,7 +38,7 @@ export async function uploadMediaFile(
     formData.append("file", file, resolvedName);
     formData.append("folder", folder);
 
-    const response = await fetch("/api/media/upload", {
+    const response = await crmFetch("/api/media/upload", {
       method: "POST",
       credentials: "same-origin",
       body: formData,
@@ -104,7 +105,7 @@ export async function deleteMediaByUrl(url: string): Promise<void> {
   )
     return;
   try {
-    const response = await fetch(url, {
+    const response = await crmFetch(url, {
       method: "DELETE",
       credentials: "same-origin",
     });

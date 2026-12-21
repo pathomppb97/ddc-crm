@@ -1,3 +1,4 @@
+import { crmFetch, adminView, switchView } from "@/ddc/providers/viewAs";
 import type { AuthProvider } from "ra-core";
 import { defaultPermissionsFor } from "@/ddc/domain/defaultPermissions";
 import { canAccessResource } from "@/ddc/domain/permissions";
@@ -15,7 +16,7 @@ export async function lanAccountRequest<T>(
   action: string,
   data?: object,
 ): Promise<T> {
-  const response = await fetch(`/api/lan-accounts/${action}`, {
+  const response = await crmFetch(`/api/lan-accounts/${action}`, {
     credentials: "same-origin",
     ...(data && {
       method: "POST",
@@ -53,6 +54,7 @@ export function createLanAuth() {
       });
     },
     async logout() {
+      if (adminView) return switchView(null);
       await lanAccountRequest("logout", {});
       account = null;
       if (import.meta.env.VITE_REMOTE_WORKSPACE === "true") {

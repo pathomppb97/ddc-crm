@@ -1,0 +1,17 @@
+export const roleLabels: Record<string, [string, string]> = {
+  super_admin: ["ผู้ดูแลระบบสูงสุด", "Super Admin"],
+  system_admin: ["ผู้ดูแลระบบ", "System Administrator"],
+  data_admin: ["ผู้ดูแลข้อมูล", "Data Admin"],
+  release_manager: ["ผู้จัดการการปล่อยระบบ", "Release Manager"],
+  executive_viewer: ["ผู้บริหารดูรายงาน", "Executive Viewer"],
+  management: ["ผู้บริหาร", "Management"],
+  sales_manager: ["ผู้จัดการฝ่ายขาย", "Sales Manager"],
+  sales_admin: ["แอดมินฝ่ายขาย", "Sales Admin"],
+  sales_engineer: ["วิศวกรฝ่ายขาย", "Sales Engineer"],
+  sales_rep: ["พนักงานขาย", "Sales Representative"],
+  marketing: ["การตลาด", "Marketing"],
+  engineering: ["วิศวกรรม", "Engineering"],
+  finance: ["การเงิน", "Finance"],
+  quality: ["คุณภาพ", "Quality"],
+  read_only: ["อ่านอย่างเดียว", "Read-Only"],
+};

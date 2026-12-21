@@ -1,3 +1,4 @@
+import { adminView } from "@/ddc/providers/viewAs";
 import { validDecision, type Decision } from "../../domain/followUp";
 import {
   useContext,
@@ -280,7 +281,7 @@ const FieldVisitForm = ({
 
   const [draft, setDraft] = useState<FieldVisitDraft>(() => {
     try {
-      const raw = localStorage.getItem(draftKey);
+      const raw = adminView ? null : localStorage.getItem(draftKey);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<FieldVisitDraft>;
         return { ...emptyDraft(), ...parsed };
@@ -343,6 +344,7 @@ const FieldVisitForm = ({
 
   // Persist draft locally (excluding oversized photos beyond 4MB safeguard)
   useEffect(() => {
+    if (adminView) return;
     try {
       const payload = JSON.stringify(draft);
       if (payload === JSON.stringify(emptyDraft())) {
@@ -1342,7 +1344,7 @@ const FieldVisitForm = ({
       );
 
       try {
-        localStorage.removeItem(draftKey);
+        if (!adminView) localStorage.removeItem(draftKey);
       } catch {
         notify(
           th

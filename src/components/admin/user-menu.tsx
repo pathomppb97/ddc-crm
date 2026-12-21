@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 
 export type UserMenuProps = {
   children?: React.ReactNode;
+  showLogout?: boolean;
 };
 
 /**
@@ -32,7 +33,7 @@ export type UserMenuProps = {
  *
  * @see {@link https://marmelab.com/shadcn-admin-kit/docs/usermenu UserMenu documentation}
  */
-export function UserMenu({ children }: UserMenuProps) {
+export function UserMenu({ children, showLogout = true }: UserMenuProps) {
   const authProvider = useAuthProvider();
   const { data: identity } = useGetIdentity();
   const logout = useLogout();
@@ -78,11 +79,18 @@ export function UserMenu({ children }: UserMenuProps) {
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           {children}
-          {Children.count(children) > 0 && <DropdownMenuSeparator />}
-          <DropdownMenuItem onClick={() => logout()} className="cursor-pointer">
-            <LogOut />
-            <Translate i18nKey="ra.auth.logout">Log out</Translate>
-          </DropdownMenuItem>
+          {showLogout && Children.count(children) > 0 && (
+            <DropdownMenuSeparator />
+          )}
+          {showLogout && (
+            <DropdownMenuItem
+              onClick={() => logout()}
+              className="cursor-pointer"
+            >
+              <LogOut />
+              <Translate i18nKey="ra.auth.logout">Log out</Translate>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </UserMenuContext.Provider>

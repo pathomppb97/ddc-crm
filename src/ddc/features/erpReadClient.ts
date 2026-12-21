@@ -1,3 +1,4 @@
+import { crmFetch } from "@/ddc/providers/viewAs";
 export class ErpRequestError extends Error {
   readonly status: number;
 
@@ -26,7 +27,7 @@ export async function erpRequest<T>(
     | `read?${string}`,
   { signal }: { signal: AbortSignal },
 ): Promise<T> {
-  const response = await fetch(`/api/erp/${path}`, {
+  const response = await crmFetch(`/api/erp/${path}`, {
     method: "GET",
     signal,
     credentials: "same-origin",

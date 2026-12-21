@@ -1,3 +1,9 @@
+import {
+  crmFetch,
+  readCrmJson,
+  adminView,
+  previewMessage,
+} from "@/ddc/providers/viewAs";
 import type { CrmDataProvider } from "@/components/atomic-crm/providers/types";
 import {
   createDataProvider,
@@ -45,7 +51,7 @@ interface WorkspacePayload extends WorkspaceIdentity {
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
+  const response = await crmFetch(url, {
     credentials: "same-origin",
     cache: "no-store",
     ...init,
@@ -54,7 +60,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     window.location.replace("/");
     throw new Error("กรุณาเข้าสู่ระบบ / Sign in required");
   }
-  const payload = (await response.json().catch(() => null)) as T & {
+  const payload = (await readCrmJson(response).catch(() => null)) as T & {
     error?: string;
   };
   if (!response.ok) {
@@ -203,6 +209,7 @@ export async function openRemoteWorkspace(
       }
       return (...args: unknown[]) =>
         enqueue(async () => {
+          if (adminView) throw Error(previewMessage);
           if (
             ["salesCreate", "salesUpdate", "signUp", "updatePassword"].includes(
               String(property),

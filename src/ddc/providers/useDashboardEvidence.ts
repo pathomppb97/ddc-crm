@@ -1,3 +1,4 @@
+import { crmFetch } from "@/ddc/providers/viewAs";
 import { useQuery } from "@tanstack/react-query";
 import { useGetIdentity } from "ra-core";
 import type { DashboardEvidenceResponse } from "../domain/dashboardEvidenceTypes";
@@ -11,7 +12,7 @@ export class EvidenceAccessError extends Error {
 async function getEvidence(
   signal: AbortSignal,
 ): Promise<DashboardEvidenceResponse> {
-  const response = await fetch("/api/crm/dashboard-evidence", {
+  const response = await crmFetch("/api/crm/dashboard-evidence", {
     method: "GET",
     credentials: "same-origin",
     cache: "no-store",

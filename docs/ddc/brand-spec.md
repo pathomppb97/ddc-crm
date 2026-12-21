@@ -109,3 +109,13 @@ Use 14px panel radii and 9px input radii. Preserve text labels for status, quant
 | Acceptance tests | [Workspace browser audit](../../scripts/verify-workspace-ux.mjs), [order and dashboard suite](../../scripts/verify-fulfillment.mjs) |
 
 After building the Cloudflare bundle, set DDC_WORKSPACE_AUDIT and DDC_FULFILLMENT_CAPTURES to an output directory and run `node scripts/verify-fulfillment.mjs`. The tests create temporary accounts and fixtures in an isolated Worker. The generated coverage file lists route, viewport, overflow and rendering checks. A successful screen check does not exercise every write path.
+
+## Super Admin view as
+
+The desktop header offers **ดูในมุมมองของ** (View as) to Super Admins. Choose **ตามพนักงาน** for the selected employee's actual work and D365 scope or **ตามบทบาท** for the role without personal assignments. Search accepts employee names, usernames, Thai and English role labels and role keys. The checkbox at the bottom keeps the current route for comparison. Otherwise the selected role opens at its usual landing page. Save unfinished work first. Switching reloads the application and resets transient filters, dialogs and drafts.
+
+An amber read-only indicator identifies the current view. Select it to choose another view. **กลับเป็น Super Admin** returns to the original route. The control remains available when a preview window is resized. The normal administrator view and the employee's session remain independent.
+
+The switch uses tab-local session storage, a fresh in-memory application store and the original HttpOnly session. The Worker authorizes the real Super Admin and resolves an enabled employee or an allowed role template other than Super Admin on each scoped read. The template uses an unassigned identifier. The preview API accepts GET and HEAD only. Changes to CRM records, passwords, profiles, approvals, orders and uploads are blocked. Customer history and D365 line reads retain the target's checks. The employee view skips local field-visit draft storage. The Worker logs preview workspace requests with the administrator ID, view ID and role.
+
+See [Worker checks](../../cloudflare/viewAsWorkerd.node.mjs) and [switcher checks](../../src/ddc/layout/ViewAs.test.tsx).
