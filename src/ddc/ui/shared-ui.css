@@ -1,5 +1,6 @@
 /* Shared DDC page building blocks: PageHeader, FilterBar, ResponsiveList,
    KpiTile and the empty / error / no-access states. Mobile first (390px). */
+@import "./enterprise-ui.css";
 
 .ddc-page-header {
   display: flex;

@@ -37,8 +37,8 @@
   --text-2xl: 1.625rem;
   --text-3xl: 1.95rem;
   --text-display-s: 1.375rem;
-  --text-display: 1.5rem;
-  --text-section: 1rem;
+  --text-display: 1.625rem;
+  --text-section: 1.125rem;
   --text-title: 0.9375rem;
   --text-lead: 0.9375rem;
 
@@ -71,36 +71,48 @@
   --display-weight: 600;
 
   /* The same intent colors are shared by forms, tables and navigation. */
-  --color-paper: #f6f7f9;
-  --color-paper-2: #f0f2f5;
-  --color-paper-3: #e7eaef;
+  --color-paper: #f4f2ee;
+  --color-paper-2: #efece6;
+  --color-paper-3: #e6e2da;
   --color-cotton: #ffffff;
-  --color-ink: #111827;
-  --color-ink-2: #344054;
-  --color-ink-muted: #5d6878;
-  --color-rule: #e4e7ec;
-  --color-rule-2: #d0d5dd;
-  --color-field-edge: #c5ccd6;
-  --color-brand: #006849;
-  --color-brand-hover: #00543c;
+  --color-ink: #1a1a17;
+  --color-ink-2: #3a3833;
+  --color-ink-muted: #6b675f;
+  --color-rule: #e6e2da;
+  --color-rule-2: #d6d1c6;
+  --color-field-edge: #cfc9bd;
+  --color-brand: #1f7a4d;
+  --color-brand-hover: #0b5d3b;
   --color-brand-ink: white;
-  --color-brand-soft: #e7f5ee;
-  --color-brand-soft-ink: #00583c;
-  --color-focus: #007754;
+  --color-brand-soft: #e3f2e8;
+  --color-brand-soft-ink: #0b5d3b;
+  --color-focus: #1f7a4d;
 
   /* Semantic states (OKLCH, high contrast) */
-  --color-success: oklch(43% 0.105 154);
-  --color-success-soft: oklch(94% 0.026 154);
+  --color-success: #0b5d3b;
+  --color-success-soft: #e3f2e8;
   --color-success-border: oklch(83% 0.055 154);
-  --color-warning: oklch(52% 0.13 70);
-  --color-warning-soft: oklch(95% 0.032 76);
+  --color-warning: #7a4b00;
+  --color-warning-soft: #fff4dc;
   --color-warning-border: oklch(84% 0.068 74);
-  --color-error: oklch(51% 0.175 26);
-  --color-error-soft: oklch(95% 0.028 26);
+  --color-error: #9b2c1f;
+  --color-error-soft: #fde7e4;
   --color-error-border: oklch(84% 0.065 26);
   --color-info: oklch(46% 0.095 232);
   --color-info-soft: oklch(94.5% 0.022 232);
   --color-info-border: oklch(84% 0.048 232);
+
+  /* Workflow state pairs (approved Clean Enterprise design) */
+  --state-attention-bg: #fff4dc;
+  --state-attention-fg: #7a4b00;
+  --state-danger-bg: #fde7e4;
+  --state-danger-fg: #9b2c1f;
+  --state-cocheck-bg: #efeafb;
+  --state-cocheck-fg: #4b3a99;
+  --state-issued-bg: #e3f2e8;
+  --state-issued-fg: #0b5d3b;
+  --nav-badge: #f2b544;
+  --control-h: 44px;
 
   /* Customer 5-group muted editorial badge tokens */
   --group-mill-bg: oklch(94.5% 0.02 252);
@@ -124,9 +136,9 @@
   --group-farm-bd: oklch(83.5% 0.048 156);
 
   /* Radii & quiet tactile light-mode card elevation */
-  --radius: 0.5rem;
-  --radius-card: 12px;
-  --radius-input: 8px;
+  --radius: 0.75rem;
+  --radius-card: 16px;
+  --radius-input: 12px;
   --radius-pill: 999px;
   --rule-hair: 1px;
   --shadow-card: none;
@@ -155,8 +167,8 @@
   --ring: var(--color-focus);
 
   /* Navigation */
-  --sidebar: #0f1b2d;
-  --sidebar-foreground: rgb(255 255 255 / 0.68);
+  --sidebar: #13201a;
+  --sidebar-foreground: #c9d6ce;
   --sidebar-primary: var(--color-brand);
   --sidebar-primary-foreground: var(--color-brand-ink);
   --sidebar-accent: rgb(255 255 255 / 0.07);

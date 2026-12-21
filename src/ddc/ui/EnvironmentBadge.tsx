@@ -21,3 +21,17 @@ export function EnvironmentBadge({ production }: { production: boolean }) {
     <StatusBadge tone="neutral" icon={FlaskConical} label="D365 TEST" />
   );
 }
+
+/** Top-bar marker for the demo build; real D365 badges live on SO screens. */
+export function DemoEnvironmentBadge() {
+  const label = useLabel();
+  if (import.meta.env.VITE_IS_DEMO !== "true") return null;
+  return (
+    <StatusBadge
+      tone="warning"
+      icon={FlaskConical}
+      label={label({ th: "โหมดสาธิต", en: "Demo mode" })}
+      className="hidden sm:inline-flex"
+    />
+  );
+}

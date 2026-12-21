@@ -4,11 +4,11 @@ import { LayoutGrid, Plus } from "lucide-react";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useLabel } from "../ui/labels";
 import { soRequestLink } from "./navAccess";
-import { isNavActive, type RoleNavItem } from "./roleNav";
+import { activeNavKey, type RoleNavItem } from "./roleNav";
 
 /**
- * Mobile bottom bar per role: up to four tabs, an optional "+ คำขอ SO"
- * floating action (Sales / Sales Admin) and the "ทุกเมนู" drawer button.
+ * Mobile bottom bar per role: role tabs plus the "ทุกเมนู" drawer button
+ * (four items), and a floating "+ คำขอ SO" action for Sales / Sales Admin.
  */
 export const MobileBottomBar = ({
   items,
@@ -20,38 +20,42 @@ export const MobileBottomBar = ({
   const { pathname, search } = useLocation();
   const { toggleSidebar, openMobile } = useSidebar();
   const label = useLabel();
-  const tabs = items.map((item) => (
-    <Link
-      key={item.key}
-      to={item.to}
-      aria-current={isNavActive(item.to, pathname, search) ? "page" : undefined}
-    >
-      {createElement(item.icon, { "aria-hidden": true })}
-      <span>{label(item.short)}</span>
-    </Link>
-  ));
-  const half = Math.floor(tabs.length / 2);
+  const current = activeNavKey(items, pathname, search);
   return (
-    <nav
-      aria-label={label({ th: "ทางลัด", en: "Quick access" })}
-      className="ddc-mobile-bar md:hidden"
-    >
-      {fab ? tabs.slice(0, half) : tabs}
+    <>
+      <nav
+        aria-label={label({ th: "ทางลัด", en: "Quick access" })}
+        className="ddc-mobile-bar md:hidden"
+      >
+        {items.map((item) => (
+          <Link
+            key={item.key}
+            to={item.to}
+            aria-current={current === item.to ? "page" : undefined}
+          >
+            {createElement(item.icon, { "aria-hidden": true })}
+            <span>{label(item.short)}</span>
+          </Link>
+        ))}
+        <button
+          type="button"
+          aria-expanded={openMobile}
+          onClick={toggleSidebar}
+        >
+          <LayoutGrid aria-hidden="true" />
+          {label({ th: "ทุกเมนู", en: "All menus" })}
+        </button>
+      </nav>
       {fab && (
         <Link
           to={soRequestLink({})}
-          className="ddc-mobile-fab"
+          className="ddc-mobile-fab ddc-mobile-fab-float md:hidden"
           aria-label={label({ th: "สร้างคำขอ SO", en: "New SO request" })}
         >
           <Plus aria-hidden="true" />
-          <span>{label({ th: "+ คำขอ SO", en: "+ SO request" })}</span>
+          <span>{label({ th: "คำขอ SO", en: "SO request" })}</span>
         </Link>
       )}
-      {fab && tabs.slice(half)}
-      <button type="button" aria-expanded={openMobile} onClick={toggleSidebar}>
-        <LayoutGrid aria-hidden="true" />
-        {label({ th: "ทุกเมนู", en: "All menus" })}
-      </button>
-    </nav>
+    </>
   );
 };
