@@ -1172,3 +1172,144 @@ test("forecast keeps the optional customer requested date and rejects invalid da
   assert.equal(plans[0].data.requestedDate, "2099-01-15");
   assert.equal(plans[0].data.delivery, "Gate 2");
 });
+
+test("only Super Admin can delete SO requests; soft delete with audit, D365 untouched", async (t) => {
+  const d365 = mockD365();
+  const { db, request } = await fixture(
+    t,
+    { SO_TEST_CLIENT_ID: "fixture", SO_TEST_CLIENT_SECRET: "fixture" },
+    d365.fetch,
+  );
+  const path = base + "/so-requests";
+  const data = {
+    season: "2027",
+    customer: "Farm",
+    companyId: "21",
+    item: "P1",
+    description: "Part",
+    unit: "EA",
+    qty: 5,
+    invoice: "",
+    delivery: "Farm",
+  };
+  const plan = async () => {
+    const id = randomUUID();
+    await request(
+      "seller",
+      "POST",
+      base + "/forecasts",
+      { id, expectedRevision: 0, data },
+      200,
+    );
+    return id;
+  };
+  const confirm = (forecastId, extra = []) => ({
+    id: randomUUID(),
+    forecastId,
+    revision: 1,
+    qty: 5,
+    receiptDate: "2099-01-15",
+    confirmation: "Phone",
+    delivery: "Farm",
+    account: "C1",
+    location: "L1",
+    invoiceAccount: "C1",
+    site: "S",
+    warehouse: "W",
+    extra: extra.map((id) => ({ forecastId: id, revision: 1, qty: 5 })),
+  });
+  const ids = async () =>
+    (await request("admin", "GET", base + "/forecasts", null, 200)).plans.map(
+      (p) => p.id,
+    );
+  const queue = () => request("admin", "GET", path, null, 200);
+  const remove = (who, forecastIds, expected) =>
+    request(who, "POST", path, { action: "delete", forecastIds }, expected);
+
+  const issued = await plan(),
+    first = await plan(),
+    second = await plan(),
+    waiting = await plan();
+  const done = confirm(issued);
+  await request("salesAdmin", "POST", path, done, 201);
+  await request(
+    "manager",
+    "POST",
+    path,
+    { id: done.id, action: "approve", reason: "" },
+    200,
+  );
+  const pair = confirm(first, [second]);
+  await request("salesAdmin", "POST", path, pair, 201);
+
+  assert.equal((await queue()).canDelete, true);
+  assert.equal(
+    (await request("manager", "GET", path, null, 200)).canDelete,
+    false,
+  );
+  for (const who of ["seller", "salesAdmin", "manager", "reviewer", "engineer"])
+    await remove(who, [waiting], 403);
+  await remove(null, [waiting], 401);
+  assert.equal((await ids()).length, 4);
+
+  // A group goes as a whole, even when only one of its lines is named.
+  await remove("admin", [second], 200);
+  await remove("admin", [waiting], 200);
+  assert.deepEqual(await ids(), [issued]);
+  assert.deepEqual(
+    (await queue()).requests.map((r) => r.id),
+    [done.id],
+  );
+  await remove("admin", [waiting], 404);
+  await remove("admin", [randomUUID()], 404);
+  await request(
+    "manager",
+    "POST",
+    path,
+    { id: pair.id, action: "approve", reason: "" },
+    409,
+  );
+  await request("salesAdmin", "POST", path, confirm(waiting), 409);
+  await request(
+    "seller",
+    "POST",
+    base + "/forecasts",
+    { id: waiting, expectedRevision: 1, data },
+    409,
+  );
+
+  const posts = d365.posts.length;
+  await remove("admin", [issued], 200);
+  assert.equal(d365.posts.length, posts);
+  assert.deepEqual(await ids(), []);
+  assert.deepEqual((await queue()).requests, []);
+  for (const table of ["crm_test_so_trace", "crm_so_requests"])
+    assert.ok(
+      (await db.prepare(`SELECT count(*) AS n FROM ${table}`).first("n")) > 0,
+      "rows are kept in " + table,
+    );
+  const { results } = await db
+    .prepare(
+      "SELECT actor_username,actor_role,target,detail_json,created_at FROM crm_audit_logs WHERE action='so_request_delete' ORDER BY id",
+    )
+    .all();
+  assert.equal(results.length, 3);
+  assert.equal(results[2].actor_username, "admin");
+  assert.equal(results[2].actor_role, "super_admin");
+  assert.equal(results[2].target, "so-request/" + done.id);
+  assert.ok(results[2].created_at);
+  const detail = JSON.parse(results[2].detail_json);
+  assert.deepEqual(detail.forecastIds, [issued]);
+  assert.equal(detail.requests[0].erp_so, "SSO-ZERO");
+  assert.equal(detail.customer, "Farm");
+
+  const busy = await plan();
+  const stuck = confirm(busy);
+  await request("salesAdmin", "POST", path, stuck, 201);
+  await db
+    .prepare("UPDATE crm_so_requests SET status='sending' WHERE id=?")
+    .bind(stuck.id)
+    .run();
+  await remove("admin", [busy], 409);
+  assert.deepEqual(await ids(), [busy]);
+});

@@ -6,6 +6,7 @@ import {
   Loader2,
   Phone,
   Search,
+  Trash2,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
@@ -38,6 +39,8 @@ type Props = {
   queueFilter: QueueFilter;
   setQueueFilter: (filter: QueueFilter) => void;
   select: (key: string) => void;
+  /** Set for Super Admin only. */
+  remove?: (group: RequestGroup) => void;
 };
 
 /** Stage status: icon + text, never colour alone. */
@@ -59,6 +62,7 @@ export function RequestList({
   select,
   queueFilter,
   setQueueFilter,
+  remove,
 }: Props) {
   const t = useText();
   const [stage, setStage] = useState<Stage | "all">("all");
@@ -196,7 +200,11 @@ export function RequestList({
                 ? nextActionLabel(g.stage, role, t)
                 : "";
             return (
-              <li key={g.key} data-testid="request-row">
+              <li
+                key={g.key}
+                data-testid="request-row"
+                className={remove ? "rq-item-removable" : undefined}
+              >
                 <button
                   type="button"
                   className="rq-row"
@@ -238,6 +246,17 @@ export function RequestList({
                     {action || t("ดูรายละเอียด", "View details")}
                   </span>
                 </button>
+                {remove && g.stage !== "opening" && (
+                  <button
+                    type="button"
+                    className="rq-remove"
+                    aria-label={t("ลบคำขอ ", "Delete request of ") + g.customer}
+                    title={t("ลบคำขอ", "Delete request")}
+                    onClick={() => remove(g)}
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </button>
+                )}
               </li>
             );
           })}

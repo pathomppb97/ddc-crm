@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Inbox, Plus } from "lucide-react";
 import { useText } from "../presentation";
+import { DeleteRequestDialog } from "./DeleteRequestDialog";
 import type { RequestGroup, Role, QueueFilter } from "./groups";
 import { RequestDetail } from "./RequestDetail";
 import { RequestList } from "./RequestList";
@@ -49,6 +51,19 @@ function Kpi({
 export function RequestQueue(props: Props) {
   const { groups, role, selected, canCreate } = props;
   const t = useText();
+  const [deleting, setDeleting] = useState<RequestGroup>();
+  const canDelete = props.queue?.canDelete === true;
+  const dialog = canDelete && deleting && (
+    <DeleteRequestDialog
+      group={deleting}
+      close={() => setDeleting(undefined)}
+      deleted={() => {
+        setDeleting(undefined);
+        if (selected?.key === deleting.key) props.select(null);
+      }}
+      reload={props.reload}
+    />
+  );
   const k = queueKpis(groups, role);
   const title =
     role === "super"
@@ -78,6 +93,7 @@ export function RequestQueue(props: Props) {
       suggested={props.suggested(selected)}
       back={() => props.select(null)}
       reload={props.reload}
+      remove={canDelete ? () => setDeleting(selected) : undefined}
     />
   );
   if (props.detailOnly)
@@ -86,6 +102,7 @@ export function RequestQueue(props: Props) {
         {detail ?? (
           <p role="status">{t("ไม่พบคำขอนี้", "Request not found")}</p>
         )}
+        {dialog}
       </div>
     );
   return (
@@ -171,6 +188,7 @@ export function RequestQueue(props: Props) {
             role={role}
             selectedKey={selected?.key}
             select={(key) => props.select(key)}
+            remove={canDelete ? setDeleting : undefined}
           />
         </div>
         <div className="rq-split-detail">
@@ -187,6 +205,7 @@ export function RequestQueue(props: Props) {
           )}
         </div>
       </div>
+      {dialog}
     </div>
   );
 }

@@ -50,7 +50,9 @@ export async function fixture(t, bindings = {}, outboundService) {
     "\n\n" +
     (await load("./migrations/0008_inventory_cache.sql")).trim() +
     "\n\n" +
-    (await load("./migrations/0009_erp_sales_orders.sql")).trim();
+    (await load("./migrations/0009_erp_sales_orders.sql")).trim() +
+    "\n\n" +
+    (await load("./migrations/0010_so_request_delete.sql")).trim();
   assert.ok(
     schema
       .replaceAll("\r\n", "\n")

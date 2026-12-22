@@ -116,6 +116,103 @@ type Row = {
 };
 
 const fail = (status: number, error: string) => jsonResponse(status, { error });
+/** SQL: the forecast in `column` has not been deleted from CRM. */
+const kept = (column: string) =>
+  `NOT EXISTS(SELECT 1 FROM crm_so_deleted d WHERE d.forecast_id=${column})`;
+
+/**
+ * Super Admin soft delete of a whole SO request: every request and forecast
+ * linked to the named forecasts is hidden in CRM. Rows stay for audit, and D365
+ * is never called.
+ */
+async function remove(
+  db: D1Database,
+  actor: Actor,
+  body: Record<string, unknown>,
+) {
+  const input = z
+    .object({
+      action: z.literal("delete"),
+      forecastIds: z
+        .array(z.string().uuid())
+        .min(1)
+        .max(MAX_LINES * 2),
+    })
+    .strict()
+    .safeParse(body);
+  if (!input.success) return fail(400, "Choose a request to delete");
+  const ids = new Set(input.data.forecastIds);
+  const { results: forecasts } = await db
+    .prepare(
+      `SELECT id,body FROM crm_forecasts f WHERE ${kept("f.id")} AND id IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(JSON.stringify([...ids]))
+    .all<{ id: string; body: string }>();
+  if (forecasts.length !== ids.size) return fail(404, "Request not found");
+  const { results } = await db
+    .prepare("SELECT id,forecast_id,status,erp_so,body FROM crm_so_requests")
+    .all<Row & { forecast_id: string; erp_so: string | null }>();
+  // Follow shared lines so no linked request or forecast reappears in a queue.
+  const requests = new Map<string, (typeof results)[number]>();
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const r of results) {
+      if (requests.has(r.id)) continue;
+      const linked = [
+        r.forecast_id,
+        ...((JSON.parse(r.body) as Details).lines ?? []).flatMap((l) =>
+          l.forecastId ? [l.forecastId] : [],
+        ),
+      ];
+      if (!linked.some((id) => ids.has(id))) continue;
+      requests.set(r.id, r);
+      linked.forEach((id) => ids.add(id));
+      grew = true;
+    }
+  }
+  const linked = [...requests.values()];
+  const all = JSON.stringify([...ids]);
+  const idle = `NOT EXISTS(SELECT 1 FROM crm_so_requests r WHERE r.status='sending' AND ${touches([...ids])})`;
+  const at = new Date().toISOString();
+  const [audit] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO crm_audit_logs(actor_id,actor_username,actor_role,action,target,detail_json,created_at)
+         SELECT ?,?,?,'so_request_delete',?,?,? WHERE ${idle}`,
+      )
+      .bind(
+        String(1_000_000 + actor.id),
+        actor.username,
+        actor.role_key,
+        "so-request/" + (linked[0]?.id ?? input.data.forecastIds[0]),
+        JSON.stringify({
+          channel: "web",
+          customer: forecastSchema.parse(JSON.parse(forecasts[0].body))
+            .customer,
+          forecastIds: [...ids],
+          requests: linked.map((r) => ({
+            id: r.id,
+            status: r.status,
+            erp_so: r.erp_so ?? r.erp_header,
+            environment: (JSON.parse(r.body) as Details).environment ?? "test",
+          })),
+        }),
+        at,
+        ...ids,
+        ...ids,
+      ),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO crm_so_deleted(forecast_id,deleted_at,deleted_by)
+         SELECT value,?,? FROM json_each(?) WHERE ${idle}`,
+      )
+      .bind(at, actor.username, all, ...ids, ...ids),
+  ]);
+  return audit.meta.changes
+    ? jsonResponse(200, { deleted: true })
+    : fail(409, "D365 is still processing this request");
+}
 async function connectTest(config: TestConfig) {
   const host = destination(config);
   const auth = await fetch(
@@ -439,13 +536,16 @@ export async function handleRequests(
   if (req.method === "GET") {
     const { results } = await db
       .prepare(
-        "SELECT r.*, f.owner_id AS seller FROM crm_so_requests r JOIN crm_forecasts f ON f.id=r.forecast_id WHERE f.owner_id=? OR ?=1 ORDER BY r.created_at DESC",
+        "SELECT r.*, f.owner_id AS seller FROM crm_so_requests r JOIN crm_forecasts f ON f.id=r.forecast_id WHERE (f.owner_id=? OR ?=1) AND " +
+          kept("r.forecast_id") +
+          " ORDER BY r.created_at DESC",
       )
       .bind(actor.id, Number(can("read", "all")))
       .all<Row & { seller: number }>();
     return jsonResponse(200, {
       admin,
       manager,
+      canDelete: superAdmin,
       productionEnabled: !!config?.production,
       enabled: !!config?.client && !!config?.secret,
       requests: results.map(({ seller, ...r }) => ({
@@ -461,6 +561,10 @@ export async function handleRequests(
   if (req.method !== "POST") return fail(405, "POST required");
   const body = await readJsonObject(req, 4096);
   if (body instanceof Response) return body;
+  if (body.action === "delete")
+    return superAdmin
+      ? remove(db, actor, body)
+      : fail(403, "Super Admin required");
   if (body.action === "lookup") {
     if (!admin) return fail(403, "Sales Admin required");
     config = selectTarget(config, body.environment);
@@ -518,7 +622,8 @@ export async function handleRequests(
     const d = decision.data;
     const row = await db
       .prepare(
-        "SELECT r.*,f.owner_id AS seller FROM crm_so_requests r JOIN crm_forecasts f ON f.id=r.forecast_id WHERE r.id=?",
+        "SELECT r.*,f.owner_id AS seller FROM crm_so_requests r JOIN crm_forecasts f ON f.id=r.forecast_id WHERE r.id=? AND " +
+          kept("r.forecast_id"),
       )
       .bind(d.id)
       .first<Row & { seller: number }>();
@@ -562,7 +667,8 @@ export async function handleRequests(
             .run()
         : await db
             .prepare(
-              "UPDATE crm_so_requests SET status=?,reviewed_by=?,reviewed_at=?,reason=? WHERE id=? AND status='pending'",
+              "UPDATE crm_so_requests SET status=?,reviewed_by=?,reviewed_at=?,reason=? WHERE id=? AND status='pending' AND " +
+                kept("crm_so_requests.forecast_id"),
             )
             .bind(
               d.action === "approve" ? "sending" : "rejected",
@@ -593,7 +699,10 @@ export async function handleRequests(
       "Give a reason for every Actual 0 line; one line must be above 0",
     );
   const row = await db
-    .prepare("SELECT * FROM crm_forecasts WHERE id=? AND revision=?")
+    .prepare(
+      "SELECT * FROM crm_forecasts WHERE id=? AND revision=? AND " +
+        kept("crm_forecasts.id"),
+    )
     .bind(forecastId, revision)
     .first<{ owner_id: number; body: string; updated_by: string }>();
   if (!row || row.owner_id === actor.id || !can("read", row.owner_id))
@@ -615,7 +724,10 @@ export async function handleRequests(
     if (lines.some((l) => l.forecastId === e.forecastId))
       return fail(400, "Each forecast can appear once");
     const other = await db
-      .prepare("SELECT * FROM crm_forecasts WHERE id=? AND revision=?")
+      .prepare(
+        "SELECT * FROM crm_forecasts WHERE id=? AND revision=? AND " +
+          kept("crm_forecasts.id"),
+      )
       .bind(e.forecastId, e.revision)
       .first<{ owner_id: number; body: string; updated_by: string }>();
     const f = other && forecastSchema.parse(JSON.parse(other.body));
@@ -717,7 +829,8 @@ export async function handleRequests(
               " AND EXISTS(SELECT 1 FROM crm_forecasts WHERE id=? AND revision=?)",
           )
           .join("") +
-        ` AND NOT EXISTS(SELECT 1 FROM crm_so_requests r WHERE r.status IN ${ACTIVE} AND ${touches(ids)})`,
+        ` AND NOT EXISTS(SELECT 1 FROM crm_so_requests r WHERE r.status IN ${ACTIVE} AND ${touches(ids)})` +
+        ` AND NOT EXISTS(SELECT 1 FROM crm_so_deleted WHERE forecast_id IN (${ids.map(() => "?").join(",")}))`,
     )
     .bind(
       id,
@@ -729,6 +842,7 @@ export async function handleRequests(
       forecastId,
       revision,
       ...extra.flatMap((e) => [e.forecastId, e.revision]),
+      ...ids,
       ...ids,
       ...ids,
     )

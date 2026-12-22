@@ -3,6 +3,8 @@ export type Queue = {
   productionEnabled?: boolean;
   admin: boolean;
   manager: boolean;
+  /** Super Admin only; the server enforces it. */
+  canDelete?: boolean;
   enabled: boolean;
   requests: RequestRow[];
 };

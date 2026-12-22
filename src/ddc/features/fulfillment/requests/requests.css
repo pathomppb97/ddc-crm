@@ -551,3 +551,24 @@
 .rq-qty-btn:active {
   background: #e6e2da;
 }
+.rq-item-removable {
+  display: flex;
+  align-items: center;
+}
+.rq-item-removable > .rq-row {
+  flex: 1;
+  min-width: 0;
+}
+.rq-remove {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: 10px;
+  border-radius: 8px;
+  color: #b42318;
+}
+.rq-remove:hover {
+  background: #fef3f2;
+}

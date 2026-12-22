@@ -411,3 +411,46 @@ it("defaults the Sales Admin receipt date to the customer requested date", async
     )
     .toBeDisabled();
 });
+
+it("lets only Super Admin delete, warns that D365 is untouched and sends every line", async () => {
+  stubRequests("issued");
+  const hidden = await panel("batch-1");
+  await expect
+    .element(hidden.getByText(/SO SSO2690044 · D365 TEST/))
+    .toBeVisible();
+  expect(hidden.container.textContent).not.toContain("Delete request");
+  hidden.unmount();
+
+  const read = globalThis.fetch;
+  const posts = vi.fn();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init: RequestInit) => {
+      if (init?.method === "POST") {
+        posts(JSON.parse(String(init.body)));
+        return Response.json({ deleted: true });
+      }
+      const data = await (await read(path, init)).json();
+      return Response.json(
+        String(path).includes("so-requests")
+          ? { ...data, canDelete: true }
+          : data,
+      );
+    }),
+  );
+  const view = await panel("batch-1");
+  await view
+    .getByRole("button", { name: "Delete request", exact: true })
+    .click();
+  await expect
+    .element(view.getByText(/SSO2690044 in D365 stays unchanged/))
+    .toBeVisible();
+  expect(posts).not.toHaveBeenCalled();
+  await view.getByRole("button", { name: "Delete from CRM" }).click();
+  await vi.waitFor(() =>
+    expect(posts).toHaveBeenCalledExactlyOnceWith({
+      action: "delete",
+      forecastIds: ["f1", "f2"],
+    }),
+  );
+});

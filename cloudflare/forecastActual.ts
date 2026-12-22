@@ -159,7 +159,9 @@ export async function handleForecastActual(
     .prepare(
       `SELECT r.id,r.status,r.created_at,r.requested_by,r.forecast_id,r.body
        FROM crm_so_requests r JOIN crm_forecasts f ON f.id=r.forecast_id
-       WHERE ?1=1 OR f.owner_id=?2 ORDER BY r.created_at`,
+       WHERE (?1=1 OR f.owner_id=?2)
+         AND NOT EXISTS(SELECT 1 FROM crm_so_deleted d WHERE d.forecast_id=r.forecast_id)
+       ORDER BY r.created_at`,
     )
     .bind(Number(all), account.id)
     .all<RequestRow>();
@@ -167,7 +169,9 @@ export async function handleForecastActual(
     .prepare(
       `SELECT f.id,f.owner_id,a.username AS owner_name,f.updated_by,f.body
        FROM crm_forecasts f LEFT JOIN crm_accounts a ON a.id=f.owner_id
-       WHERE (?1=1 OR f.owner_id=?2) AND f.id IN (
+       WHERE (?1=1 OR f.owner_id=?2)
+         AND NOT EXISTS(SELECT 1 FROM crm_so_deleted d WHERE d.forecast_id=f.id)
+         AND f.id IN (
          SELECT r.forecast_id FROM crm_so_requests r
          UNION SELECT json_extract(l.value,'$.forecastId')
          FROM crm_so_requests r, json_each(

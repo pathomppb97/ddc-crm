@@ -1497,6 +1497,7 @@ async function handleWorkspaceApi(
       fulfillmentOrders,
       fulfillmentHistory,
       mediaManifest,
+      soDeleted,
     ] = await env.DB.batch<Record<string, unknown>>([
       env.DB.prepare("SELECT key, value FROM crm_meta"),
       env.DB.prepare(
@@ -1514,6 +1515,7 @@ async function handleWorkspaceApi(
       env.DB.prepare(
         "SELECT media_key,content_type,byte_size,created_at FROM crm_workspace_media ORDER BY media_key",
       ),
+      env.DB.prepare("SELECT * FROM crm_so_deleted ORDER BY forecast_id"),
     ]);
     const meta = new Map(
       metadata.results.map((row) => [String(row.key), String(row.value)]),
@@ -1547,6 +1549,7 @@ async function handleWorkspaceApi(
         fulfillmentOrders: fulfillmentOrders.results,
         fulfillmentHistory: fulfillmentHistory.results,
         mediaManifest: mediaManifest.results,
+        soDeleted: soDeleted.results,
       },
       {
         "Content-Disposition": `attachment; filename="ddc-crm-snapshot-${dateStamp}.json"`,

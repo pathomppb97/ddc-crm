@@ -284,7 +284,7 @@ async function save(
         .prepare(
           `INSERT INTO crm_fulfillment_orders
         (id,order_no_key,owner_id,revision,body,submitted_by,updated_at,updated_by,mutation_id)
-        SELECT ?,?,?,?,?,?,?,?,? WHERE (? IS NULL OR EXISTS (SELECT 1 FROM crm_forecasts WHERE id=? AND revision=?)) AND (?=-1 OR (
+        SELECT ?,?,?,?,?,?,?,?,? WHERE (? IS NULL OR EXISTS (SELECT 1 FROM crm_forecasts WHERE id=? AND revision=? AND NOT EXISTS (SELECT 1 FROM crm_so_deleted d WHERE d.forecast_id=crm_forecasts.id))) AND (?=-1 OR (
           (SELECT value FROM crm_meta WHERE key='revision')=? AND
           (SELECT count(*) FROM crm_fulfillment_orders WHERE json_extract(body,'$.quotation.id')=?)=?
         )) ON CONFLICT DO NOTHING`,
@@ -425,7 +425,7 @@ export async function handleFulfillmentApi(
     if (request.method === "GET") {
       const { results } = await db
         .prepare(
-          "SELECT f.*,o.channel,o.created_at FROM crm_forecasts f LEFT JOIN crm_so_origins o ON o.forecast_id=f.id WHERE ?=1 OR f.owner_id=? ORDER BY f.updated_at DESC",
+          "SELECT f.*,o.channel,o.created_at FROM crm_forecasts f LEFT JOIN crm_so_origins o ON o.forecast_id=f.id WHERE (?=1 OR f.owner_id=?) AND NOT EXISTS(SELECT 1 FROM crm_so_deleted d WHERE d.forecast_id=f.id) ORDER BY f.updated_at DESC",
         )
         .bind(Number(can("read", "all")), account.id)
         .all<OrderRow>();
@@ -486,7 +486,7 @@ export async function handleFulfillmentApi(
     const result = old
       ? await db
           .prepare(
-            "UPDATE crm_forecasts SET body=?, updated_by=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND NOT EXISTS (SELECT 1 FROM crm_so_requests WHERE forecast_id=?4 AND status!='rejected') AND NOT EXISTS (SELECT 1 FROM crm_so_requests r, json_each(r.body,'$.lines') l WHERE r.status!='rejected' AND json_extract(l.value,'$.forecastId')=?4) AND NOT EXISTS (SELECT 1 FROM crm_fulfillment_orders WHERE json_extract(body,'$.forecastId')=?)",
+            "UPDATE crm_forecasts SET body=?, updated_by=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND NOT EXISTS (SELECT 1 FROM crm_so_requests WHERE forecast_id=?4 AND status!='rejected') AND NOT EXISTS (SELECT 1 FROM crm_so_requests r, json_each(r.body,'$.lines') l WHERE r.status!='rejected' AND json_extract(l.value,'$.forecastId')=?4) AND NOT EXISTS (SELECT 1 FROM crm_fulfillment_orders WHERE json_extract(body,'$.forecastId')=?) AND NOT EXISTS (SELECT 1 FROM crm_so_deleted WHERE forecast_id=?4)",
           )
           .bind(...args, old.revision, body.id)
           .run()

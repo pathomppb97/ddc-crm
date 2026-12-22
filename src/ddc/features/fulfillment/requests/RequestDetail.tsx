@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Phone } from "lucide-react";
+import { ArrowLeft, Check, Phone, Trash2 } from "lucide-react";
 import { dateText, useText, type Translate } from "../presentation";
 import { ActualForm } from "./ActualForm";
 import { CoCheckPanel } from "./CoCheckPanel";
@@ -17,6 +17,8 @@ type Props = {
   phone?: string;
   back: () => void;
   reload: () => Promise<unknown>;
+  /** Set for Super Admin only. */
+  remove?: () => void;
 };
 
 export function EnvironmentBadge({ production }: { production: boolean }) {
@@ -100,6 +102,7 @@ export function RequestDetail({
   phone,
   back,
   reload,
+  remove,
 }: Props) {
   const t = useText();
   const r = group.request;
@@ -313,6 +316,12 @@ export function RequestDetail({
           </p>
         )
       ) : null}
+      {remove && group.stage !== "opening" && (
+        <ActionButton tone="destructive" onClick={remove}>
+          <Trash2 aria-hidden="true" />
+          {t("ลบคำขอ", "Delete request")}
+        </ActionButton>
+      )}
     </article>
   );
 }
