@@ -324,6 +324,11 @@
   .fd-product-actions {
     margin-top: auto;
   }
+  @media (max-width: 1500px) {
+    .field-catalog .field-products {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
   @media (max-width: 1290px) {
     .field-catalog .field-products {
       grid-template-columns: repeat(2, minmax(0, 1fr));

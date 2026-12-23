@@ -461,3 +461,107 @@
     left: -17px;
   }
 }
+
+.part-browse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.part-results {
+  min-width: 0;
+}
+.part-models {
+  min-width: 0;
+  border: 1px solid var(--field-line);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 12px 14px;
+}
+.part-models h2 {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.part-models > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.part-models button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+  padding: 5px 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 9px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.part-models button span {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.part-models button:hover:enabled {
+  border-color: var(--field-green);
+}
+.part-models button:disabled {
+  color: var(--muted-foreground);
+  cursor: default;
+  opacity: 0.6;
+}
+.part-models button[aria-pressed="true"],
+.part-models button[aria-pressed="true"] span {
+  color: var(--field-green);
+  font-weight: 600;
+}
+.part-models button[aria-pressed="true"] {
+  border-color: var(--field-mint);
+  background: var(--field-mint);
+}
+.part-holes {
+  order: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.part-holes svg {
+  width: 14px;
+  height: 10px;
+  fill: currentColor;
+}
+@media (max-width: 767px) {
+  .part-models > div {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .part-models button {
+    flex: none;
+  }
+}
+@media (min-width: 1200px) {
+  .part-browse {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+  .part-models > div {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .part-models button {
+    border-color: transparent;
+    padding-inline: 10px;
+  }
+}

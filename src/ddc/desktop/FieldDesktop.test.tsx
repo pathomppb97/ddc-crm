@@ -338,6 +338,39 @@ describe("Desktop field workspaces", () => {
       .toHaveAttribute("href", "/product_machine_applications/11/show");
     await checkLayout();
   });
+  it("filters the catalog by harvester model and marks hole types", async () => {
+    const before = rows.products;
+    rows.products = [
+      ...before,
+      { id: 3, part_number: "1DD17614", name: "Shear Plate FG14" },
+      { id: 4, part_number: "1DD17604", name: "Shear Plate FG04" },
+    ];
+    try {
+      const view = await mount();
+      const model = (name: string) =>
+        view.getByRole("button", { name, exact: true });
+      await expect.element(model("All models 4")).toBeVisible();
+      await expect.element(model("TR6 (ไทยรุ่ง) 0")).toBeDisabled();
+      await model("CASE 8000 1").click();
+      await expect
+        .element(view.getByText("Offset holes", { exact: true }))
+        .toBeVisible();
+      await expect
+        .element(view.getByText("Straight holes", { exact: true }))
+        .not.toBeInTheDocument();
+      await expect
+        .element(view.getByRole("status").filter({ hasText: "Showing" }))
+        .toHaveTextContent("Showing 1 of 4 parts");
+      await checkLayout();
+      await view.getByRole("button", { name: "Clear filters" }).click();
+      await expect
+        .element(view.getByText("Straight holes", { exact: true }))
+        .toBeVisible();
+      await expect.element(view.getByText("PART-A")).toBeVisible();
+    } finally {
+      rows.products = before;
+    }
+  });
   it("exports the filtered list without giving create access", async () => {
     const view = await mount();
     await view.getByRole("searchbox").fill("PART-A");

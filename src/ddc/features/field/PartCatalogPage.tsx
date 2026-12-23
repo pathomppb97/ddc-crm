@@ -30,6 +30,11 @@ import { useErpCatalogDemand } from "../useErpCatalogDemand";
 import { ErpDemandLine, ErpDemandStatus } from "./ErpDemandLine";
 import { canCreateSoRequest, soRequestLink } from "../../layout/navAccess";
 import { useFulfillmentAccess } from "../../providers/useFulfillmentAccess";
+import {
+  harvesterModels,
+  partFitment,
+  type HoleType,
+} from "../../domain/partFitment";
 import "./field-workspace.css";
 import { useDesktop } from "../../desktop/useDesktop";
 import { FieldDetails } from "../../desktop/FieldLinks";
@@ -37,6 +42,22 @@ import { downloadXlsx } from "../spreadsheet";
 import "../../desktop/FieldCatalog.css";
 
 const mediaPriority = { cad: 0, illustration: 1, photo: 2, missing: 3 };
+
+const HoleBadge = ({ holes, th }: { holes: HoleType; th: boolean }) => (
+  <span className="part-holes">
+    <svg viewBox="0 0 14 10" aria-hidden="true">
+      <circle cx="3.5" cy={holes === "offset" ? 7.5 : 5} r="2" />
+      <circle cx="10.5" cy={holes === "offset" ? 2.5 : 5} r="2" />
+    </svg>
+    {holes === "offset"
+      ? th
+        ? "รูเยื้อง"
+        : "Offset holes"
+      : th
+        ? "รูตรง"
+        : "Straight holes"}
+  </span>
+);
 
 export const PartCatalogPage = () => {
   const desktop = useDesktop();
@@ -46,6 +67,7 @@ export const PartCatalogPage = () => {
   const translate = useTranslate();
   const [query, setQuery] = useState("");
   const [familyFilter, setFamilyFilter] = useState("all");
+  const [modelFilter, setModelFilter] = useState("all");
   const [imageFilter, setImageFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState("images");
   const [demandOnly, setDemandOnly] = useState(false);
@@ -65,6 +87,7 @@ export const PartCatalogPage = () => {
   const reset = () => {
     setQuery("");
     setFamilyFilter("all");
+    setModelFilter("all");
     setDemandOnly(false);
     setImageFilter("all");
   };
@@ -108,6 +131,15 @@ export const PartCatalogPage = () => {
     [families, locale],
   );
 
+  const modelCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of products) {
+      const model = partFitment(p.part_number)?.model;
+      if (model) counts.set(model, (counts.get(model) ?? 0) + 1);
+    }
+    return counts;
+  }, [products]);
+
   const matches = useMemo(() => {
     return products
       .filter((p) => {
@@ -120,13 +152,19 @@ export const PartCatalogPage = () => {
         ) {
           return false;
         }
+        if (
+          modelFilter !== "all" &&
+          partFitment(p.part_number)?.model !== modelFilter
+        ) {
+          return false;
+        }
         return matchesPart(p, query);
       })
       .map((prod) => ({
         prod,
         images: partMedia(prod.part_number, prod.custom_fields),
       }));
-  }, [products, familyFilter, query, demandOnly, demandByProduct]);
+  }, [products, familyFilter, modelFilter, query, demandOnly, demandByProduct]);
   const withImages = matches.filter(({ images }) => images.length > 0).length;
   const withStep = matches.filter(
     ({ images }) => images[0]?.original?.kind === "cad",
@@ -349,6 +387,7 @@ export const PartCatalogPage = () => {
             {(query ||
               demandOnly ||
               familyFilter !== "all" ||
+              modelFilter !== "all" ||
               imageFilter !== "all") && (
               <button type="button" onClick={reset}>
                 {th ? "ล้างตัวกรอง" : "Clear filters"}
@@ -365,166 +404,198 @@ export const PartCatalogPage = () => {
         )}
       </section>
 
-      {isError ? (
-        <div role="alert" className="field-results">
-          {th ? "โหลดรายการสินค้าไม่สำเร็จ" : "Could not load products."}
-          <button type="button" onClick={() => void refetch()}>
-            {th ? "ลองอีกครั้ง" : "Retry"}
-          </button>
-        </div>
-      ) : isPending || (demandOnly && demandPending) ? (
-        <div
-          className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
-          aria-busy="true"
-        >
-          {Array.from({ length: 6 }).map((_, idx) => (
+      <div className="part-browse">
+        <section className="part-models" aria-labelledby="part-models-title">
+          <h2 id="part-models-title">
+            {th ? "รุ่นรถตัดอ้อย" : "Harvester model"}
+          </h2>
+          <div>
+            {[
+              { key: "all", label: th ? "ทุกรุ่น" : "All models" },
+              ...harvesterModels,
+            ].map(({ key, label }) => {
+              const count =
+                key === "all" ? products.length : (modelCounts.get(key) ?? 0);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={modelFilter === key}
+                  disabled={!count && modelFilter !== key}
+                  onClick={() => setModelFilter(key)}
+                >
+                  {label}
+                  <span>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+        <div className="part-results">
+          {isError ? (
+            <div role="alert" className="field-results">
+              {th ? "โหลดรายการสินค้าไม่สำเร็จ" : "Could not load products."}
+              <button type="button" onClick={() => void refetch()}>
+                {th ? "ลองอีกครั้ง" : "Retry"}
+              </button>
+            </div>
+          ) : isPending || (demandOnly && demandPending) ? (
             <div
-              key={idx}
-              className="h-36 animate-pulse rounded-lg border border-border bg-card"
-            />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
-            <Package
-              className="size-8 text-muted-foreground/60"
-              aria-hidden="true"
-            />
-            <p className="text-sm text-muted-foreground">
-              {locale === "th"
-                ? "ไม่พบพาร์ทที่ตรงกับคำค้นหา ลองเปลี่ยนหมวดหมู่หรือล้างคำค้น"
-                : "No parts match your search. Try another category or clear the query."}
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="field-products">
-          {filtered.map(({ prod, images }, idx) => {
-            const demand = demandByProduct.get(String(prod.id));
-            const famName =
-              prod.node_id != null
-                ? familyNameById.get(String(prod.node_id))
-                : undefined;
-            return (
-              <Card
-                key={String(prod.id)}
-                size="sm"
-                className="flex flex-col justify-between"
-              >
-                <CardContent className="flex flex-1 flex-col gap-3">
-                  <PartThumbnail
-                    images={images}
-                    partNumber={prod.part_number}
-                    eager={idx < 3}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">
-                        {prod.part_number}
-                      </span>
-                      {famName && (
-                        <span className="truncate text-xs text-muted-foreground">
-                          {famName}
-                        </span>
-                      )}
-                    </div>
-                    <Link
-                      to={`/products/${prod.id}/show`}
-                      className="mt-1.5 block text-sm font-semibold leading-snug text-foreground underline-offset-2 hover:text-primary hover:underline"
-                    >
-                      {locale === "en" && prod.name_en
-                        ? prod.name_en
-                        : prod.name}
-                    </Link>
-                    <ErpDemandLine
-                      demand={erpDemand}
-                      partNumber={String(prod.part_number)}
-                      crmName={String(prod.name ?? "")}
-                      th={th}
-                    />
-                    {demand && (
-                      <div className="mt-1 text-xs font-medium text-primary tabular-nums">
-                        {th ? "ยอดที่ต้องการ " : "Field demand "}
-                        {[...demand]
-                          .map(
-                            ([unit, qty]) =>
-                              `${qty.toLocaleString(th ? "th-TH" : "en-GB")} ${unit || (th ? "ไม่ระบุหน่วย" : "unit unknown")}`,
-                          )
-                          .join(" · ")}
-                      </div>
-                    )}
-                  </div>
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                    {desktop ? (
-                      <FieldDetails
-                        resource="products"
-                        id={prod.id}
-                        label={th ? "ดูสเปก" : "View specs"}
-                        context={prod.part_number}
+              className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
+              aria-busy="true"
+            >
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-36 animate-pulse rounded-lg border border-border bg-card"
+                />
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
+                <Package
+                  className="size-8 text-muted-foreground/60"
+                  aria-hidden="true"
+                />
+                <p className="text-sm text-muted-foreground">
+                  {locale === "th"
+                    ? "ไม่พบพาร์ทที่ตรงกับคำค้นหา ลองเปลี่ยนหมวดหมู่หรือล้างคำค้น"
+                    : "No parts match your search. Try another category or clear the query."}
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="field-products">
+              {filtered.map(({ prod, images }, idx) => {
+                const demand = demandByProduct.get(String(prod.id));
+                const holes = partFitment(prod.part_number)?.holes;
+                const famName =
+                  prod.node_id != null
+                    ? familyNameById.get(String(prod.node_id))
+                    : undefined;
+                return (
+                  <Card
+                    key={String(prod.id)}
+                    size="sm"
+                    className="flex flex-col justify-between"
+                  >
+                    <CardContent className="flex flex-1 flex-col gap-3">
+                      <PartThumbnail
+                        images={images}
+                        partNumber={prod.part_number}
+                        eager={idx < 3}
                       />
-                    ) : (
-                      <Link
-                        to={`/products/${prod.id}/show`}
-                        className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                      >
-                        {locale === "th"
-                          ? "ดูสเปคและรายละเอียด"
-                          : "View specs & details"}
-                      </Link>
-                    )}
-                    {canVisit && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        nativeButton={false}
-                        render={
-                          <Link
-                            to={`/field-visit?productId=${encodeURIComponent(prod.id)}`}
-                          />
-                        }
-                        aria-label={
-                          th
-                            ? `เพิ่ม ${prod.part_number} ในบันทึก`
-                            : `Add ${prod.part_number} to visit`
-                        }
-                      >
-                        <Plus className="size-3.5" aria-hidden="true" />
-                        {locale === "th" ? "เพิ่มในบันทึก" : "Add to visit"}
-                      </Button>
-                    )}
-                    {canRequestSo && prod.part_number && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        nativeButton={false}
-                        render={
-                          <Link
-                            to={soRequestLink({
-                              item: String(prod.part_number),
-                            })}
-                          />
-                        }
-                        aria-label={
-                          th
-                            ? `เพิ่ม ${prod.part_number} ในคำขอ SO`
-                            : `Add ${prod.part_number} to SO request`
-                        }
-                      >
-                        <ClipboardPlus
-                          className="size-3.5"
-                          aria-hidden="true"
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">
+                            {prod.part_number}
+                          </span>
+                          {holes && <HoleBadge holes={holes} th={th} />}
+                          {famName && (
+                            <span className="truncate text-xs text-muted-foreground">
+                              {famName}
+                            </span>
+                          )}
+                        </div>
+                        <Link
+                          to={`/products/${prod.id}/show`}
+                          className="mt-1.5 block text-sm font-semibold leading-snug text-foreground underline-offset-2 hover:text-primary hover:underline"
+                        >
+                          {locale === "en" && prod.name_en
+                            ? prod.name_en
+                            : prod.name}
+                        </Link>
+                        <ErpDemandLine
+                          demand={erpDemand}
+                          partNumber={String(prod.part_number)}
+                          crmName={String(prod.name ?? "")}
+                          th={th}
                         />
-                        {th ? "เพิ่มในคำขอ SO" : "Add to SO request"}
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+                        {demand && (
+                          <div className="mt-1 text-xs font-medium text-primary tabular-nums">
+                            {th ? "ยอดที่ต้องการ " : "Field demand "}
+                            {[...demand]
+                              .map(
+                                ([unit, qty]) =>
+                                  `${qty.toLocaleString(th ? "th-TH" : "en-GB")} ${unit || (th ? "ไม่ระบุหน่วย" : "unit unknown")}`,
+                              )
+                              .join(" · ")}
+                          </div>
+                        )}
+                      </div>
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                        {desktop ? (
+                          <FieldDetails
+                            resource="products"
+                            id={prod.id}
+                            label={th ? "ดูสเปก" : "View specs"}
+                            context={prod.part_number}
+                          />
+                        ) : (
+                          <Link
+                            to={`/products/${prod.id}/show`}
+                            className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                          >
+                            {locale === "th"
+                              ? "ดูสเปคและรายละเอียด"
+                              : "View specs & details"}
+                          </Link>
+                        )}
+                        {canVisit && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            nativeButton={false}
+                            render={
+                              <Link
+                                to={`/field-visit?productId=${encodeURIComponent(prod.id)}`}
+                              />
+                            }
+                            aria-label={
+                              th
+                                ? `เพิ่ม ${prod.part_number} ในบันทึก`
+                                : `Add ${prod.part_number} to visit`
+                            }
+                          >
+                            <Plus className="size-3.5" aria-hidden="true" />
+                            {locale === "th" ? "เพิ่มในบันทึก" : "Add to visit"}
+                          </Button>
+                        )}
+                        {canRequestSo && prod.part_number && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            nativeButton={false}
+                            render={
+                              <Link
+                                to={soRequestLink({
+                                  item: String(prod.part_number),
+                                })}
+                              />
+                            }
+                            aria-label={
+                              th
+                                ? `เพิ่ม ${prod.part_number} ในคำขอ SO`
+                                : `Add ${prod.part_number} to SO request`
+                            }
+                          >
+                            <ClipboardPlus
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
+                            {th ? "เพิ่มในคำขอ SO" : "Add to SO request"}
+                          </Button>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 };
