@@ -11,7 +11,7 @@ const fields = [
   "OrderCreationDateTime",
   "RequestedReceiptDate",
 ];
-// The register synchronizes recent orders. Customer history reads older headers
+// The register synchronizes recent and open orders. Customer history reads older headers
 // on demand without persisting them or expanding the scheduled sync window.
 export async function readCustomerOrderPage(
   token: string,
@@ -92,6 +92,41 @@ WHERE crm_erp_sales_orders.request_id IS NULL OR (crm_erp_sales_orders.account=e
       requestId,
     );
 }
+const deliveryFields = [
+  "DeliveryAddressName",
+  "DeliveryAddressStreet",
+  "DeliveryAddressCity",
+  "FormattedDelveryAddress",
+];
+
+const text = (value: unknown): string | null =>
+  String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim() || null;
+
+/** A name without a street is not a delivery address. */
+function deliveryStatement(db: D1Database, h: Entity) {
+  const street = text(h.DeliveryAddressStreet);
+  const address =
+    street &&
+    (text(h.FormattedDelveryAddress) ??
+      [street, text(h.DeliveryAddressCity)].filter(Boolean).join(" "));
+  return db
+    .prepare(
+      `INSERT INTO crm_erp_delivery(so,name,address,checked_at) VALUES(?,?,?,?)
+ON CONFLICT(so) DO UPDATE SET name=excluded.name,address=excluded.address,checked_at=excluded.checked_at`,
+    )
+    .bind(
+      String(h.SalesOrderNumber),
+      text(h.DeliveryAddressName),
+      address,
+      new Date().toISOString(),
+    );
+}
+
+const BACKORDER = "Microsoft.Dynamics.DataEntities.SalesStatus'Backorder'";
+const STALE_ORDERS_PER_READ = 15;
+
 export async function syncSalesOrders(
   db: D1Database,
   token: string,
@@ -113,9 +148,11 @@ export async function syncSalesOrders(
   for (let i = 0; i < accounts.length; i += 15) {
     const chunk = accounts.slice(i, i + 15);
     const filter =
-      "dataAreaId eq 'ddc' and OrderCreationDateTime ge " +
+      "dataAreaId eq 'ddc' and (OrderCreationDateTime ge " +
       since +
-      " and (" +
+      " or SalesOrderStatus eq " +
+      BACKORDER +
+      ") and (" +
       chunk
         .map((x) => "OrderingCustomerAccountNumber eq '" + x + "'")
         .join(" or ") +
@@ -125,7 +162,7 @@ export async function syncSalesOrders(
       const rows = await odataGet(token, signal, {
         set: "SalesOrderHeadersV2",
         filter,
-        fields,
+        fields: [...fields, ...deliveryFields],
         order: ["OrderCreationDateTime desc", "SalesOrderNumber"],
         top: 250,
         skip,
@@ -138,10 +175,46 @@ export async function syncSalesOrders(
       if (rows.length < 250) break;
     }
   }
+  const recent = headers.size;
+  // An older order leaves the read above once it is no longer open. Read it by
+  // number until D365 reports a final status, so the register cannot go stale.
+  const stale = (
+    await db
+      .prepare(
+        "SELECT s.so FROM crm_erp_sales_orders s LEFT JOIN crm_erp_delivery d ON d.so=s.so WHERE (s.status NOT IN ('Invoiced','Canceled') OR d.so IS NULL) AND s.account IN (SELECT value FROM json_each(?)) ORDER BY s.so",
+      )
+      .bind(JSON.stringify(accounts))
+      .all<{ so: string }>()
+  ).results
+    .map((row) => row.so)
+    .filter((so) => validRef(so) && !headers.has(so));
+  for (let i = 0; i < stale.length; i += STALE_ORDERS_PER_READ) {
+    const chunk = stale.slice(i, i + STALE_ORDERS_PER_READ);
+    const rows = await odataGet(token, signal, {
+      set: "SalesOrderHeadersV2",
+      filter:
+        "dataAreaId eq 'ddc' and (" +
+        chunk.map((so) => "SalesOrderNumber eq '" + so + "'").join(" or ") +
+        ")",
+      fields: [...fields, ...deliveryFields],
+      order: ["SalesOrderNumber"],
+      top: STALE_ORDERS_PER_READ,
+      skip: 0,
+    });
+    for (const row of rows) {
+      if (!chunk.includes(String(row.SalesOrderNumber)))
+        throw Error("Unexpected order");
+      headers.set(String(row.SalesOrderNumber), row);
+    }
+  }
   const values = [...headers.values()];
   for (let i = 0; i < values.length; i += 50)
-    await db.batch(values.slice(i, i + 50).map((h) => mirrorStatement(db, h)));
-  return { accounts: accounts.length, orders: values.length, since };
+    await db.batch(
+      values
+        .slice(i, i + 50)
+        .flatMap((h) => [mirrorStatement(db, h), deliveryStatement(db, h)]),
+    );
+  return { accounts: accounts.length, orders: recent, since };
 }
 export async function listMirrored(
   db: D1Database,
@@ -157,7 +230,8 @@ export async function listMirrored(
   const rows = await db
     .prepare(
       `WITH names AS (SELECT json_extract(j.value,'$.custom_fields.d365_master.customer_account') AS code,max(json_extract(j.value,'$.custom_fields.d365_master.customer_name')) AS customer FROM crm_collections c,json_each(c.body) j WHERE c.name='companies' GROUP BY code)
-SELECT s.*,n.customer,r.forecast_id,o.id AS tracking_id FROM crm_erp_sales_orders s JOIN names n ON n.code=s.account
+SELECT s.*,n.customer,r.forecast_id,o.id AS tracking_id,d.name AS delivery_name,d.address AS delivery_address FROM crm_erp_sales_orders s JOIN names n ON n.code=s.account
+LEFT JOIN crm_erp_delivery d ON d.so=s.so
 LEFT JOIN crm_so_requests r ON r.id=s.request_id
 LEFT JOIN crm_fulfillment_orders o ON o.id=(SELECT id FROM crm_fulfillment_orders WHERE upper(json_extract(body,'$.customerOrder.salesOrderNo'))=s.so OR order_no_key=s.so LIMIT 1)
 WHERE (? IS NULL OR s.account IN (SELECT value FROM json_each(?))) AND instr(upper(s.so||' '||s.account||' '||s.reference||' '||coalesce(n.customer,'')),?)>0 ORDER BY s.created_at DESC,s.so LIMIT 51 OFFSET ?`,

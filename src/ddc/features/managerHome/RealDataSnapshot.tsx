@@ -75,8 +75,8 @@ export function RealDataSnapshot({
             <div>
               <h2 className="text-sm font-semibold text-[var(--color-ink)]">
                 {t(
-                  "ใบสั่งขายจริงจาก D365 Production (90 วัน)",
-                  "D365 Production sales orders (90d)",
+                  "ใบสั่งขายจริงจาก D365 Production (ใบที่เปิดอยู่และ 90 วันล่าสุด)",
+                  "D365 Production sales orders (open and last 90 days)",
                 )}
               </h2>
               <p className="text-xs text-[var(--color-ink-muted)] tabular-nums">

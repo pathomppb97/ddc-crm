@@ -1,0 +1,40 @@
+npm notice run atomic-crm@0.1.0 npx
+npm notice run ^"vite^" --config vite.demo.config --port 5391 --strictPort
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.demo.config.ts:73:25). Use `import.meta.dirname` instead
+  - import "./permissions" without a file extension (src/ddc/domain/defaultPermissions.ts:5:8). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+  [32m[1mVITE[22m v8.3.5[39m  [2mready in [0m[1m1412[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5391[22m/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://169.254.83.107:[1m5391[22m/[39m  [2mTailscale[22m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://172.16.2.18:[1m5391[22m/[39m     [2mWi-Fi[22m
+[2m10:50:04[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m [2m[console.error] [22mBase UI: A component that acts as a button expected a native <button> because the `nativeButton` prop is true. Rendering a non-<button> removes native button semantics, which can impact forms and accessibility. Use a real <button> in the `render` prop, or set `nativeButton` to `false`.
+    at Button (http://localhost:5391/src/components/ui/button.tsx:33:25)
+    at DocumentsSection (http://localhost:5391/src/ddc/ui/DocumentsSection.tsx:52:39)
+    at ChildSections (http://localhost:5391/src/ddc/ui/ChildSection.tsx:112:66)
+    at ShowBody (http://localhost:5391/src/ddc/ui/GenericResource.tsx:244:37)
+    at GenericShow (http://localhost:5391/src/ddc/ui/GenericResource.tsx:325:29)
+    at getElement (http://localhost:5391/node_modules/.vite/deps/dist-CumPqPlt.js?v=dbe00fc9:12431:23)
+    at Resource (http://localhost:5391/node_modules/.vite/deps/dist-CumPqPlt.js?v=dbe00fc9:12418:12)
+    at http://localhost:5391/src/ddc/resources/ddcResources.tsx:62:25
+    at Array.map (<anonymous>)
+    at ddcResourceElements (http://localhost:5391/src/ddc/resources/ddcResources.tsx:60:59)
+    at DesktopAdmin (http://localhost:5391/src/components/atomic-crm/root/CRM.tsx:460:4)
+    at CRM (http://localhost:5391/src/components/atomic-crm/root/CRM.tsx:155:25)
+    at App (http://localhost:5391/demo/App.tsx:37:54)
+[2m10:50:20[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m [2m[console.error] [22mBase UI: A component that acts as a button expected a native <button> because the `nativeButton` prop is true. Rendering a non-<button> removes native button semantics, which can impact forms and accessibility. Use a real <button> in the `render` prop, or set `nativeButton` to `false`.
+    at Button (http://localhost:5391/src/components/ui/button.tsx:33:25)
+    at DocumentsSection (http://localhost:5391/src/ddc/ui/DocumentsSection.tsx:52:39)
+    at ChildSections (http://localhost:5391/src/ddc/ui/ChildSection.tsx:112:66)
+    at ShowBody (http://localhost:5391/src/ddc/ui/GenericResource.tsx:244:37)
+    at GenericShow (http://localhost:5391/src/ddc/ui/GenericResource.tsx:325:29)
+    at getElement (http://localhost:5391/node_modules/.vite/deps/dist-CumPqPlt.js?v=dbe00fc9:12431:23)
+    at Resource (http://localhost:5391/node_modules/.vite/deps/dist-CumPqPlt.js?v=dbe00fc9:12418:12)
+    at http://localhost:5391/src/ddc/resources/ddcResources.tsx:62:25
+    at Array.map (<anonymous>)
+    at ddcResourceElements (http://localhost:5391/src/ddc/resources/ddcResources.tsx:60:59)
+    at DesktopAdmin (http://localhost:5391/src/components/atomic-crm/root/CRM.tsx:460:4)
+    at CRM (http://localhost:5391/src/components/atomic-crm/root/CRM.tsx:155:25)
+    at App (http://localhost:5391/demo/App.tsx:37:54)

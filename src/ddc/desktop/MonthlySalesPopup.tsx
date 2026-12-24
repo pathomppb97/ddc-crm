@@ -23,13 +23,18 @@ import {
   type Translate,
 } from "../features/fulfillment/presentation";
 import {
+  isOpenMeasure,
   relevant,
   valueIn,
+  viewOf,
   type SalesTrendMeasure,
 } from "../features/salesTrendMeasure";
+import { ProductRanking } from "./ProductRanking";
 import "./monthly-sales.css";
 
 type Period = DashboardSalesTrendModel["totals"];
+type ListView = "documents" | "products";
+type BillKind = "invoice" | "credit_note";
 type Props = {
   model: DashboardSalesTrendModel;
   choices: SalesTrendMeasure[];
@@ -99,17 +104,29 @@ function SourceDocuments({
   measure,
   reason,
   single,
+  view,
+  onView,
+  kind,
+  onAll,
 }: {
   period: Period;
   measure: SalesTrendMeasure;
   reason: string;
   single: boolean;
+  view: ListView;
+  onView: (view: ListView) => void;
+  /** Set when a total was opened: only that document type, all months. */
+  kind: BillKind | null;
+  onAll: () => void;
 }) {
   const t = useText();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(20);
   const value = valueIn(period, measure);
-  const docs = byDocument(period.rows.filter((row) => relevant(row, measure)));
+  const lines = period.rows.filter(
+    (row) => relevant(row, measure) && (!kind || row.kind === kind),
+  );
+  const docs = byDocument(lines);
   const needle = query.trim().toLocaleLowerCase();
   const matches = needle
     ? docs.filter((doc) =>
@@ -136,7 +153,15 @@ function SourceDocuments({
     >
       <div className="ms-caption" aria-live="polite">
         <h3>
-          {single ? t("รายการเอกสาร", "Documents") : monthName(period, t)}
+          {kind
+            ? kind === "invoice"
+              ? t("ใบแจ้งหนี้", "Invoices")
+              : t("ใบลดหนี้", "Credit notes")
+            : !single
+              ? monthName(period, t)
+              : view === "products"
+                ? t("สินค้าขายดี", "Top products")
+                : t("รายการเอกสาร", "Documents")}
         </h3>
         {value !== null && (
           <span>
@@ -145,7 +170,37 @@ function SourceDocuments({
           </span>
         )}
       </div>
-      {docs.length > 0 && (
+      {kind && (
+        <div className="ms-views">
+          <button type="button" onClick={onAll}>
+            {t("ดูเอกสารทั้งหมด", "Show all documents")}
+          </button>
+        </div>
+      )}
+      {docs.length > 0 && !kind && (
+        <div
+          className="ms-views"
+          role="group"
+          aria-label={t("มุมมองรายการ", "List view")}
+        >
+          {(
+            [
+              ["documents", t("เอกสาร", "Documents")],
+              ["products", t("สินค้าขายดี", "Top products")],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={view === key}
+              onClick={() => onView(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {docs.length > 0 && view === "documents" && (
         <label className="ms-find">
           <Search size={17} aria-hidden="true" />
           <input
@@ -160,7 +215,9 @@ function SourceDocuments({
           />
         </label>
       )}
-      {!matches.length ? (
+      {view === "products" && docs.length > 0 ? (
+        <ProductRanking rows={lines} />
+      ) : !matches.length ? (
         <div className="ms-empty" role="status">
           <Inbox size={30} aria-hidden="true" />
           <b>
@@ -202,14 +259,18 @@ function SourceDocuments({
                 <summary>
                   <Icon aria-hidden="true" size={18} />
                   <span className="ms-identity">
-                    <b>
+                    <b>{first.customerName || first.customerCode}</b>
+                    <span>
                       {credit && <em>{label} </em>}
                       {first.documentNo || first.orderNo}
-                    </b>
-                    <span>{first.customerName || first.customerCode}</span>
+                    </span>
                   </span>
                   <span className="ms-number">
-                    <b>{money(cents / 100)}</b>
+                    <b>
+                      {lines.every((row) => row.valuation === "unpriced")
+                        ? "—"
+                        : money(cents / 100)}
+                    </b>
                     <span>{dateText(first.date, t)}</span>
                   </span>
                   <ChevronDown size={16} aria-hidden="true" />
@@ -231,7 +292,9 @@ function SourceDocuments({
                           ? t("ค้างส่ง", "Open")
                           : t("จำนวน", "Quantity")}{" "}
                         {count(row.openQty ?? row.quantity)} {row.unit} ·{" "}
-                        {money(row.valueExVat)}
+                        {row.valuation === "unpriced"
+                          ? "—"
+                          : money(row.valueExVat)}
                       </span>
                       <small>
                         {dateText(row.date, t)} ·{" "}
@@ -261,9 +324,15 @@ function SourceDocuments({
 function Overview({
   period,
   measure,
+  overdue,
+  kind,
+  onKind,
 }: {
+  overdue: DashboardSalesTrendModel["open"]["overdue"];
   period: Period;
   measure: SalesTrendMeasure;
+  kind: BillKind | null;
+  onKind: (kind: BillKind) => void;
 }) {
   const t = useText();
   const billed = measure === "invoices";
@@ -271,13 +340,7 @@ function Overview({
     ? t("ยอดออกบิลสุทธิก่อน VAT", "Net billed before VAT")
     : measure === "orders"
       ? t("จำนวน SO ค้างส่ง", "Open sales orders")
-      : measure === "verified"
-        ? t("ยอดค้างตามราคาขายย้อนหลัง", "Open value at historical prices")
-        : t("ยอดค้างตามราคาประมาณ", "Open value at estimated prices");
-  const priceLines =
-    billed || measure === "orders"
-      ? []
-      : period.rows.filter((row) => relevant(row, measure));
+      : t("มูลค่า SO ค้างส่งก่อน VAT", "Open order value before VAT");
   return (
     <section
       className="ms-overview"
@@ -289,58 +352,75 @@ function Overview({
       </div>
       {billed ? (
         <>
-          <div>
-            <span>
-              {t("ใบแจ้งหนี้", "Invoices")}
-              {period.invoiceCount != null &&
-                " (" + count(period.invoiceCount) + ")"}
-            </span>
-            <b>{money(period.invoiceExVat)}</b>
-          </div>
-          <div>
-            <span>
-              {t("ใบลดหนี้", "Credit notes")}
-              {period.creditNoteCount != null &&
-                " (" + count(period.creditNoteCount) + ")"}
-            </span>
-            <b
-              className={
-                period.creditExVat && period.creditExVat < 0
-                  ? "ms-red"
-                  : undefined
-              }
+          {(
+            [
+              [
+                "invoice",
+                t("ใบแจ้งหนี้", "Invoices"),
+                period.invoiceCount,
+                period.invoiceExVat,
+              ],
+              [
+                "credit_note",
+                t("ใบลดหนี้", "Credit notes"),
+                period.creditNoteCount,
+                period.creditExVat,
+              ],
+            ] as const
+          ).map(([key, label, documents, value]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={kind === key}
+              disabled={!documents}
+              onClick={() => onKind(key)}
             >
-              {money(period.creditExVat)}
-            </b>
-          </div>
+              <span>
+                {label}
+                {documents != null && " (" + count(documents) + ")"}
+                {!!documents && <ChevronRight aria-hidden="true" size={15} />}
+              </span>
+              <b className={value && value < 0 ? "ms-red" : undefined}>
+                {money(value)}
+              </b>
+            </button>
+          ))}
         </>
       ) : measure === "orders" ? (
         <>
           <div>
-            <span>{t("มูลค่าตามราคาขายย้อนหลัง", "At historical prices")}</span>
-            <b>{money(period.openVerifiedValue)}</b>
+            <span>{t("มูลค่าก่อน VAT", "Value before VAT")}</span>
+            <b>{money(period.openValue)}</b>
           </div>
           <div>
-            <span>{t("มูลค่าตามราคาประมาณ", "At estimated prices")}</span>
-            <b>{money(period.openEstimatedValue)}</b>
+            <span>{t("รายการเลยกำหนดส่ง", "Overdue lines")}</span>
+            <b className={overdue?.lines ? "ms-red" : undefined}>
+              {overdue ? count(overdue.lines) : "—"}
+            </b>
           </div>
         </>
       ) : (
         <>
           <div>
-            <span>
-              {t("SO ที่ใช้ราคานี้", "Orders using this price basis")}
-            </span>
+            <span>{t("จำนวน SO", "Sales orders")}</span>
             <b>
               {period.openOrderCount === null
                 ? "—"
-                : count(new Set(priceLines.map((row) => row.orderNo)).size)}
+                : count(period.openOrderCount)}
             </b>
           </div>
           <div>
-            <span>{t("รายการสินค้า", "Line items")}</span>
+            <span>
+              {t("รายการสินค้า", "Line items")}
+              {!!period.openUnpricedLineCount &&
+                " · " +
+                  t("ไม่มีราคา ", "No price ") +
+                  count(period.openUnpricedLineCount)}
+            </span>
             <b>
-              {period.openLineCount === null ? "—" : count(priceLines.length)}
+              {period.openLineCount === null
+                ? "—"
+                : count(period.openLineCount)}
             </b>
           </div>
         </>
@@ -357,34 +437,42 @@ export function MonthlySalesPopup({
   onMonth,
 }: Props) {
   const t = useText();
-  const { totals, months } = model;
+  // Kept here so the choice survives a change of month.
+  const [view, setView] = useState<ListView>("documents");
+  const [picked, setPicked] = useState<BillKind | null>(null);
+  const { totals, months } = viewOf(model, measure);
   const labels = {
     invoices: t("ยอดออกบิลสุทธิ", "Net billed"),
     line: t("ออเดอร์ลูกค้า", "Customer orders"),
     orders: t("SO ค้างส่ง", "Open SOs"),
-    verified: t("SO ราคาย้อนหลัง", "SO at past prices"),
-    estimated: t("SO ราคาประมาณ", "SO estimates"),
+    openValue: t("มูลค่า SO ค้างส่ง", "Open SO value"),
   };
   const bill = measure === "invoices";
+  const kind = bill ? picked : null;
   const source = bill ? "invoices" : "orders";
   const coverage = model.coverage[source];
-  const billing =
-    (bill || measure === "line") && model.access.invoices
+  // Live D365 source behind the figures on screen.
+  const live = isOpenMeasure(measure)
+    ? model.openOrders
+    : model.access.invoices
       ? model.billing
       : undefined;
   const reason = (p: Period) =>
-    billing?.status === "unavailable"
+    live?.status === "unavailable"
       ? t("อ่าน D365 ไม่สำเร็จ", "D365 unavailable")
-      : billing?.status === "unlinked"
+      : live?.status === "unlinked"
         ? t("ยังไม่ผูก D365", "No D365 link")
         : !coverage
           ? t("ไม่ทราบช่วงเอกสาร", "Unknown date range")
           : p.to < coverage.from || p.from > coverage.to
-            ? billing
+            ? live
               ? t("นอกช่วง D365", "Outside D365 dates")
               : t("ไม่มีข้อมูลในไฟล์", "Outside source dates")
-            : t("ยืนยันตัวกรองไม่ได้", "Unresolved filters");
-  const recent = [...months].reverse();
+            : p.openUnpricedLineCount
+              ? t("ไม่มีราคา", "No price")
+              : t("ยืนยันตัวกรองไม่ได้", "Unresolved filters");
+  // Open orders start at the earliest ship date, where late lines are.
+  const recent = isOpenMeasure(measure) ? months : [...months].reverse();
   const current =
     months.find((m) => m.from === selected) ??
     recent.find((m) => m.rows.some((row) => relevant(row, measure))) ??
@@ -402,7 +490,7 @@ export function MonthlySalesPopup({
           aria-label={t("ข้อมูลที่แสดง", "Sales measure")}
           className="ms-measures"
         >
-          {(["invoices", "line", "orders", "verified", "estimated"] as const)
+          {(["invoices", "line", "orders", "openValue"] as const)
             .filter((k) => choices.includes(k))
             .map((k) => (
               <button
@@ -429,7 +517,16 @@ export function MonthlySalesPopup({
         </div>
       ) : (
         <>
-          <Overview period={totals} measure={measure} />
+          <Overview
+            period={totals}
+            measure={measure}
+            overdue={model.open.overdue}
+            kind={kind}
+            onKind={(next) => {
+              setPicked(next === kind ? null : next);
+              setView("documents");
+            }}
+          />
           <div className={"ms-body" + (multi ? "" : " ms-single")}>
             {multi && (
               <section
@@ -464,8 +561,11 @@ export function MonthlySalesPopup({
                         key={m.from}
                         type="button"
                         className="ms-month"
-                        aria-pressed={m === current}
-                        onClick={() => onMonth(m.from)}
+                        aria-pressed={!kind && m === current}
+                        onClick={() => {
+                          setPicked(null);
+                          onMonth(m.from);
+                        }}
                         title={
                           dates(m, t) +
                           (partial
@@ -515,21 +615,25 @@ export function MonthlySalesPopup({
             )}
             {current && (
               <SourceDocuments
-                key={measure + current.from + current.to}
-                period={current}
+                key={measure + current.from + current.to + kind}
+                period={kind ? totals : current}
                 measure={measure}
                 reason={reason(current)}
                 single={!multi}
+                view={view}
+                onView={setView}
+                kind={kind}
+                onAll={() => setPicked(null)}
               />
             )}
           </div>
         </>
       )}
       <footer>
-        {billing ? (
+        {live ? (
           <DashboardSourceTag
             kind="d365"
-            asOf={billing.status === "live" ? billing.fetchedAt : null}
+            asOf={live.status === "live" ? live.fetchedAt : null}
             t={t}
           />
         ) : measure === "line" ? (
@@ -537,7 +641,7 @@ export function MonthlySalesPopup({
         ) : (
           <DashboardSourceTag kind="snapshot" asOf={model.asOf} t={t} />
         )}
-        {billing && (
+        {live && (
           <span>
             {t(
               "เฉพาะบัญชีลูกค้าที่ผูก D365 ใน CRM",
@@ -549,10 +653,13 @@ export function MonthlySalesPopup({
           <>
             <span>
               {bill
-                ? billing
+                ? live
                   ? t("ช่วงที่อ่านจาก D365", "D365 coverage")
                   : t("วันที่ใบแจ้งหนี้และใบลดหนี้", "Invoice and credit dates")
-                : t("กำหนดส่งตามไฟล์ SO", "SO scheduled ship dates")}{" "}
+                : t(
+                    "กำหนดส่งที่ขอ ทุกช่วงวันที่",
+                    "All requested ship dates",
+                  )}{" "}
               ·{" "}
               {coverage
                 ? dates(coverage, t)

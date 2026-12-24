@@ -111,12 +111,12 @@ it("switches from invoices to scheduled SOs and opens the exact source lines in 
     <CoreAdminContext>
       <DashboardSalesTrend
         model={model}
-        measure="estimated"
+        measure="openValue"
         onMeasureChange={change}
       />
     </CoreAdminContext>,
   );
-  await expect.element(screen.getByRole("combobox")).toHaveValue("estimated");
+  await expect.element(screen.getByRole("combobox")).toHaveValue("openValue");
   await screen.getByRole("combobox").selectOptions("orders");
   expect(change).toHaveBeenCalledWith("orders");
 });
@@ -155,6 +155,7 @@ it("keeps a single scale for partial months and separates zero, unavailable and 
       <DashboardSalesTrend popup model={model} />
     </CoreAdminContext>,
   );
+  await vi.waitUntil(() => document.querySelector(".ms-overview"));
   const months = [...document.querySelectorAll<HTMLButtonElement>(".ms-month")];
   expect(months).toHaveLength(4);
   const plots = months
@@ -172,7 +173,23 @@ it("keeps a single scale for partial months and separates zero, unavailable and 
     "−฿20.00",
   );
   expect(document.querySelectorAll(".ms-measures button")).toHaveLength(1);
-  await screen.getByRole("button", { name: /฿100.00/ }).click();
+  // A billed total opens its own documents across every month.
+  await screen.getByRole("button", { name: /^(ใบแจ้งหนี้|Invoices)/ }).click();
+  await expect.element(screen.getByText("INV-1")).toBeVisible();
+  expect(document.querySelectorAll(".ms-doc")).toHaveLength(1);
+  await screen
+    .getByRole("button", { name: /^(ใบลดหนี้|Credit notes)/ })
+    .click();
+  await expect.element(screen.getByText(/CREDIT-1/)).toBeVisible();
+  expect(document.querySelectorAll(".ms-doc")).toHaveLength(1);
+  months[0].click();
+  await expect.element(screen.getByText("INV-1")).toBeVisible();
+  await screen
+    .getByRole("button", { name: /สินค้าขายดี|Top products/ })
+    .click();
+  await expect.element(screen.getByRole("combobox")).toBeVisible();
+  expect(document.querySelectorAll(".ms-rank li").length).toBeGreaterThan(0);
+  await screen.getByRole("button", { name: /^(เอกสาร|Documents)$/ }).click();
   const search = screen.getByRole("searchbox");
   await search.fill("part-b");
   await expect.element(screen.getByText("INV-1")).toBeVisible();
@@ -206,7 +223,7 @@ it("shows the D365 reading time and posted lines without attributing them to an 
           ...salesEvidenceRows[0],
           kind: "invoice",
           linkedCompanyId: "1",
-          sourceId: "D365",
+          sourceId: "D365" as const,
           sourceRow: 15,
           documentKey: "DOC-1",
           lineBeforeAdjustment: 500,
@@ -224,6 +241,7 @@ it("shows the D365 reading time and posted lines without attributing them to an 
       <DashboardSalesTrend popup model={model} />
     </CoreAdminContext>,
   );
+  await vi.waitUntil(() => document.querySelector(".ms-overview"));
   expect(
     view.container.querySelector('[data-testid="dashboard-source-tag"]')
       ?.textContent,
@@ -238,4 +256,77 @@ it("shows the D365 reading time and posted lines without attributing them to an 
   expect(view.container.textContent).not.toMatch(
     /CSV|Historical files|ไฟล์ย้อนหลัง/,
   );
+});
+
+it("lists open orders from D365 for all ship dates and labels a line without a price", async () => {
+  const base = {
+    ...salesEvidenceRows[0],
+    kind: "open_order" as const,
+    sourceId: "D365" as const,
+    linkedCompanyId: "1",
+    sourceRow: 3,
+    unit: "EA",
+    openQty: 4,
+  };
+  const model = buildDashboardSalesTrend(
+    {
+      asOf: salesEvidenceAsOf,
+      openOrders: {
+        status: "live",
+        fetchedAt: "2026-12-22T09:10:00Z",
+        today: "2026-12-22",
+      },
+      access: { orders: "all", invoices: null },
+      coverage: {
+        invoices: null,
+        orders: { from: "2026-05-12", to: "2026-12-30" },
+      },
+      rows: [
+        {
+          ...base,
+          id: "late",
+          orderNo: "SSO-LATE",
+          documentNo: "SSO-LATE",
+          date: "2026-05-12",
+          valueExVat: 0,
+          valuation: "unpriced",
+        },
+        {
+          ...base,
+          id: "next",
+          orderNo: "SSO-NEXT",
+          documentNo: "SSO-NEXT",
+          date: "2026-12-30",
+          valueExVat: 250,
+          valuation: "order_price",
+        },
+      ],
+    },
+    { from: "2026-12-01", to: "2026-12-22" },
+  );
+  const view = await render(
+    <CoreAdminContext>
+      <DashboardSalesTrend popup model={model} measure="openValue" />
+    </CoreAdminContext>,
+  );
+  await vi.waitUntil(() => document.querySelector(".ms-overview"));
+  expect(document.querySelector(".ms-overview strong")?.textContent).toBe(
+    "฿250.00",
+  );
+  // The month holds one line without a price: unknown, not zero.
+  const late = document.querySelector('.ms-month[aria-pressed="true"]');
+  expect(late?.textContent).toMatch(/No price|ไม่มีราคา/);
+  expect(document.querySelector(".ms-number b")?.textContent).toBe("—");
+  expect(
+    view.container.querySelector('[data-testid="dashboard-source-tag"]')
+      ?.textContent,
+  ).toMatch(/D365 Production.*16:10/);
+  // A row leads with the customer and keeps the document number below.
+  const identity = document.querySelector(".ms-doc .ms-identity");
+  expect(identity?.querySelector("b")?.textContent).toBe(base.customerName);
+  expect(identity?.querySelector("span")?.textContent).toBe("SSO-LATE");
+  await view.getByText("SSO-LATE").click();
+  await expect
+    .element(view.getByText(/SSO-LATE.*3.*(No price|ไม่มีราคา)/))
+    .toBeVisible();
 });

@@ -1,4 +1,5 @@
 import { readBilling, type BillingToken } from "./billing.ts";
+import { readOpenOrders } from "./openOrders.ts";
 import { isFieldSales } from "./salesScope.ts";
 import {
   dashboardScope,
@@ -9,11 +10,8 @@ import {
 import { jsonResponse } from "./http.ts";
 import {
   salesEvidenceAsOf,
-  salesEvidenceRows,
   summarizeSalesEvidence,
   salesEvidenceCatalog,
-  salesEvidenceCoverage,
-  type SalesEvidenceRow,
 } from "../src/ddc/domain/salesEvidence.ts";
 import { masterKind } from "../src/ddc/domain/orderProductGroup.ts";
 import { buildFamilyLookup } from "../src/ddc/domain/productFamily.ts";
@@ -28,29 +26,6 @@ function intersect(...scopes: (Scope | undefined)[]): Scope | undefined {
   return scopes.includes("own") ? "own" : "all";
 }
 
-// Apply the business close only to reviewed SO lines, never to live jobs.
-const closedLines = new Set([
-  "SSO2611578|2026-10-31|1DD17626|1043|9",
-  "SSO2614611|2026-11-28|1DD05012|1044|120",
-  "SSO2614612|2026-11-28|1DD17630|1016|20",
-  "SSO2614612|2026-11-28|1DD17617|1016|120",
-  "SSO2615610|2026-11-24|1DD17625|1045|4",
-  "SSO2615610|2026-11-24|1DD17629|1045|10",
-  "SSO2618558|2026-11-25|1DD17008|1011|10",
-  "SSO2618558|2026-11-25|1DD17009|1011|10",
-  "SSO2616847|2026-11-24|1DD05023|1002|1000",
-]);
-function isClosed(row: SalesEvidenceRow) {
-  return (
-    row.kind === "open_order" &&
-    salesEvidenceAsOf === "2026-11-26" &&
-    closedLines.has(
-      [row.orderNo, row.date, row.partNumber, row.companyId, row.openQty].join(
-        "|",
-      ),
-    )
-  );
-}
 const normalizedKey = (value: string) =>
   value.normalize("NFKC").trim().toUpperCase();
 
@@ -165,8 +140,6 @@ export async function handleDashboardHistory(
       `SELECT CAST(json_extract(j.value,'$.id') AS TEXT) AS id,
             json_extract(j.value,'$.name') AS name,
             json_extract(j.value,'$.sales_id') AS owner,
-            json_extract(j.value,'$.customer_code') AS code,
-            json_extract(j.value,'$.custom_fields.erp_customer_code') AS erpCode,
             CASE WHEN json_extract(j.value,'$.custom_fields.d365_master.company')='ddc'
              AND json_extract(j.value,'$.custom_fields.d365_master.environment')='production'
             THEN json_extract(j.value,'$.custom_fields.d365_master.customer_account') END AS account
@@ -176,44 +149,30 @@ export async function handleDashboardHistory(
       id: string;
       name: string;
       owner: number | null;
-      code: string | null;
-      erpCode: string | null;
       account: string | null;
     }>();
   const master = new Map(results.map((row) => [row.id, row]));
-  const sameText = (a: string | null, b: string) =>
-    !!a &&
-    a.normalize("NFKC").trim().toLowerCase() ===
-      b.normalize("NFKC").trim().toLowerCase();
-  const match = (row: SalesEvidenceRow) => {
-    const company = master.get(String(row.companyId));
-    return company &&
-      (sameText(company.code, row.customerCode) ||
-        sameText(company.erpCode, row.customerCode) ||
-        sameText(company.name, row.customerName))
-      ? company
-      : undefined;
-  };
-  const authorized = salesEvidenceRows.filter((row) => {
-    if (row.kind !== "open_order") return false;
-    const scope = orders;
-    return (
-      scope === "all" ||
-      (scope === "own" && Number(match(row)?.owner) === 1_000_000 + account.id)
-    );
-  });
-  const billing = invoices
-    ? await readBilling(
-        results,
-        invoices === "own" ? 1_000_000 + account.id : null,
-        authorizeBilling,
-        request.signal,
-      )
-    : null;
-  const visible = [
-    ...authorized.filter((row) => !isClosed(row)),
-    ...(billing?.rows ?? []),
-  ];
+  const ownerOf = (scope: Scope) =>
+    scope === "own" ? 1_000_000 + account.id : null;
+  const [open, billing] = await Promise.all([
+    orders
+      ? readOpenOrders(
+          results,
+          ownerOf(orders),
+          authorizeBilling,
+          request.signal,
+        )
+      : null,
+    invoices
+      ? readBilling(
+          results,
+          ownerOf(invoices),
+          authorizeBilling,
+          request.signal,
+        )
+      : null,
+  ]);
+  const visible = [...(open?.rows ?? []), ...(billing?.rows ?? [])];
   const visibleOrders = new Set(
     visible.filter((row) => row.kind === "open_order").map((r) => r.orderNo),
   );
@@ -243,13 +202,9 @@ export async function handleDashboardHistory(
         reportScope === "all" && customers === "all",
       )
     : null;
-  const familyByProduct = new Map<string, { part: string; family: string }>();
   const familyByPart = new Map<string, string | null>();
   const productScope = read("products");
   if (productScope && (visible.length || lineOrders?.length)) {
-    const onlyVisible = JSON.stringify([
-      ...new Set(visible.map((row) => String(row.productId))),
-    ]);
     const ownerFilter = productScope === "all" ? 1 : 0;
     const owner = 1_000_000 + account.id;
     const [catalog, nodes] = await db.batch<Record<string, unknown>>([
@@ -258,15 +213,9 @@ export async function handleDashboardHistory(
           `SELECT CAST(json_extract(j.value,'$.id') AS TEXT) AS id,
           json_extract(j.value,'$.part_number') AS part, json_extract(j.value,'$.name') AS name, json_extract(j.value,'$.node_id') AS node
         FROM crm_collections c,json_each(c.body) j WHERE c.name='products'
-        AND (?=1 OR CAST(json_extract(j.value,'$.id') AS TEXT) IN (SELECT value FROM json_each(?)))
         AND (?=1 OR json_extract(j.value,'$.sales_id')=?)`,
         )
-        .bind(
-          lineOrders?.length || billing?.rows.length ? 1 : 0,
-          onlyVisible,
-          ownerFilter,
-          owner,
-        ),
+        .bind(ownerFilter, owner),
       db
         .prepare(
           `SELECT json_extract(j.value,'$.id') AS id,json_extract(j.value,'$.level') AS level,json_extract(j.value,'$.code') AS code,
@@ -293,12 +242,6 @@ export async function handleDashboardHistory(
         key,
         family === null || familyByPart.has(key) ? null : String(family),
       );
-      if (family !== null) {
-        familyByProduct.set(String(product.id), {
-          part: product.part,
-          family: String(family),
-        });
-      }
     }
     for (const order of lineOrders ?? []) {
       for (const line of order.lines) {
@@ -312,35 +255,13 @@ export async function handleDashboardHistory(
   return jsonResponse(200, {
     asOf: salesEvidenceAsOf,
     billing: billing?.billing,
+    openOrders: open?.openOrders,
     lineOrders,
     coverage: {
       invoices: billing?.coverage ?? null,
-      orders: orders ? salesEvidenceCoverage.orders : null,
+      orders: open?.coverage ?? null,
     },
     access: { orders: orders ?? null, invoices: invoices ?? null, canCreate },
-    closedOrders: authorized
-      .filter(isClosed)
-      .map(
-        ({
-          orderNo,
-          date,
-          customerName,
-          partNumber,
-          openQty,
-          unit,
-          sourceRow,
-          id,
-        }) => ({
-          orderNo,
-          date,
-          customerName,
-          partNumber,
-          openQty,
-          unit,
-          sourceRow,
-          id,
-        }),
-      ),
     summary: summarizeSalesEvidence(visible),
     catalog:
       orders === "all" &&
@@ -354,25 +275,18 @@ export async function handleDashboardHistory(
         ? salesEvidenceCatalog
         : null,
     rows: visible.map((row) => {
-      if (row.sourceId === "D365")
-        return {
-          ...row,
-          linkedCompanyId: row.companyId,
-          productFamilyId:
-            familyByPart.get(normalizedKey(row.partNumber)) ?? null,
-          trackingId: null,
-        };
-      const company = match(row);
-      const job = byOrder.get(normalizedKey(row.orderNo));
-      const product = familyByProduct.get(String(row.productId));
+      const job =
+        row.kind === "open_order"
+          ? byOrder.get(normalizedKey(row.orderNo))
+          : undefined;
+      const companyIds = row.linkedCompanyIds ?? [row.companyId];
       return {
         ...row,
-        linkedCompanyId: company?.id ?? null,
+        linkedCompanyId: row.companyId,
         productFamilyId:
-          product && sameText(product.part, row.partNumber)
-            ? product.family
-            : null,
-        trackingId: company && job?.companyId === company.id ? job.id : null,
+          familyByPart.get(normalizedKey(row.partNumber)) ?? null,
+        trackingId:
+          job && companyIds.includes(String(job.companyId)) ? job.id : null,
       };
     }),
   });

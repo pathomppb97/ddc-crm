@@ -9,9 +9,8 @@ export const measures = {
     "Customer orders and billed sales",
   ],
   invoices: ["ยอดสุทธิใบแจ้งหนี้หลังใบลดหนี้", "Net invoiced after credits"],
-  orders: ["จำนวน SO ค้างในรายงาน", "Open orders in export"],
-  verified: ["มูลค่า SO ตามราคาขายย้อนหลัง", "Open value at historical prices"],
-  estimated: ["มูลค่า SO ราคาประมาณ", "Open value at estimated prices"],
+  orders: ["จำนวน SO ค้างส่ง", "Open sales orders"],
+  openValue: ["มูลค่า SO ค้างส่งก่อน VAT", "Open order value before VAT"],
 } as const;
 
 export type SalesTrendMeasure = keyof typeof measures;
@@ -24,18 +23,24 @@ export function valueIn(period: Period, measure: SalesTrendMeasure) {
       return period.netInvoicedExVat;
     case "orders":
       return period.openOrderCount;
-    case "verified":
-      return period.openVerifiedValue;
-    case "estimated":
-      return period.openEstimatedValue;
+    case "openValue":
+      return period.openValue;
   }
 }
 export function relevant(row: TrendDocument, measure: SalesTrendMeasure) {
-  if (measure === "invoices") return row.kind !== "open_order";
-  if (row.kind !== "open_order") return false;
-  return (
-    measure === "orders" ||
-    row.valuation ===
-      (measure === "verified" ? "verified_price" : "estimated_price")
-  );
+  return measure === "invoices"
+    ? row.kind !== "open_order"
+    : row.kind === "open_order";
+}
+
+export function isOpenMeasure(measure: SalesTrendMeasure): boolean {
+  return measure === "orders" || measure === "openValue";
+}
+
+/** Open orders cover every ship date. Other measures follow the selected period. */
+export function viewOf(
+  model: DashboardSalesTrendModel,
+  measure: SalesTrendMeasure,
+): Pick<DashboardSalesTrendModel, "totals" | "months"> {
+  return isOpenMeasure(measure) ? model.open : model;
 }

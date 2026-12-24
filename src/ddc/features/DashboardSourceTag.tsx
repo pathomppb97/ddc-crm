@@ -45,19 +45,26 @@ export function DashboardSourceTag({
 
 export function BillingNotice({
   billing,
+  openOrders,
   failed,
   busy,
   onRetry,
   t,
 }: {
   billing?: DashboardBilling;
+  openOrders?: DashboardBilling;
   failed?: boolean;
   busy?: boolean;
   onRetry: () => void;
   t: Translate;
 }) {
-  if (!failed && (!billing || billing.status === "live")) return null;
-  const unlinked = !failed && billing?.status === "unlinked";
+  const billingDown = failed || billing?.status === "unavailable";
+  const ordersDown = failed || openOrders?.status === "unavailable";
+  const unlinked =
+    !billingDown &&
+    !ordersDown &&
+    (billing?.status === "unlinked" || openOrders?.status === "unlinked");
+  if (!billingDown && !ordersDown && !unlinked) return null;
   return (
     <div
       className="ddc-banner-warning flex flex-wrap items-center justify-between gap-2 rounded-lg px-4 py-2.5 text-sm"
@@ -69,10 +76,20 @@ export function BillingNotice({
               "ไม่มีลูกค้าที่ผูกบัญชี D365 ในขอบเขตที่เลือก กรุณาตรวจตัวกรองและผู้รับผิดชอบ",
               "No D365 customers in this scope. Check customer links, filters and assignments.",
             )
-          : t(
-              "อ่านใบแจ้งหนี้และใบลดหนี้จาก D365 ไม่สำเร็จ จึงยังแสดงยอดออกบิลไม่ได้",
-              "D365 invoices and credit notes could not be read. Billing totals are unavailable.",
-            )}
+          : billingDown && ordersDown
+            ? t(
+                "อ่านข้อมูลจาก D365 ไม่สำเร็จ จึงยังแสดงยอดออกบิลและ SO ค้างส่งไม่ได้",
+                "D365 could not be read. Billing and open sales orders are unavailable.",
+              )
+            : ordersDown
+              ? t(
+                  "อ่าน SO ค้างส่งจาก D365 ไม่สำเร็จ จึงยังแสดงยอดค้างส่งไม่ได้",
+                  "D365 open sales orders could not be read. Open order totals are unavailable.",
+                )
+              : t(
+                  "อ่านใบแจ้งหนี้และใบลดหนี้จาก D365 ไม่สำเร็จ จึงยังแสดงยอดออกบิลไม่ได้",
+                  "D365 invoices and credit notes could not be read. Billing totals are unavailable.",
+                )}
       </span>
       <button
         type="button"
@@ -100,6 +117,7 @@ export function SalesLineReference({
     sourceRow: number;
     orderNo: string;
     lineBeforeAdjustment?: number;
+    valuation?: string;
   };
   t: Translate;
 }) {
@@ -108,6 +126,7 @@ export function SalesLineReference({
       <>
         D365{row.orderNo && " · SO " + row.orderNo} · {t("บรรทัด", "line")}{" "}
         {row.sourceRow}
+        {row.valuation === "unpriced" && <> · {t("ไม่มีราคา", "No price")}</>}
         {row.lineBeforeAdjustment != null && (
           <>
             {" "}

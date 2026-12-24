@@ -3,7 +3,11 @@ import { remoteWorkspaceEnabled } from "@/ddc/providers/remoteWorkspace";
 import { fulfillmentRequest } from "../features/fulfillment/client";
 import type { Queue } from "../features/fulfillment/requests/types";
 import { roleKind, type NavKey } from "./roleNav";
-import { pendingCoCheckCount } from "./useRoleLanding";
+
+/** Requests waiting for the manager co-check (`pending` = Actual confirmed). */
+export const pendingCoCheckCount = (queue?: Queue | null) =>
+  queue?.requests.filter((r) => r.status === "pending" && r.canReview !== false)
+    .length ?? 0;
 
 /**
  * The co-check queue shares the landing query cache. Both managers and

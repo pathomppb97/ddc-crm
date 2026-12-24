@@ -73,7 +73,6 @@ import { ManagerHome } from "./managerHome/ManagerHome";
 import { RealDataSnapshot } from "./managerHome/RealDataSnapshot";
 import "./managerHome/managerHome.css";
 import { BillingNotice, DashboardSourceTag } from "./DashboardSourceTag";
-import { dateText } from "./fulfillment/presentation";
 
 const FILTER_KEYS = [
   "from",
@@ -366,6 +365,20 @@ export const DashboardView = ({
     historyModel?.totals.lineOrders != null ? historyModel.totals : null;
   const billing = historyModel?.billing;
   const billingDates = historyModel?.coverage.invoices;
+  const openTotals = historyModel?.access.orders
+    ? historyModel.open.totals
+    : null;
+  const overdueOrders = historyModel?.open.overdue;
+  const openOrders = historyModel?.openOrders;
+  const openSource = openOrders && (
+    <DashboardSourceTag kind="d365" asOf={openOrders.fetchedAt} t={t} />
+  );
+  const openMissing =
+    openOrders?.status === "unlinked"
+      ? t("ไม่มีลูกค้าที่ผูก D365", "No linked D365 customers")
+      : openOrders?.status === "unavailable"
+        ? t("อ่าน D365 ไม่สำเร็จ", "D365 unavailable")
+        : t("ยืนยันตัวกรองไม่ได้", "Unresolved filters");
   const billWindow = billingDates
     ? t("ช่วงเอกสารบิล", "Billing records") +
       " " +
@@ -655,8 +668,8 @@ export const DashboardView = ({
     if (historyModel) {
       if (historyModel.access.orders)
         exportRows.push({
-          metric: t("วันที่ไฟล์อ้างอิง SO ค้างส่ง", "Open SO reference date"),
-          value: historyModel.asOf,
+          metric: t("เวลาที่อ่าน SO ค้างส่งจาก D365", "Open SO read from D365"),
+          value: historyModel.openOrders?.fetchedAt ?? "—",
         });
       if (historyModel.access.invoices)
         exportRows.push({
@@ -821,6 +834,7 @@ export const DashboardView = ({
       {focus !== "survey" && (
         <BillingNotice
           billing={billing}
+          openOrders={openOrders}
           failed={desktop && !reports && history.isError}
           t={t}
           busy={history.isFetching}
@@ -1231,10 +1245,7 @@ export const DashboardView = ({
                   </p>
                 )}
                 <div className="sales-reports">
-                  {((historyModel &&
-                    (historyModel.totals.openOrderCount !== null ||
-                      historyModel.totals.openVerifiedValue !== null ||
-                      historyModel.totals.openEstimatedValue !== null)) ||
+                  {(openTotals ||
                     demand.unitTotals.size > 0 ||
                     demand.requirements !== null) && (
                     <details className="sales-secondary">
@@ -1245,80 +1256,76 @@ export const DashboardView = ({
                         )}
                       </summary>
                       <div className="ddc-kpi-grid">
-                        {historyModel &&
-                          historyModel.totals.openOrderCount !== null && (
+                        {openTotals && (
+                          <>
                             <KpiTile
-                              label={t(
-                                "SO ค้างตามไฟล์ต้นทาง",
-                                "Open SOs in source export",
-                              )}
-                              value={count(historyModel.totals.openOrderCount)}
-                              hint={t(
-                                `${count(historyModel.totals.openLineCount ?? 0)} รายการ ตามกำหนดส่ง · ข้อมูล ณ ${historyModel.asOf}`,
-                                `${count(historyModel.totals.openLineCount ?? 0)} lines by scheduled ship date · as of ${historyModel.asOf}`,
-                              )}
-                              source={
-                                <DashboardSourceTag
-                                  kind="snapshot"
-                                  asOf={historyModel.asOf}
-                                  t={t}
-                                />
+                              label={t("SO ค้างส่ง", "Open sales orders")}
+                              value={
+                                openTotals.openOrderCount === null
+                                  ? "—"
+                                  : count(openTotals.openOrderCount)
                               }
+                              hint={
+                                openTotals.openLineCount === null
+                                  ? openMissing
+                                  : t(
+                                      `${count(openTotals.openLineCount)} รายการ · ทุกกำหนดส่ง`,
+                                      `${count(openTotals.openLineCount)} lines · all ship dates`,
+                                    )
+                              }
+                              source={openSource}
                               onClick={() => showSales("orders")}
                             />
-                          )}
-                        {historyModel &&
-                          historyModel.totals.openVerifiedValue !== null && (
                             <KpiTile
-                              label={t(
-                                "มูลค่า SO ค้างตามราคาขายย้อนหลัง",
-                                "Open SO value at historical prices",
-                              )}
-                              value={formatMoney(
-                                historyModel.totals.openVerifiedValue,
-                                locale,
-                                "฿",
-                              )}
-                              hint={t(
-                                "เฉพาะบรรทัดที่มีราคาขายย้อนหลัง · ตามกำหนดส่ง",
-                                "Historically priced lines · by scheduled ship date",
-                              )}
-                              source={
-                                <DashboardSourceTag
-                                  kind="snapshot"
-                                  asOf={historyModel.asOf}
-                                  t={t}
-                                />
+                              label={t("มูลค่า SO ค้างส่ง", "Open order value")}
+                              value={
+                                openTotals.openValue === null
+                                  ? "—"
+                                  : formatMoney(
+                                      openTotals.openValue,
+                                      locale,
+                                      "฿",
+                                    )
                               }
-                              onClick={() => showSales("verified")}
+                              hint={
+                                openTotals.openLineCount === null
+                                  ? openMissing
+                                  : t(
+                                      "ก่อน VAT และส่วนลดท้ายใบ",
+                                      "Before VAT and order-level discounts",
+                                    ) +
+                                    (openTotals.openUnpricedLineCount
+                                      ? t(
+                                          ` · ไม่มีราคา ${count(openTotals.openUnpricedLineCount)} รายการ`,
+                                          ` · ${count(openTotals.openUnpricedLineCount)} lines without a price`,
+                                        )
+                                      : "")
+                              }
+                              source={openSource}
+                              onClick={() => showSales("openValue")}
                             />
-                          )}
-                        {historyModel &&
-                          historyModel.totals.openEstimatedValue !== null && (
                             <KpiTile
-                              label={t(
-                                "มูลค่า SO ค้างตามราคาประมาณ",
-                                "Open SO value at estimated prices",
-                              )}
-                              value={formatMoney(
-                                historyModel.totals.openEstimatedValue,
-                                locale,
-                                "฿",
-                              )}
-                              hint={t(
-                                "เฉพาะบรรทัดที่ใช้ราคาประมาณ · ตามกำหนดส่ง",
-                                "Estimated-price lines · by scheduled ship date",
-                              )}
-                              source={
-                                <DashboardSourceTag
-                                  kind="snapshot"
-                                  asOf={historyModel.asOf}
-                                  t={t}
-                                />
+                              label={t("SO เลยกำหนดส่ง", "Overdue open orders")}
+                              alert={!!overdueOrders?.lines}
+                              value={
+                                overdueOrders
+                                  ? count(overdueOrders.lines) +
+                                    t(" รายการ", " lines")
+                                  : "—"
                               }
-                              onClick={() => showSales("estimated")}
+                              hint={
+                                overdueOrders
+                                  ? t(
+                                      `${count(overdueOrders.orders)} SO · กำหนดส่งก่อนวันนี้`,
+                                      `${count(overdueOrders.orders)} orders · ship date before today`,
+                                    )
+                                  : openMissing
+                              }
+                              source={openSource}
+                              onClick={() => showSales("orders")}
                             />
-                          )}
+                          </>
+                        )}
                         {demand.unitTotals.size > 0 && (
                           <KpiTile
                             label={t(
@@ -1552,14 +1559,12 @@ export const DashboardView = ({
                       <>
                         {historyModel.access.invoices && " · "}
                         {t(
-                          "SO ค้างส่งตามกำหนดส่งในไฟล์อ้างอิง ณ",
-                          "Open SOs by scheduled ship date in the file dated",
-                        )}{" "}
-                        {dateText(historyModel.asOf, t)}
+                          "SO ค้างส่งนับทุกกำหนดส่ง ไม่ขึ้นกับช่วงวันที่ที่เลือก",
+                          "Open orders count every ship date, whatever period is selected",
+                        )}
                       </>
                     )}
-                    {(historyModel.totals.invoiceCoverage === "partial" ||
-                      historyModel.totals.openCoverage === "partial") && (
+                    {historyModel.totals.invoiceCoverage === "partial" && (
                       <>
                         {" "}
                         ·{" "}
@@ -1658,24 +1663,12 @@ export const DashboardView = ({
                           />
                           {historyModel.totals.rows.length === 0 &&
                             !lineTotals?.lineOrderCount &&
-                            (historyModel.coverage.orders ||
-                              historyModel.coverage.invoices) && (
+                            historyModel.coverage.invoices && (
                               <Button
                                 variant="link"
                                 onClick={() => {
-                                  const ranges = [
-                                    historyModel.coverage.orders,
-                                    historyModel.coverage.invoices,
-                                  ].filter((x) => x !== null);
-                                  const start = ranges
-                                    .map((x) => x.from)
-                                    .sort()
-                                    .at(0);
-                                  const end = ranges
-                                    .map((x) => x.to)
-                                    .sort()
-                                    .at(-1);
-                                  if (start && end) setRange(start, end);
+                                  const range = historyModel.coverage.invoices;
+                                  if (range) setRange(range.from, range.to);
                                 }}
                               >
                                 {t(

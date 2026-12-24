@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { OrderPreviewLink as Link } from "./OrderPreviewLink";
 import { OrderDisclosure } from "./OrderDisclosure";
+import { deliveryText } from "./deliveryText";
 import { fulfillmentRequest } from "./client";
 import { useText } from "./presentation";
 type Row = {
@@ -19,6 +20,8 @@ type Row = {
   checked_at: string;
   forecast_id?: string;
   tracking_id?: string;
+  delivery_name?: string | null;
+  delivery_address?: string | null;
 };
 type Response = {
   rows: Row[];
@@ -65,8 +68,8 @@ export function ErpOrderRegister({
         </h2>
         <span className="text-muted-foreground">
           {t(
-            "ลูกค้าที่ผูกรหัส CRM · ดึงย้อนหลัง 90 วันทุก 5 นาที · ไม่บวกยอดซ้ำ",
-            "Mapped customers · 90-day sync every 5 min · excluded from CRM totals",
+            "ลูกค้าที่ผูกรหัส CRM · ใบที่เปิดอยู่ทุกอายุและใบใน 90 วันล่าสุด อัปเดตทุก 5 นาที · ไม่บวกยอดซ้ำ",
+            "Mapped customers · every open order plus the last 90 days, synced every 5 min · excluded from CRM totals",
           )}
         </span>
       </div>
@@ -134,6 +137,9 @@ export function ErpOrderRegister({
               <div className="mt-2 space-y-2">
                 <p>
                   Customer: {r.account} · Reference: {r.reference || "—"}
+                </p>
+                <p>
+                  {t("สถานที่จัดส่ง", "Delivery address")}: {deliveryText(r)}
                 </p>
                 <p>
                   {t("วันที่เปิด", "Created")} {r.created_at.slice(0, 10)} ·{" "}

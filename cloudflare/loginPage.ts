@@ -293,7 +293,7 @@ form.addEventListener("submit", async (event) => {
     if(desktop.matches && byId("remember").checked)try{localStorage.setItem(savedIdKey,byId("username").value)}catch{}
     const orderLink = location.hash === "#/fulfillment" || location.hash.startsWith("#/fulfillment?");
     const dashboardPeriod = /^#[/][?]from=[0-9]{4}-[0-9]{2}-[0-9]{2}&to=[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(location.hash);
-    const destination = orderLink || dashboardPeriod || (location.hash === "#/work" || location.hash.startsWith("#/work?")) ? "/" + location.hash : "/#/work";
+    const destination = orderLink || dashboardPeriod || (location.hash === "#/work" || location.hash.startsWith("#/work?")) ? "/" + location.hash : "/";
     history.replaceState(null, "", destination);
     location.reload();
   } catch {

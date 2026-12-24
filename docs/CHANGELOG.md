@@ -1,5 +1,37 @@
 # DDC Agriculture CRM — Enterprise Changelog
 
+## 2026-12-23 — Harvester model filter in the product catalog
+
+- The catalog filters products by 11 harvester models and shows how many products each has.
+- Shear plate cards show straight or offset holes. Model and hole type come from drawings DDC-MC-461 to DDC-MC-472, recorded in `src/ddc/domain/partFitment.ts`. Parts without a drawing for hole type show no badge.
+
+## Unreleased: Product group chart in monthly sales
+
+- Top products opens with a product group donut; a group opens its products, and a product opens its customers.
+- Invoice and credit note totals open their documents for the whole period.
+
+## Unreleased: Dashboard is the start page
+
+- Every role starts on the Dashboard after sign-in; Sales and Sales Admin menus include it. Deep links still open.
+
+## Unreleased: top products in monthly sales
+
+- The monthly sales popup can rank the selected month by product, by value or quantity.
+
+## Unreleased: motorcycle sprockets left out
+
+- Posted sales and open SO lines whose item name is a motorcycle sprocket are no longer ingested.
+
+## Unreleased: D365 delivery and customer addresses
+
+- The sales order register and tracked orders with an SO show the D365 header delivery address.
+- Customer addresses can be imported from D365; off until the `CUSTOMER_ADDRESS_SYNC` binding is `true`.
+- Deploy order: apply `cloudflare/migrations/0011_erp_delivery.sql`, then deploy.
+
+## 2026-12-22 — Live open sales orders
+
+The dashboard reads [open sales orders](ddc/ERP-INTEGRATION.md#open-sales-orders) from D365 Production instead of the 26 November export. It shows the order count, the value at order prices and the overdue lines. The order register keeps open orders of any age until D365 closes them.
+
 ## 2026-12-21 — D365 billing
 
 Dashboard, Analytics, customer lists and Customer 360 now read [posted invoices and credit notes](ddc/ERP-INTEGRATION.md#posted-invoices-and-credit-notes) from D365 Production. Field sales can read assigned accounts with existing sales access. The CRM displays the read time or an explicit unavailable state. Legacy open-order valuations retain their own source.

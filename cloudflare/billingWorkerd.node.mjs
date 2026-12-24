@@ -92,6 +92,9 @@ async function setup(t) {
       assert.equal(q.get("cross-company"), "true");
       assert.equal(q.get("$count"), "true");
       assert.equal(q.get("$orderby"), "SourceKey");
+      // Open sales order lines have their own tests.
+      if (u.pathname.endsWith("/SalesLineCDREntities"))
+        return Response.json({ "@odata.count": 0, value: [] });
       assert.ok(filter.startsWith("dataAreaId eq 'ddc' and "));
       calls.push(filter);
       if (

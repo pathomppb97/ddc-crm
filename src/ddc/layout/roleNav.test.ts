@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   bottomItemsFor,
   isNavActive,
-  landingFor,
   mainItemsFor,
   NAV_ITEMS,
   roleNavFor,
 } from "./roleNav";
-import { pendingCoCheckCount } from "./useRoleLanding";
+import { pendingCoCheckCount } from "./useNavCounts";
 
 const ROLES = [
   "sales_rep",
@@ -21,9 +20,9 @@ const ROLES = [
 const labels = (role: string) => mainItemsFor(role).map((i) => i.label.th);
 
 describe("role navigation", () => {
-  it("keeps every role at six main items or fewer, without Excel", () => {
+  it("keeps every role at seven main items or fewer, without Excel", () => {
     for (const role of ROLES) {
-      expect(mainItemsFor(role).length).toBeLessThanOrEqual(6);
+      expect(mainItemsFor(role).length).toBeLessThanOrEqual(7);
       expect(bottomItemsFor(role).length).toBeLessThanOrEqual(4);
     }
     for (const item of Object.values(NAV_ITEMS))
@@ -33,6 +32,7 @@ describe("role navigation", () => {
   it("gives Sales their work menu and the SO FAB", () => {
     for (const role of ["sales_rep", "sales_engineer"]) {
       expect(labels(role)).toEqual([
+        "แดชบอร์ด",
         "งานของฉัน",
         "คำขอ SO ของฉัน",
         "บันทึกเข้าพบ",
@@ -41,26 +41,23 @@ describe("role navigation", () => {
         "ปฏิทิน",
       ]);
       expect(roleNavFor(role).fab).toBe(true);
-      expect(landingFor(role)).toBe("/work");
     }
   });
 
   it("gives Sales Admin the confirmation queue", () => {
     expect(labels("sales_admin")).toEqual([
+      "แดชบอร์ด",
       "คิวยืนยันคำขอ SO",
       "ออเดอร์และการส่งมอบ",
       "ลูกค้า",
       "ปฏิทิน",
     ]);
     expect(roleNavFor("sales_admin").fab).toBe(true);
-    expect(landingFor("sales_admin")).toBe("/fulfillment?tab=requests");
   });
 
-  it("lands managers on co-check only when work is pending", () => {
+  it("counts the requests waiting for a manager", () => {
     expect(labels("sales_manager")[0]).toBe("รอตรวจร่วม");
     expect(roleNavFor("sales_manager").fab).toBe(false);
-    expect(landingFor("sales_manager", 0)).toBe("/");
-    expect(landingFor("sales_manager", 2)).toBe("/fulfillment?tab=requests");
     expect(
       pendingCoCheckCount({
         admin: false,

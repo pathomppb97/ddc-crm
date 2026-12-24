@@ -115,7 +115,6 @@ import {
   SETTINGS_PATH,
 } from "./roleNav";
 import { MobileBottomBar } from "./MobileBottomBar";
-import { useRoleLanding } from "./useRoleLanding";
 import { isPreview, PreviewContext } from "../desktop/preview";
 const DesktopPreview = lazy(() =>
   import("../desktop/DesktopPreview").then((m) => ({
@@ -914,7 +913,6 @@ export const DdcLayout = ({
 }: CoreLayoutProps & { children: ReactNode }) => {
   useConfigurationLoader();
   const nav = useNavigation();
-  useRoleLanding(nav.roleKey);
   const { pathname } = useLocation();
   const [errorInfo, setErrorInfo] = useState<React.ErrorInfo | undefined>();
   const desktop = useDesktop();

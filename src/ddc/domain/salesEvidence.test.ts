@@ -19,8 +19,8 @@ describe("historical sales evidence", () => {
       openOrderCount: 25,
       openLineCount: 47,
       openQtyByUnit: { pcs: 39_495, set: 20 },
-      openVerifiedValue: 2_482_247.82,
-      openEstimatedValue: 2_376_011.85,
+      openValue: 4_858_259.67,
+      openUnpricedLineCount: 0,
     });
     expect(
       summary.periods.find((month) => month.month === "2026-10"),

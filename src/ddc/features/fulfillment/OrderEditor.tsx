@@ -106,7 +106,7 @@ export function OrderEditor({
       customerOrder: { salesOrderNo: source.orderNo },
       companyId: source.companyId,
       lines: source.lines.map((line) => ({ ...newLine(), ...line })),
-      notes: `Open SO export ${source.asOf} · open_so_agri_unified_clean.csv · rows ${source.sourceRows.join(", ")}`,
+      notes: `D365 ${source.orderNo} · read ${source.asOf} · lines ${source.sourceRows.join(", ")}`,
     };
   });
   const [recordId] = useState(() => initial?.id ?? crypto.randomUUID());

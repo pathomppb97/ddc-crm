@@ -48,3 +48,30 @@ it("offers retry on failed reads and explains missing customer links separately"
   await view.rerender(notice("live"));
   await expect.element(view.getByRole("button")).not.toBeInTheDocument();
 });
+
+it("names the D365 figures that could not be read", async () => {
+  const live = { status: "live" as const, fetchedAt: null };
+  const down = { status: "unavailable" as const, fetchedAt: null };
+  const view = await render(
+    <BillingNotice
+      t={english}
+      billing={live}
+      openOrders={down}
+      onRetry={vi.fn()}
+    />,
+  );
+  await expect
+    .element(view.getByText(/Open order totals are unavailable/))
+    .toBeVisible();
+  await view.rerender(
+    <BillingNotice
+      t={english}
+      billing={down}
+      openOrders={down}
+      onRetry={vi.fn()}
+    />,
+  );
+  await expect
+    .element(view.getByText(/Billing and open sales orders are unavailable/))
+    .toBeVisible();
+});

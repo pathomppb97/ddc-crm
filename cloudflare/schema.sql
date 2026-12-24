@@ -142,3 +142,8 @@ CREATE TABLE IF NOT EXISTS crm_so_deleted (
   forecast_id TEXT PRIMARY KEY REFERENCES crm_forecasts(id),
   deleted_at TEXT NOT NULL, deleted_by TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS crm_erp_delivery (
+  so TEXT PRIMARY KEY, name TEXT, address TEXT,
+  checked_at TEXT NOT NULL
+);

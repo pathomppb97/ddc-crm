@@ -7,6 +7,8 @@ import {
   measures,
   valueIn,
   relevant,
+  isOpenMeasure,
+  viewOf,
   type SalesTrendMeasure,
 } from "./salesTrendMeasure";
 import { SalesLineReference } from "./DashboardSourceTag";
@@ -84,31 +86,33 @@ export function DashboardSalesTrend({
       />
     );
   const isInvoice = measure === "invoices";
+  const { totals, months } = viewOf(model, measure);
+  const source = isInvoice ? model.billing : model.openOrders;
   const currency = measure === "orders" ? t("Order", "orders") : "THB";
   const window = isInvoice ? model.coverage.invoices : model.coverage.orders;
   const missingLabel = (period: Period) => {
-    if (isInvoice && model.billing?.status === "unavailable")
+    if (source?.status === "unavailable")
       return t("อ่าน D365 ไม่สำเร็จ", "D365 unavailable");
-    if (isInvoice && model.billing?.status === "unlinked")
+    if (source?.status === "unlinked")
       return t("ยังไม่ผูก D365", "No D365 link");
     if (!window) return t("ไม่ทราบช่วงเอกสาร", "Date coverage unknown");
     if (period.to < window.from || period.from > window.to)
       return t("นอกช่วงเอกสาร", "Outside source dates");
+    if (period.openUnpricedLineCount) return t("ไม่มีราคา", "No price");
     return t("ยืนยันตัวกรองไม่ได้", "Filter match unresolved");
   };
-  const values = model.months.map((m) => valueIn(m, measure) ?? 0);
+  const values = months.map((m) => valueIn(m, measure) ?? 0);
   const negative = Math.abs(Math.min(0, ...values)),
     positive = Math.max(0, ...values);
   const totalScale = negative + positive || 1;
   const zero = (100 * negative) / totalScale;
-  const detail = model.months.find((m) => m.from === selected);
+  const detail = months.find((m) => m.from === selected);
   const documents = detail?.rows.filter((row) => relevant(row, measure)) ?? [];
   const sourceTitle = isInvoice
     ? (model.billing ? "D365 · " : "") +
       t("วันที่ใบแจ้งหนี้ / ใบลดหนี้", "Invoice / credit note dates")
-    : t("กำหนดส่งตาม Open SO ณ", "Scheduled ship dates in SO export as of") +
-      " " +
-      model.asOf;
+    : (source ? "D365 · " : "") +
+      t("SO ค้างส่งทุกกำหนดส่ง", "Open orders for all ship dates");
   return (
     <section
       className="min-w-0 space-y-3"
@@ -142,8 +146,12 @@ export function DashboardSalesTrend({
             {window
               ? window.from + " – " + window.to
               : t("ยังไม่มีช่วงวันที่ที่ตรวจสอบได้", "No verified date window")}
-            . {t("ช่วงที่เลือก", "Selected period")} {model.totals.from} –{" "}
-            {model.totals.to}
+            {!isOpenMeasure(measure) && (
+              <>
+                . {t("ช่วงที่เลือก", "Selected period")} {totals.from} –{" "}
+                {totals.to}
+              </>
+            )}
           </p>
           {(isInvoice ? model.access.invoices : model.access.orders) ===
             "own" && (
@@ -162,24 +170,24 @@ export function DashboardSalesTrend({
               )}
             </p>
           )}
-          {model.totals.unresolved > 0 && (
+          {totals.unresolved > 0 && (
             <p className="text-xs">
               {t(
                 "รายการที่ยืนยันเงื่อนไขตัวกรองไม่ได้",
                 "Lines lacking a confirmed filter match",
               )}{" "}
-              · {n(model.totals.unresolved)}
+              · {n(totals.unresolved)}
             </p>
           )}
           <div
             className={
-              model.months.length > 13
+              months.length > 13
                 ? "max-h-[32rem] space-y-1 overflow-y-auto"
                 : "space-y-1"
             }
             aria-label={measures[measure][locale === "th" ? 0 : 1]}
           >
-            {model.months.map((month, i) => {
+            {months.map((month, i) => {
               const value = valueIn(month, measure);
               const label =
                 month.from.slice(0, 7) === month.to.slice(0, 7)
@@ -245,7 +253,7 @@ export function DashboardSalesTrend({
               );
             })}
           </div>
-          {model.months.some(
+          {months.some(
             (m) =>
               (isInvoice ? m.invoiceCoverage : m.openCoverage) === "partial",
           ) && (
@@ -274,7 +282,7 @@ export function DashboardSalesTrend({
                     {amount(detail.creditExVat)} THB
                   </p>
                 )}
-              {valueIn(detail, measure) === null && (
+              {valueIn(detail, measure) === null && !documents.length && (
                 <p>
                   {t(
                     "ไม่มีหลักฐานเพียงพอสำหรับแสดงยอดในช่วงและตัวกรองนี้",
@@ -311,8 +319,10 @@ export function DashboardSalesTrend({
                         : t("จำนวน", "Quantity")}{" "}
                       {n(row.openQty ?? row.quantity)} {row.unit}
                       {" · "}
-                      {amount(row.valueExVat)} THB ·{" "}
-                      <SalesLineReference row={row} t={t} />
+                      {row.valuation === "unpriced"
+                        ? "—"
+                        : amount(row.valueExVat) + " THB"}{" "}
+                      · <SalesLineReference row={row} t={t} />
                     </p>
                   </li>
                 ))}

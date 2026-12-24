@@ -1,6 +1,6 @@
 /**
  * Role-based navigation (redesign spec section 2, "menu per role").
- * Pure configuration: role -> main items (max 6), mobile bottom bar, landing.
+ * Pure configuration: role -> main items (max 7), mobile bottom bar.
  * Secondary items live under "ทุกเมนู" (the collapsible module list).
  * UI-only; server ACL stays the enforcement point.
  */
@@ -166,13 +166,12 @@ export interface RoleNavConfig {
   bottom: NavKey[];
   /** Floating "+ คำขอ SO" button in the bottom bar. */
   fab: boolean;
-  /** Static landing; the manager landing depends on the co-check queue. */
-  landing: string;
 }
 
 export const ROLE_NAV: Record<RoleKind, RoleNavConfig> = {
   sales: {
     main: [
+      "dashboard",
       "work",
       "myRequests",
       "visitLog",
@@ -180,21 +179,18 @@ export const ROLE_NAV: Record<RoleKind, RoleNavConfig> = {
       "catalog",
       "calendar",
     ],
-    bottom: ["work", "visitLog", "customers"],
+    bottom: ["dashboard", "work", "visitLog", "customers"],
     fab: true,
-    landing: "/work",
   },
   sales_admin: {
-    main: ["requestQueue", "orders", "customers", "calendar"],
-    bottom: ["requestQueue", "orders", "customers"],
+    main: ["dashboard", "requestQueue", "orders", "customers", "calendar"],
+    bottom: ["dashboard", "requestQueue", "orders", "customers"],
     fab: true,
-    landing: REQUESTS_PATH,
   },
   manager: {
     main: ["cocheck", "dashboard", "orders", "team", "customers"],
     bottom: ["cocheck", "dashboard", "orders", "customers"],
     fab: false,
-    landing: "/",
   },
   admin: {
     main: [
@@ -207,13 +203,11 @@ export const ROLE_NAV: Record<RoleKind, RoleNavConfig> = {
     ],
     bottom: ["dashboard", "orders", "customers"],
     fab: false,
-    landing: "/",
   },
   other: {
     main: ["dashboard", "work", "orders", "customers", "catalog", "calendar"],
     bottom: ["dashboard", "orders", "customers"],
     fab: false,
-    landing: "/",
   },
 };
 
@@ -240,13 +234,6 @@ export const mainItemsFor = (roleKey: unknown): RoleNavItem[] =>
 
 export const bottomItemsFor = (roleKey: unknown): RoleNavItem[] =>
   roleNavFor(roleKey).bottom.map((key) => NAV_ITEMS[key]);
-
-/** Landing route; managers go to the co-check queue only when it has work. */
-export function landingFor(roleKey: unknown, pendingCoCheck = 0): string {
-  if (roleKind(roleKey) === "manager" && pendingCoCheck > 0)
-    return REQUESTS_PATH;
-  return roleNavFor(roleKey).landing;
-}
 
 /** Active state that also respects `?tab=` (requests vs order register). */
 export function isNavActive(to: string, pathname: string, search: string) {

@@ -17,7 +17,13 @@ export interface SalesEvidenceRow {
   quantity: number;
   openQty: number | null;
   valueExVat: number;
-  valuation: "invoiced" | "verified_price" | "estimated_price";
+  valuation:
+    | "invoiced"
+    | "order_price"
+    | "unpriced"
+    // Archived export rows only.
+    | "verified_price"
+    | "estimated_price";
   priceBasis: string;
   period: string;
   sourceId: "INT-01" | "INT-02" | "INT-03" | "D365";

@@ -74,8 +74,7 @@ describe("LINE orders in the monthly sales trend", () => {
       netInvoicedExVat: null,
       invoiceCoverage: "none",
       openOrderCount: historical.totals.openOrderCount,
-      openVerifiedValue: historical.totals.openVerifiedValue,
-      openEstimatedValue: historical.totals.openEstimatedValue,
+      openValue: historical.totals.openValue,
     });
     expect(model.months[1]).toMatchObject({
       lineOrders: [lineOrder],
@@ -207,8 +206,7 @@ describe("monthly sales evidence", () => {
       openOrderCount: 25,
       openLineCount: 47,
       openQtyByUnit: { pcs: 39495, set: 20 },
-      openVerifiedValue: 2482247.82,
-      openEstimatedValue: 2376011.85,
+      openValue: 4858259.67,
       invoiceCoverage: "partial",
       openCoverage: "partial",
     });
@@ -306,9 +304,7 @@ describe("monthly sales evidence", () => {
     expect(
       output
         .filter(
-          (l) =>
-            l.period.startsWith("Total ") &&
-            l.metric === "Outstanding quantity in export",
+          (l) => l.period.startsWith("Total ") && l.metric === "Open quantity",
         )
         .map((l) => [l.unit, l.value])
         .sort(),
@@ -423,5 +419,122 @@ describe("D365 billing scope and provenance", () => {
         row.metric.includes("D365"),
       ),
     ).toBe(false);
+  });
+});
+
+describe("live open orders", () => {
+  const sample = payload.rows.find((row) => row.kind === "open_order")!;
+  const order = (id: string, date: string, changes = {}) => ({
+    ...sample,
+    id,
+    date,
+    orderNo: "SSO-" + id,
+    sourceId: "D365" as const,
+    unit: "EA",
+    openQty: 2,
+    valueExVat: 100,
+    valuation: "order_price" as const,
+    linkedCompanyId: "a",
+    productFamilyId: "1",
+    ...changes,
+  });
+  const live = {
+    ...payload,
+    openOrders: {
+      status: "live" as const,
+      fetchedAt: "2026-12-22T09:00:00Z",
+      today: "2026-12-22",
+      linkedCompanyIds: ["a", "b"],
+    },
+    coverage: {
+      invoices: null,
+      orders: { from: "2026-05-12", to: "2027-01-25" },
+    },
+    rows: [
+      order("1", "2026-05-12"),
+      order("2", "2026-12-22"),
+      order("3", "2027-01-25", { linkedCompanyId: "b" }),
+      order("4", "2027-01-25", { valuation: "unpriced", valueExVat: 0 }),
+    ],
+  };
+  const today = { from: "2026-12-01", to: "2026-12-22" };
+
+  it("counts every ship date whatever period is selected, and lists late lines", () => {
+    const { open } = buildDashboardSalesTrend(live, today);
+    expect(open.totals).toMatchObject({
+      openOrderCount: 4,
+      openLineCount: 4,
+      openQtyByUnit: { EA: 8 },
+      openValue: 300,
+      openUnpricedLineCount: 1,
+      openCoverage: "full",
+    });
+    // A line due today is not late yet.
+    expect(open.overdue).toEqual({ orders: 1, lines: 1, value: 100 });
+    expect(open.months).toHaveLength(9);
+    expect(open.months[0]).toMatchObject({
+      from: "2026-05-01",
+      to: "2026-05-31",
+      openLineCount: 1,
+    });
+    expect(open.months[1].openLineCount).toBe(0);
+    expect(open.months.at(-1)).toMatchObject({ openLineCount: 2 });
+  });
+
+  it("applies customer and product filters", () => {
+    const filtered = buildDashboardSalesTrend(
+      live,
+      { ...today, country: "TH" },
+      ["b"],
+    );
+    expect(filtered.open.totals.openLineCount).toBe(1);
+    expect(filtered.open.overdue).toMatchObject({ lines: 0 });
+    const unlinked = buildDashboardSalesTrend(
+      live,
+      { ...today, country: "TH" },
+      ["z"],
+    );
+    expect(unlinked.openOrders?.status).toBe("unlinked");
+    expect(unlinked.open.totals.openOrderCount).toBeNull();
+    expect(
+      buildDashboardSalesTrend(live, { ...today, productFamilyId: "2" }).open
+        .totals.openLineCount,
+    ).toBe(0);
+  });
+
+  it("reports unknown values as null when the read fails or no line has a price", () => {
+    const failed = buildDashboardSalesTrend(
+      {
+        ...live,
+        openOrders: {
+          ...live.openOrders,
+          status: "unavailable",
+          fetchedAt: null,
+        },
+      },
+      today,
+    );
+    expect(failed.open.totals).toMatchObject({
+      openOrderCount: null,
+      openLineCount: null,
+      openValue: null,
+    });
+    expect(failed.open.overdue).toBeNull();
+    const unpriced = buildDashboardSalesTrend(
+      { ...live, rows: [live.rows[3]] },
+      today,
+    );
+    expect(unpriced.open.totals).toMatchObject({
+      openLineCount: 1,
+      openValue: null,
+    });
+  });
+
+  it("never mixes archived export lines into a live backlog", () => {
+    const { open } = buildDashboardSalesTrend(
+      { ...live, rows: [...live.rows, sample] },
+      today,
+    );
+    expect(open.totals.openLineCount).toBe(4);
   });
 });

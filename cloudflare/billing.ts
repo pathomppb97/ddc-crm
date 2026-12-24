@@ -1,6 +1,7 @@
 import { odataGet, type Entity, type ODataQuery } from "./erpOData.ts";
 import { ErpMcpError } from "./erpMcp.ts";
 import { validRef } from "./erpBridge.ts";
+import { isAgricultureItem } from "../src/ddc/domain/agricultureScope.ts";
 import { bangkokToday } from "../src/ddc/domain/bangkokDay.ts";
 import type { SalesEvidenceRow } from "../src/ddc/domain/salesEvidence.ts";
 import type { DashboardBilling } from "../src/ddc/domain/dashboardSalesTrend.ts";
@@ -21,15 +22,15 @@ const lineFields =
     " ",
   );
 
-function check(ok: unknown): asserts ok {
+export function check(ok: unknown): asserts ok {
   if (!ok)
     throw new ErpMcpError(
       502,
       "erp_odata_contract",
-      "Incomplete D365 invoice data.",
+      "Incomplete D365 sales data.",
     );
 }
-function numeric(n: unknown) {
+export function numeric(n: unknown) {
   check(
     typeof n === "number" ||
       (typeof n === "string" && /^-?\d+(\.\d+)?$/.test(n)),
@@ -43,18 +44,18 @@ function cents(n: unknown) {
   check(Number.isSafeInteger(amount) && Math.abs(scaled - amount) < 0.001);
   return amount;
 }
-function recId(id: unknown) {
+export function recId(id: unknown) {
   check(
     (typeof id === "string" || Number.isSafeInteger(id)) &&
       /^[1-9]\d{0,18}$/.test(String(id)),
   );
   return String(id);
 }
-function code(value: unknown) {
+export function code(value: unknown) {
   check(typeof value === "string");
   return value.trim().toUpperCase();
 }
-function text(value: unknown) {
+export function text(value: unknown) {
   check(typeof value === "string");
   return value.trim();
 }
@@ -80,10 +81,10 @@ async function readPage(token: string, signal: AbortSignal, query: ODataQuery) {
 
 // Only read validated DDC account numbers and journal keys. Follow counted,
 // stable pages without accepting a continuation URL from the remote service.
-async function getAll(
+export async function getAll(
   token: string,
   signal: AbortSignal,
-  query: Pick<ODataQuery, "set" | "fields" | "filter">,
+  query: Pick<ODataQuery, "set" | "fields" | "filter" | "companyField">,
 ) {
   const rows: Entity[] = [];
   let total: number | undefined;
@@ -111,7 +112,7 @@ async function getAll(
   return rows;
 }
 
-async function batches<T>(
+export async function batches<T>(
   items: T[],
   size: number,
   read: (chunk: T[]) => Promise<void>,
@@ -308,6 +309,82 @@ async function load(
     .flatMap(project);
 }
 
+// Limit reads to linked accounts this user may see. A conflict in ownership
+// blocks the account. Null means a stored account number is not usable.
+export function scopeAccounts(master: BillingCustomer[], owner: number | null) {
+  const accounts = new Map<string, BillingCustomer[]>();
+  const mapped = new Set<string>();
+  const blocked = new Set<string>();
+  for (const company of master) {
+    if (!company.account) continue;
+    const account = code(company.account);
+    if (!validRef(account)) return null;
+    mapped.add(account);
+    if (owner !== null && Number(company.owner) !== owner) {
+      if (company.owner && Number(company.owner) !== 0) blocked.add(account);
+      continue;
+    }
+    const list = accounts.get(account) ?? [];
+    list.push(company);
+    accounts.set(account, list);
+  }
+  for (const key of blocked) accounts.delete(key);
+  return { accounts, mapped };
+}
+
+export function liveStatus(
+  accounts: Map<string, BillingCustomer[]>,
+): DashboardBilling {
+  const groups = [...accounts.values()];
+  return {
+    status: "live",
+    fetchedAt: new Date().toISOString(),
+    linkedCompanyIds: groups.flatMap((list) => list.map((c) => c.id)),
+    sharedCompanyIds: groups
+      .filter((list) => list.length > 1)
+      .flatMap((list) => list.map((c) => c.id)),
+  };
+}
+
+// One deadline and one token renewal per read. Null means unavailable.
+export async function readLive<T>(
+  event: string,
+  authorize: BillingToken,
+  signal: AbortSignal,
+  read: (token: string, deadline: AbortSignal) => Promise<T>,
+): Promise<T | null> {
+  const abort = new AbortController();
+  const deadline = AbortSignal.any([
+    signal,
+    abort.signal,
+    AbortSignal.timeout(45000),
+  ]);
+  try {
+    const token = await authorize();
+    try {
+      return await read(token, deadline);
+    } catch (error) {
+      if (!(error instanceof ErpMcpError) || error.status !== 401) throw error;
+      return await read(await authorize(token), deadline);
+    }
+  } catch (error) {
+    console.warn(
+      JSON.stringify({
+        event,
+        reason:
+          error instanceof ErpMcpError
+            ? error.code
+            : deadline.aborted
+              ? "timeout"
+              : "unavailable",
+      }),
+    );
+    return null;
+  } finally {
+    abort.abort();
+  }
+}
+
 export async function readBilling(
   master: BillingCustomer[],
   owner: number | null,
@@ -323,69 +400,24 @@ export async function readBilling(
     rows: [],
     coverage: null,
   });
-  const accounts = new Map<string, BillingCustomer[]>();
-  const mapped = new Set<string>();
-  const blocked = new Set<string>();
-  for (const company of master) {
-    if (!company.account) continue;
-    const account = code(company.account);
-    if (!validRef(account)) return missing("unavailable");
-    mapped.add(account);
-    if (owner !== null && Number(company.owner) !== owner) {
-      if (company.owner && Number(company.owner) !== 0) blocked.add(account);
-      continue;
-    }
-    const list = accounts.get(account) ?? [];
-    list.push(company);
-    accounts.set(account, list);
-  }
-  for (const key of blocked) accounts.delete(key);
+  const scope = scopeAccounts(master, owner);
+  if (!scope) return missing("unavailable");
+  const { accounts, mapped } = scope;
   if (!accounts.size) return missing("unlinked");
   if (!authorize) return missing("unavailable");
   const today = bangkokToday();
-  const abort = new AbortController();
-  const deadline = AbortSignal.any([
+  const posted = await readLive(
+    "d365_billing_read_failed",
+    authorize,
     signal,
-    abort.signal,
-    AbortSignal.timeout(45000),
-  ]);
-  try {
-    let token = await authorize();
-    let rows;
-    try {
-      rows = await load(token, deadline, accounts, mapped, today);
-    } catch (error) {
-      if (!(error instanceof ErpMcpError) || error.status !== 401) throw error;
-      token = await authorize(token);
-      rows = await load(token, deadline, accounts, mapped, today);
-    }
-    const groups = [...accounts.values()];
-    return {
-      billing: {
-        status: "live",
-        fetchedAt: new Date().toISOString(),
-        linkedCompanyIds: groups.flatMap((list) => list.map((c) => c.id)),
-        sharedCompanyIds: groups
-          .filter((list) => list.length > 1)
-          .flatMap((list) => list.map((c) => c.id)),
-      },
-      rows,
-      coverage: { from: rows.at(-1)?.date ?? today, to: today },
-    };
-  } catch (error) {
-    console.warn(
-      JSON.stringify({
-        event: "d365_billing_read_failed",
-        reason:
-          error instanceof ErpMcpError
-            ? error.code
-            : deadline.aborted
-              ? "timeout"
-              : "unavailable",
-      }),
-    );
-    return missing("unavailable");
-  } finally {
-    abort.abort();
-  }
+    (token, deadline) => load(token, deadline, accounts, mapped, today),
+  );
+  if (!posted) return missing("unavailable");
+  // Filtered after reconciliation, so every document still balances in D365.
+  const rows = posted.filter((row) => isAgricultureItem(row.itemName));
+  return {
+    billing: liveStatus(accounts),
+    rows,
+    coverage: { from: rows.at(-1)?.date ?? today, to: today },
+  };
 }

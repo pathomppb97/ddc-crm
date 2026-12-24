@@ -1,3 +1,4 @@
+import { DeliveryAddress } from "./DeliveryAddress";
 import { useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { OrderPreviewLink as Link } from "./OrderPreviewLink";
@@ -690,6 +691,7 @@ export function OrderDetail({
             )}
           >
             <OrderInstructions data={data} />
+            {confirmedSo && <DeliveryAddress so={confirmedSo} />}
             <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <Metric
                 label={t("กำหนดถึงตามสัญญา", "Promised arrival")}
@@ -806,6 +808,7 @@ export function OrderDetail({
               />
             </dl>
             <OrderInstructions data={data} />
+            {confirmedSo && <DeliveryAddress so={confirmedSo} />}
             {imported ? (
               <details className="ff-origin">
                 <summary>

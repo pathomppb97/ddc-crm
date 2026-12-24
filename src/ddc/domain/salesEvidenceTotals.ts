@@ -9,8 +9,8 @@ export function summarizeSalesPeriod(rows: readonly SalesEvidenceRow[]) {
   let invoiceLines = 0;
   let creditLines = 0;
   let netInvoicedCents = 0;
-  let pricedCents = 0;
-  let estimateCents = 0;
+  let openCents = 0;
+  let unpricedLines = 0;
   for (const row of rows) {
     const cents = Math.round(row.valueExVat * 100);
     if (row.kind === "open_order") {
@@ -22,8 +22,8 @@ export function summarizeSalesPeriod(rows: readonly SalesEvidenceRow[]) {
           (quantities.get(row.unit) ?? 0) + Math.round(row.openQty * 1000),
         );
       }
-      if (row.valuation === "estimated_price") estimateCents += cents;
-      else pricedCents += cents;
+      if (row.valuation === "unpriced") unpricedLines++;
+      else openCents += cents;
     } else {
       netInvoicedCents += cents;
       if (row.kind === "invoice") {
@@ -43,8 +43,10 @@ export function summarizeSalesPeriod(rows: readonly SalesEvidenceRow[]) {
     invoiceLineCount: invoiceLines,
     creditLineCount: creditLines,
     netInvoicedExVat: netInvoicedCents / 100,
-    openVerifiedValue: pricedCents / 100,
-    openEstimatedValue: estimateCents / 100,
+    // With no priced line at all, the value is unknown rather than zero.
+    openValue:
+      openLines > 0 && unpricedLines === openLines ? null : openCents / 100,
+    openUnpricedLineCount: unpricedLines,
     openQtyByUnit: Object.fromEntries(
       [...quantities].map(([unit, amount]) => [unit, amount / 1000]),
     ),

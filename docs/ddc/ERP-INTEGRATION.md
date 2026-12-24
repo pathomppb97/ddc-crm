@@ -2,7 +2,7 @@
 
 ## Production status
 
-DDC CRM paused its Dynamics 365 integration on 4 December 2026. The CRM navigation hides the ERP dashboard and its former link opens the CRM home page. The Worker blocks ERP requests before requesting a Microsoft token or querying Finance and Operations. Existing CRM records and integration settings are retained.
+Production reads from Dynamics 365 are enabled. Writes to Dynamics 365 remain disabled. When reads are switched off, the Worker blocks ERP requests before it requests a Microsoft token.
 
 The dashboard requires the build setting `VITE_ENABLE_ERP_READ=true` and the Worker requires the boolean binding `ERP_READ_ENABLED` to be `true` for live reads. Both default to disabled. The shared CRM workspace continues to use D1 through `VITE_REMOTE_WORKSPACE`.
 
@@ -141,7 +141,7 @@ F&O version, enabled configuration keys and customizations of the DDC environmen
 
 ## Customer 360 order history
 
-The operational register synchronizes recent sales headers using a 90-day creation-date filter. Invoice dates can be later. An empty register result does not establish a customer's lifetime history.
+The operational register synchronizes sales headers created in the last 90 days, plus open (`Backorder`) orders of any age. A mirrored order that is not yet invoiced or canceled is read again by its number until Dynamics 365 closes it. Invoice dates can be later. An empty register result does not establish a customer's lifetime history.
 
 Customer 360 Purchases and Requests read `GET /api/erp/bridge?domain=customer-orders&companyId=<crm-id>&ref=<ordering-account>&offset=0`. Sales reps and sales engineers use an assignment-only exception for this endpoint and order lines. The Worker requires a matching CRM owner and D365 account, rejects conflicting owners, and checks the SO header before returning lines. Managers assign customers in CRM. Unassigned customers remain inaccessible to field sales. Other roles retain their previous policy. The existing CRM session, ERP read switch, full-scope integration, sales-order and customer read grants apply, with the existing super-admin exception. The Worker checks the account against a production DDC customer link in D1. The environment and company cannot be supplied by the caller.
 
@@ -161,6 +161,28 @@ The authenticated Worker route `GET /api/crm/dashboard-history` uses the configu
 
 Net THB before VAT equals `InvoiceAmountMST - SumTaxMST`. A negative document contributes a signed credit once. Validate the sum of `LineAmountMST` against `SalesBalanceMST` and the net against that balance plus `SumMarkupMST` less `EndDiscMST`. Allocate any adjustment over absolute line amounts in integer satang, retaining the original line value for inspection. Customer records sharing the same eligible account show the account balance with a shared-account notice. Aggregates count each document once.
 
-Each batch uses a stable order and verifies the full OData count. A missing link, read failure or failed reconciliation cannot substitute file-based bills. Only the open-order reference and historical valuation measures use the retained archive. Customer 360 displays the full billing history. The dashboard applies its date and product filters. A mounted active query refreshes every minute and on focus. The live response includes the read time. The existing bridge health task periodically checks the same read path and records only aggregate availability, counts and coverage in `crm_meta`. No invoices are written into CRM or D365.
+Each batch uses a stable order and verifies the full OData count. A missing link, read failure or failed reconciliation cannot substitute file-based bills. Dashboard totals no longer use the retained archive. Customer 360 displays the full billing history. The dashboard applies its date and product filters. A mounted active query refreshes every minute and on focus. The live response includes the read time. The existing bridge health task periodically checks the same read path and records only aggregate availability, counts and coverage in `crm_meta`. No invoices are written into CRM or D365.
 
 Run `node --test cloudflare/billingWorkerd.node.mjs cloudflare/dashboardHistoryWorkerd.node.mjs` to check account boundaries, View As, document math, failure states and archive isolation.
+
+## Open sales orders
+
+The same route returns open sales order lines from `SalesLineCDREntities`, company `ddc`, for the customer accounts linked in CRM. A line is open when its status is `Backorder` and `RemainSalesPhysical` is above zero.
+
+| Figure | Rule |
+| --- | --- |
+| Quantity | `RemainSalesPhysical`, never the ordered quantity |
+| Value | `LineAmount / SalesQty * RemainSalesPhysical`, before VAT and order-level discounts |
+| No price | A line with a zero price or a currency other than THB counts in orders and quantity, not in value |
+| Overdue | The requested ship date is before today in Bangkok |
+
+Open orders cover every requested ship date, so the dashboard date range does not change them. Customer and product filters still apply. Assignment, field and View As rules match those for billing. Billing and open orders fail separately: a failed or incomplete read shows `—` with a retry, never an older file or zero.
+
+Run `node --test cloudflare/openOrdersWorkerd.node.mjs cloudflare/salesOrderMirror.node.mjs` to check them.
+
+## Delivery and customer addresses
+
+- `SalesOrderHeadersV2` delivery fields are mirrored to `crm_erp_delivery`; no street means no address.
+- `CustomerPostalAddresses`: the province is `AddressCountyId`; `AddressState` holds the sales region.
+- Preview: `node scripts/preview-customer-addresses.mjs <env-file> <out.csv>` (read only).
+

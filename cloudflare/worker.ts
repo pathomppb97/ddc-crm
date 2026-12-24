@@ -60,6 +60,8 @@ const EMPLOYEE_ROLES = new Set(
 );
 
 interface WorkerEnv extends Env {
+  /** Off until the user has reviewed a preview of the customer addresses. */
+  CUSTOMER_ADDRESS_SYNC?: boolean;
   SO_SANDBOX_TOKEN?: string;
   SO_PRODUCTION_WRITE_ENABLED?: boolean;
   SO_WRITE_CLIENT_ID?: string;
@@ -1498,6 +1500,7 @@ async function handleWorkspaceApi(
       fulfillmentHistory,
       mediaManifest,
       soDeleted,
+      erpDelivery,
     ] = await env.DB.batch<Record<string, unknown>>([
       env.DB.prepare("SELECT key, value FROM crm_meta"),
       env.DB.prepare(
@@ -1516,6 +1519,7 @@ async function handleWorkspaceApi(
         "SELECT media_key,content_type,byte_size,created_at FROM crm_workspace_media ORDER BY media_key",
       ),
       env.DB.prepare("SELECT * FROM crm_so_deleted ORDER BY forecast_id"),
+      env.DB.prepare("SELECT * FROM crm_erp_delivery ORDER BY so"),
     ]);
     const meta = new Map(
       metadata.results.map((row) => [String(row.key), String(row.value)]),
@@ -1550,6 +1554,7 @@ async function handleWorkspaceApi(
         fulfillmentHistory: fulfillmentHistory.results,
         mediaManifest: mediaManifest.results,
         soDeleted: soDeleted.results,
+        erpDelivery: erpDelivery.results,
       },
       {
         "Content-Disposition": `attachment; filename="ddc-crm-snapshot-${dateStamp}.json"`,
@@ -2083,6 +2088,29 @@ export default {
         status.datasets = prior.datasets;
         status.checked = prior.checked;
         status.proof = prior.proof;
+      }
+
+      // Customer addresses change rarely, so one read a day is enough.
+      status.addresses = prior?.addresses;
+      if (
+        Object.is(env.CUSTOMER_ADDRESS_SYNC, true) &&
+        (!prior?.addresses?.checked ||
+          Date.now() - Date.parse(prior.addresses.checked) >= 86400000)
+      ) {
+        try {
+          const { syncCustomerAddresses } =
+            await import("./customerAddresses.ts");
+          status.addresses = {
+            checked: started,
+            ...(await syncCustomerAddresses(
+              env.DB,
+              token,
+              AbortSignal.timeout(60000),
+            )),
+          };
+        } catch {
+          status.addresses = { checked: started, error: "sync_failed" };
+        }
       }
 
       // Check the same posted-document reads as the CRM, separately from

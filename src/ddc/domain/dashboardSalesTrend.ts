@@ -17,12 +17,17 @@ export type DashboardBilling = {
   linkedCompanyIds?: string[];
   sharedCompanyIds?: string[];
 };
+export type DashboardOpenOrders = DashboardBilling & {
+  /** Bangkok date of the read. Earlier ship dates are overdue. */
+  today: string;
+};
 export type TrendDocument = SalesEvidenceRow & {
   linkedCompanyIds?: string[];
   linkedCompanyId: string | null;
   productFamilyId?: string | null;
 };
 interface TrendInput {
+  openOrders?: DashboardOpenOrders;
   billing?: DashboardBilling;
   asOf: string;
   rows: readonly TrendDocument[];
@@ -122,6 +127,21 @@ function summarizeLineOrders(
   };
 }
 
+// An account filter that leaves no linked customer has no D365 figures to show.
+function scopeStatus<T extends DashboardBilling>(
+  source: T | undefined,
+  accountFilter: boolean,
+  accounts: ReadonlySet<string> | null,
+): T | undefined {
+  return source?.status === "live" &&
+    accountFilter &&
+    accounts &&
+    source.linkedCompanyIds &&
+    !source.linkedCompanyIds.some((id) => accounts.has(id))
+    ? { ...source, status: "unlinked" }
+    : source;
+}
+
 export function buildDashboardSalesTrend(
   payload: TrendInput,
   filters: KpiFilters,
@@ -134,17 +154,29 @@ export function buildDashboardSalesTrend(
     eligibleCompanyIds === undefined
       ? null
       : new Set([...eligibleCompanyIds].map(String));
-  const sourceBilling = payload.access.invoices ? payload.billing : undefined;
-  const billing: DashboardBilling | undefined =
-    sourceBilling?.status === "live" &&
-    accountFilter &&
-    accounts &&
-    sourceBilling.linkedCompanyIds &&
-    !sourceBilling.linkedCompanyIds.some((id) => accounts.has(id))
-      ? { ...sourceBilling, status: "unlinked" }
-      : sourceBilling;
+  const billing = scopeStatus(
+    payload.access.invoices ? payload.billing : undefined,
+    accountFilter,
+    accounts,
+  );
+  const openOrders = scopeStatus(
+    payload.access.orders ? payload.openOrders : undefined,
+    accountFilter,
+    accounts,
+  );
+  const openRange =
+    openOrders && openOrders.status !== "live"
+      ? null
+      : sourceRange(payload, "orders");
   const coverage = {
-    orders: sourceRange(payload, "orders"),
+    // The backlog read has no date limit, so its first and last months are whole.
+    orders:
+      openOrders && openRange
+        ? {
+            from: monthStart(indexOfMonth(openRange.from)),
+            to: monthEnd(indexOfMonth(openRange.to)),
+          }
+        : openRange,
     invoices: billing
       ? billing.status === "live"
         ? (payload.coverage?.invoices ?? null)
@@ -164,11 +196,20 @@ export function buildDashboardSalesTrend(
     (o) => o.orderDate,
   ).sort();
   const first =
-    [coverage.orders?.from, coverage.invoices?.from, orderDates[0]]
+    [
+      // A live backlog has its own view and must not widen the sales period.
+      openOrders ? undefined : coverage.orders?.from,
+      coverage.invoices?.from,
+      orderDates[0],
+    ]
       .filter((v): v is string => !!v)
       .sort()[0] || payload.asOf;
   const last =
-    [coverage.orders?.to, coverage.invoices?.to, orderDates.at(-1)]
+    [
+      openOrders ? undefined : coverage.orders?.to,
+      coverage.invoices?.to,
+      orderDates.at(-1),
+    ]
       .filter((v): v is string => !!v)
       .sort()
       .at(-1) || payload.asOf;
@@ -206,14 +247,17 @@ export function buildDashboardSalesTrend(
   for (const row of payload.rows) {
     const source = row.kind === "open_order" ? "orders" : "invoices";
     if (
-      row.date < from ||
-      row.date > to ||
+      (source === "invoices" && (row.date < from || row.date > to)) ||
       !payload.access[source] ||
       !overlaps(row.date, row.date, coverage[source])
     )
       continue;
     // A shared D365 account contributes once, even if multiple CRM records match.
-    if (source === "invoices" && billing && row.sourceId !== "D365") continue;
+    if (
+      (source === "invoices" ? billing : openOrders) &&
+      row.sourceId !== "D365"
+    )
+      continue;
     const linked = row.linkedCompanyIds?.length
       ? row.linkedCompanyIds
       : row.linkedCompanyId
@@ -240,11 +284,13 @@ export function buildDashboardSalesTrend(
     else included.push(row);
   }
 
-  function period(begin: string, end: string) {
-    const rows = included.filter((row) => row.date >= begin && row.date <= end);
-    const unresolved = unknown.filter(
-      (row) => row.date >= begin && row.date <= end,
-    );
+  function period(begin: string, end: string, onlyOpen = false) {
+    const within = (row: TrendDocument) =>
+      row.date >= begin &&
+      row.date <= end &&
+      (!onlyOpen || row.kind === "open_order");
+    const rows = included.filter(within);
+    const unresolved = unknown.filter(within);
     const calculateCoverage = (source: Source): Coverage => {
       const window = coverage[source];
       if (!payload.access[source]) return "denied";
@@ -307,10 +353,45 @@ export function buildDashboardSalesTrend(
       openOrderCount: hasOrders ? sum.openOrderCount : null,
       openLineCount: hasOrders ? sum.openLineCount : null,
       openQtyByUnit: hasOrders ? sum.openQtyByUnit : {},
-      openVerifiedValue: hasOrders ? sum.openVerifiedValue : null,
-      openEstimatedValue: hasOrders ? sum.openEstimatedValue : null,
+      openValue: hasOrders ? sum.openValue : null,
+      openUnpricedLineCount: hasOrders ? sum.openUnpricedLineCount : null,
     };
   }
+  // Open orders are a current state: count every ship date, whatever period is
+  // selected, so late orders and future deliveries are never hidden.
+  const today = openOrders?.today ?? payload.asOf;
+  const openWindow = coverage.orders ?? { from: today, to: today };
+  const openMonths = Array.from(
+    {
+      length: indexOfMonth(openWindow.to) - indexOfMonth(openWindow.from) + 1,
+    },
+    (_, offset) => {
+      const index = indexOfMonth(openWindow.from) + offset;
+      return {
+        ...period(
+          max(openWindow.from, monthStart(index)),
+          min(openWindow.to, monthEnd(index)),
+          true,
+        ),
+        partialMonth: false,
+      };
+    },
+  );
+  const openTotals = period(openWindow.from, openWindow.to, true);
+  const lateRows = openTotals.rows.filter((row) => row.date < today);
+  const late = summarizeSalesPeriod(lateRows);
+  const open = {
+    totals: openTotals,
+    months: openMonths,
+    overdue:
+      openTotals.openLineCount === null
+        ? null
+        : {
+            orders: late.openOrderCount,
+            lines: late.openLineCount,
+            value: late.openValue,
+          },
+  };
   const months: (ReturnType<typeof period> & { partialMonth: boolean })[] = [];
   const firstMonth = indexOfMonth(from),
     lastMonth = indexOfMonth(to);
@@ -332,6 +413,8 @@ export function buildDashboardSalesTrend(
   return {
     asOf: payload.asOf,
     billing,
+    openOrders,
+    open,
     access: payload.access,
     coverage,
     accountFilter,
@@ -388,9 +471,33 @@ export function dashboardSalesExport(
         coverage: model.billing.status,
       });
   }
-  for (const period of [model.totals, ...model.months]) {
+  if (model.openOrders)
+    output.push({
+      metric: th
+        ? "SO ค้างส่งทุกกำหนดส่ง · D365 Production"
+        : "Open sales orders, all ship dates · D365 Production",
+      value: model.openOrders.fetchedAt ?? "",
+      unit: "DDC",
+      period: "",
+      coverage: model.openOrders.status,
+    });
+  const periods = [
+    ...[model.totals, ...model.months].map((period) => ({
+      period,
+      isOpen: false,
+    })),
+    ...[model.open.totals, ...model.open.months].map((period) => ({
+      period,
+      isOpen: true,
+    })),
+  ];
+  for (const { period, isOpen } of periods) {
     const range =
-      (period === model.totals ? (th ? "รวม " : "Total ") : "") +
+      (period === model.totals || period === model.open.totals
+        ? th
+          ? "รวม "
+          : "Total "
+        : "") +
       period.from +
       " – " +
       period.to;
@@ -409,6 +516,48 @@ export function dashboardSalesExport(
           coverage,
         });
     };
+    if (isOpen) {
+      add(
+        th ? "SO ค้างส่งตามกำหนดส่ง" : "Open orders by requested ship date",
+        period.openOrderCount,
+        "documents",
+        period.openCoverage,
+      );
+      add(
+        th ? "บรรทัด SO ค้างส่ง" : "Open order lines",
+        period.openLineCount,
+        "lines",
+        period.openCoverage,
+      );
+      for (const [unit, amount] of Object.entries(period.openQtyByUnit))
+        add(
+          th ? "จำนวนค้างส่ง" : "Open quantity",
+          amount,
+          unit,
+          period.openCoverage,
+        );
+      add(
+        th ? "มูลค่า SO ค้างส่งก่อน VAT" : "Open order value before VAT",
+        period.openValue,
+        "THB",
+        period.openCoverage,
+      );
+      if (period.openUnpricedLineCount)
+        add(
+          th ? "บรรทัด SO ที่ไม่มีราคา" : "Open order lines without a price",
+          period.openUnpricedLineCount,
+          "lines",
+          period.openCoverage,
+        );
+      if (period === model.open.totals && model.open.overdue)
+        add(
+          th ? "บรรทัด SO เลยกำหนดส่ง" : "Overdue open order lines",
+          model.open.overdue.lines,
+          "lines",
+          period.openCoverage,
+        );
+      continue;
+    }
     if (period.lineOrders !== null) {
       const scope = period.lineUnresolved ? "partial" : "register";
       add(
@@ -517,39 +666,6 @@ export function dashboardSalesExport(
       period.creditLineCount,
       "lines",
       period.invoiceCoverage,
-    );
-    add(
-      th
-        ? "SO ค้างตามวันที่กำหนดส่งในไฟล์"
-        : "Open orders by scheduled ship date",
-      period.openOrderCount,
-      "documents",
-      period.openCoverage,
-    );
-    add(
-      th ? "บรรทัด SO ค้าง" : "Open order lines",
-      period.openLineCount,
-      "lines",
-      period.openCoverage,
-    );
-    for (const [unit, amount] of Object.entries(period.openQtyByUnit))
-      add(
-        th ? "จำนวนค้างตามไฟล์" : "Outstanding quantity in export",
-        amount,
-        unit,
-        period.openCoverage,
-      );
-    add(
-      th ? "มูลค่า SO ตามราคาขายย้อนหลัง" : "Open value at historical prices",
-      period.openVerifiedValue,
-      "THB",
-      period.openCoverage,
-    );
-    add(
-      th ? "มูลค่า SO ราคาประมาณ" : "Open value at estimated prices",
-      period.openEstimatedValue,
-      "THB",
-      period.openCoverage,
     );
   }
   return output;

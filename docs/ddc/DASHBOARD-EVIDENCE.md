@@ -1,5 +1,7 @@
 # คู่มือตรวจ Dashboard และสถานะข้อมูล DDC CRM
 
+> Since 22 December 2026 the dashboard reads open sales orders live from D365. The open order figures below describe the 26 November export and are kept as history. See [open sales orders](ERP-INTEGRATION.md#open-sales-orders).
+
 ตารางตรวจฐานข้อมูลฉบับแรกของวันที่ 10 ธันวาคม 2026 เวลา 15:50 น. อ้างถึง D1 revision 21 มี 82 คอลเลกชัน โดย 33 คอลเลกชันมีข้อมูล ทะเบียนติดตาม Order เก็บแยกจากคอลเลกชันเหล่านี้ ข้อมูลการขายย้อนหลังมาจากชุด Agriculture ที่ปิดข้อมูลวันที่ 26 พฤศจิกายน 2026
 
 [หน้า Dashboard](https://ddc-crm.ddc-booth-operations.workers.dev/#/) · [ทะเบียนติดตาม Order](https://ddc-crm.ddc-booth-operations.workers.dev/#/fulfillment) · [คู่มือบันทึก Stock, PR และ Delivery](ORDER-FULFILLMENT.md)

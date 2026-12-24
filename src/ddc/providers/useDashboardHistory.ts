@@ -1,4 +1,7 @@
-import type { DashboardBilling } from "../domain/dashboardSalesTrend";
+import type {
+  DashboardBilling,
+  DashboardOpenOrders,
+} from "../domain/dashboardSalesTrend";
 import { crmFetch } from "@/ddc/providers/viewAs";
 import { useQuery } from "@tanstack/react-query";
 import { useGetIdentity } from "ra-core";
@@ -16,6 +19,7 @@ export type DashboardHistoryRow = SalesEvidenceRow & {
 };
 export interface DashboardHistoryPayload {
   billing?: DashboardBilling;
+  openOrders?: DashboardOpenOrders;
   asOf: string;
   coverage: {
     invoices: { from: string; to: string } | null;
@@ -26,17 +30,6 @@ export interface DashboardHistoryPayload {
     invoices: "all" | "own" | null;
     canCreate: boolean;
   };
-  closedOrders?: Pick<
-    SalesEvidenceRow,
-    | "orderNo"
-    | "date"
-    | "customerName"
-    | "partNumber"
-    | "openQty"
-    | "unit"
-    | "sourceRow"
-    | "id"
-  >[];
   rows: DashboardHistoryRow[];
   lineOrders?: DashboardLineOrder[] | null;
   summary: ReturnType<typeof summarizeSalesEvidence>;
@@ -61,16 +54,18 @@ export function useDashboardHistory(enabled = true) {
       if (response.status === 403) return null;
       if (!response.ok) throw new Error(String(response.status));
       const payload = (await response.json()) as DashboardHistoryPayload;
-      // Never display bundled invoice history from a mismatched Worker version.
+      // Never display bundled sales history from a mismatched Worker version.
       if (
         (payload.access.invoices && !payload.billing) ||
+        (payload.access.orders && !payload.openOrders) ||
         payload.rows.some(
           (row) =>
-            row.kind !== "open_order" &&
-            (row.sourceId !== "D365" || payload.billing?.status !== "live"),
+            row.sourceId !== "D365" ||
+            (row.kind === "open_order" ? payload.openOrders : payload.billing)
+              ?.status !== "live",
         )
       ) {
-        throw new Error("Invalid D365 billing response");
+        throw new Error("Invalid D365 sales response");
       }
       return payload;
     },

@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
+import { useDashboardHistory } from "../providers/useDashboardHistory";
 import {
-  useDashboardHistory,
-  type DashboardHistoryRow,
-} from "../providers/useDashboardHistory";
-import { BillingNotice, DashboardSourceTag } from "./DashboardSourceTag";
+  BillingNotice,
+  DashboardSourceTag,
+  SalesLineReference,
+} from "./DashboardSourceTag";
 import { DashboardSourceCatalog } from "./DashboardSourceCatalog";
 import { useDdcLocale } from "../ui/labels";
 import { Button } from "@/components/ui/button";
@@ -99,7 +100,9 @@ export function DashboardHistory() {
       </p>
     );
   if (!payload) return null;
-  const { access, summary: s, rows, billing } = payload;
+  const { access, summary: s, rows, billing, openOrders } = payload;
+  const openKnown = openOrders?.status === "live";
+  const live = [billing, openOrders].find((x) => x?.status === "live");
   const amountsKnown =
     billing?.status === "live" && !!payload.coverage.invoices;
   function inSourceMonth(
@@ -112,7 +115,6 @@ export function DashboardHistory() {
       month <= range.to.slice(0, 7)
     );
   }
-  const closed = payload.closedOrders ?? [];
   const monthsSent = new Map<string, Map<string, number>>();
   const sent = (payload.lineOrders ?? [])
     .flatMap((order) =>
@@ -137,13 +139,10 @@ export function DashboardHistory() {
   const months = [...new Set(rows.map((r) => r.period))].sort();
   const labelKind = (k: string) =>
     k === "open_order"
-      ? t("ออเดอร์ค้างตามไฟล์", "Open order in export")
+      ? t("SO ค้างส่ง", "Open order")
       : k === "credit_note"
         ? t("ใบลดหนี้", "Credit note")
         : t("ใบแจ้งหนี้", "Invoice");
-  const sourceLink = (r: DashboardHistoryRow) =>
-    "/agriculture-2027/sources/" +
-    r.sourceFile.split("/").map(encodeURIComponent).join("/");
   const scoped = access.orders === "own" || access.invoices === "own";
   return (
     <section
@@ -161,22 +160,21 @@ export function DashboardHistory() {
               {" "}
               ·{" "}
               {t(
-                "SO ค้างส่งตามกำหนดส่งในไฟล์อ้างอิง ณ",
-                "Open SOs by scheduled ship date in the file dated",
-              )}{" "}
-              {payload.asOf}
+                "SO ค้างส่งทุกกำหนดส่งจาก D365",
+                "Open orders for all ship dates from D365",
+              )}
             </>
           )}
         </p>
-        {access.invoices && billing?.status === "live" && (
+        {live && (
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span>
               {t(
-                "ใบแจ้งหนี้และใบลดหนี้เฉพาะบัญชีลูกค้าที่ผูก D365 ใน CRM",
-                "Invoices and credits for CRM accounts linked to D365",
+                "เฉพาะบัญชีลูกค้าที่ผูก D365 ใน CRM",
+                "Only CRM accounts linked to D365",
               )}
             </span>
-            <DashboardSourceTag kind="d365" asOf={billing.fetchedAt} t={t} />
+            <DashboardSourceTag kind="d365" asOf={live.fetchedAt} t={t} />
             <Button
               variant="link"
               type="button"
@@ -187,36 +185,16 @@ export function DashboardHistory() {
             </Button>
           </div>
         )}
-        {access.invoices && (
+        {(access.invoices || access.orders) && (
           <BillingNotice
             t={t}
             billing={billing}
+            openOrders={openOrders}
             busy={history.isFetching}
             onRetry={() => void history.refetch()}
           />
         )}
       </header>
-      {closed.length > 0 && (
-        <details className="rounded-md border p-3">
-          <summary className="cursor-pointer font-medium">
-            {t("ปิดงานถึง 30 พ.ย. 2569", "Closed through 30 Nov 2026")} ·{" "}
-            {new Set(closed.map((r) => r.orderNo)).size} SO · {closed.length}{" "}
-            {t("บรรทัด", "lines")}
-          </summary>
-          <p className="my-2 text-sm text-muted-foreground">
-            {t(
-              "ตามกำหนดส่งเดิมในไฟล์ แยกออกจากยอดค้าง ไม่ใช้เป็นหลักฐานส่งของหรือออกบิล",
-              "Original scheduled dates. Excluded from backlog. No dispatch or invoice inferred.",
-            )}
-          </p>
-          {closed.map((r) => (
-            <p key={r.id} className="border-t py-2 text-sm break-words">
-              {r.date} · {r.orderNo} · {r.customerName} · {r.partNumber} ·{" "}
-              {r.openQty} {r.unit} · {t("แถว", "Row")} {r.sourceRow}
-            </p>
-          ))}
-        </details>
-      )}
       {[...monthsSent]
         .sort(([a], [b]) => b.localeCompare(a))
         .map(([m, totals]) => (
@@ -249,35 +227,32 @@ export function DashboardHistory() {
         {access.orders && (
           <>
             <LedgerMetric
-              label={t("ออเดอร์ค้างหลังปิดงาน", "Remaining open orders")}
-              value={n(s.openOrderCount)}
-              detail={`${n(s.openLineCount)} ${t("บรรทัด", "lines")} · ${Object.entries(
-                s.openQtyByUnit,
-              )
-                .map(([u, q]) => n(q) + " " + u)
-                .join(" / ")}`}
+              label={t("SO ค้างส่ง", "Open sales orders")}
+              value={openKnown ? n(s.openOrderCount) : "—"}
+              detail={
+                openKnown
+                  ? `${n(s.openLineCount)} ${t("บรรทัด", "lines")} · ${Object.entries(
+                      s.openQtyByUnit,
+                    )
+                      .map(([u, q]) => n(q) + " " + u)
+                      .join(" / ")}`
+                  : t("อ่าน D365 ไม่ได้", "D365 unavailable")
+              }
             />
             <LedgerMetric
-              label={t(
-                "มูลค่า SO ตามราคาขายเฉลี่ยในอดีต",
-                "SO value using historical invoice prices",
-              )}
-              value={n(s.openVerifiedValue) + " ฿"}
-              detail={t(
-                "ก่อน VAT · มีประวัติราคาที่ใช้อ้างอิง",
-                "Ex VAT · historical price evidence",
-              )}
-            />
-            <LedgerMetric
-              label={t(
-                "มูลค่า SO ที่ใช้ราคาประมาณ",
-                "SO value using estimated prices",
-              )}
-              value={n(s.openEstimatedValue) + " ฿"}
-              detail={t(
-                "ก่อน VAT · ต้องยืนยันราคาตามใบสั่ง",
-                "Ex VAT · order prices need confirmation",
-              )}
+              label={t("มูลค่า SO ค้างส่ง", "Open order value")}
+              value={
+                openKnown && s.openValue !== null ? baht(s.openValue) : "—"
+              }
+              detail={
+                t(
+                  "ก่อน VAT และส่วนลดท้ายใบ",
+                  "Ex VAT, before order-level discounts",
+                ) +
+                (s.openUnpricedLineCount
+                  ? ` · ${t("ไม่มีราคา", "No price")} ${n(s.openUnpricedLineCount)}`
+                  : "")
+              }
             />
           </>
         )}
@@ -312,7 +287,8 @@ export function DashboardHistory() {
       )}
       {scoped &&
         rows.length === 0 &&
-        (!billing || billing.status === "live") && (
+        (!billing || billing.status === "live") &&
+        (!openOrders || openKnown) && (
           <p className="text-sm">
             {t(
               "ยังไม่มีเอกสารที่เชื่อมกับลูกค้าในสิทธิ์ของคุณ หากคาดว่ามีรายการ ให้หัวหน้าฝ่ายขายตรวจผู้รับผิดชอบในทะเบียนลูกค้า",
@@ -341,16 +317,8 @@ export function DashboardHistory() {
                 <th>{t("เดือน", "Month")}</th>
                 {access.orders && (
                   <>
-                    <th>{t("SO ค้าง (เลขที่)", "Open SOs")}</th>
-                    <th>
-                      {t(
-                        "มูลค่าตามราคาอ้างอิง (฿)",
-                        "SO at historical prices (฿)",
-                      )}
-                    </th>
-                    <th>
-                      {t("มูลค่าประมาณ (฿)", "SO at estimated prices (฿)")}
-                    </th>
+                    <th>{t("SO ค้างส่ง (เลขที่)", "Open SOs")}</th>
+                    <th>{t("มูลค่า SO ค้างส่ง (฿)", "Open SO value (฿)")}</th>
                   </>
                 )}
                 {access.invoices && (
@@ -382,12 +350,9 @@ export function DashboardHistory() {
                       </td>
                       <td>
                         {inSourceMonth(p.month, payload.coverage.orders)
-                          ? n(p.openVerifiedValue)
-                          : "—"}
-                      </td>
-                      <td>
-                        {inSourceMonth(p.month, payload.coverage.orders)
-                          ? n(p.openEstimatedValue)
+                          ? p.openValue === null
+                            ? "—"
+                            : n(p.openValue)
                           : "—"}
                       </td>
                     </>
@@ -482,13 +447,12 @@ export function DashboardHistory() {
             .slice(current * pageSize, (current + 1) * pageSize)
             .map((r) => {
               const isOrder = r.kind === "open_order";
-              const sourceClass = isOrder ? access.orders : access.invoices;
               const draft: SourceOrderDraft | null =
                 access.canCreate && isOrder && r.linkedCompanyId
                   ? {
                       orderNo: r.orderNo,
                       companyId: r.linkedCompanyId,
-                      asOf: payload.asOf,
+                      asOf: openOrders?.fetchedAt ?? "—",
                       sourceRows: rows
                         .filter(
                           (x) =>
@@ -541,7 +505,7 @@ export function DashboardHistory() {
                     </div>
                     <small>
                       {isOrder
-                        ? t("สั่ง / ค้างส่งในไฟล์", "Ordered / open in export")
+                        ? t("สั่ง / ค้างส่ง", "Ordered / open")
                         : t("จำนวนตามเอกสาร", "Document quantity")}{" "}
                       {n(r.quantity)}
                       {isOrder &&
@@ -550,45 +514,19 @@ export function DashboardHistory() {
                     </small>
                   </div>
                   <div>
-                    <strong>{n(r.valueExVat)} ฿</strong>
+                    <strong>
+                      {r.valuation === "unpriced"
+                        ? "—"
+                        : n(r.valueExVat) + " ฿"}
+                    </strong>
                     <div>
-                      {r.valuation === "estimated_price"
-                        ? t("ราคาประมาณ", "Estimated price")
-                        : r.valuation === "verified_price"
-                          ? t(
-                              "ราคาอ้างอิงจากใบแจ้งหนี้",
-                              "Historical invoice price",
-                            )
+                      {r.valuation === "unpriced"
+                        ? t("ไม่มีราคา", "No price")
+                        : isOrder
+                          ? t("มูลค่าค้างส่งก่อน VAT", "Open value ex VAT")
                           : t("ยอดสุทธิก่อน VAT", "Net ex VAT")}
                     </div>
-                    {!isOrder ? (
-                      <span>
-                        D365 · {t("บรรทัด", "line")} {r.sourceRow}
-                        {r.lineBeforeAdjustment != null && (
-                          <>
-                            {" "}
-                            ·{" "}
-                            {t(
-                              "หลังเฉลี่ยส่วนลดหรือปรับยอดท้ายบิล",
-                              "Includes allocated document adjustments",
-                            )}
-                          </>
-                        )}
-                      </span>
-                    ) : sourceClass === "all" ? (
-                      <a
-                        className="text-primary underline"
-                        href={sourceLink(r)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {r.sourceId} · CSV {t("บรรทัด", "row")} {r.sourceRow}
-                      </a>
-                    ) : (
-                      <span>
-                        {r.sourceId} · CSV {r.sourceRow}
-                      </span>
-                    )}
+                    <SalesLineReference row={r} t={t} />
                     {r.trackingId ? (
                       <div>
                         <Link
